@@ -11,6 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php', // Mobile API (/api/v1/*), stateless bearer tokens; see docs/mobile/
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Web pages used only by the mobile app (payment hand-off); routes/web.php stays untouched.
+        then: function () {
+            \Illuminate\Support\Facades\Route::middleware('web')->group(__DIR__.'/../routes/mobile-web.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [

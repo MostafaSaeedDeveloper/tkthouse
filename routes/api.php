@@ -5,11 +5,15 @@ use App\Http\Controllers\Api\V1\Auth\PasswordLoginController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\TokenController;
+use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\OrderPaymentController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Middleware\EnsureApiCustomer;
+use App\Http\Middleware\EnsureMobileCheckoutEnabled;
+use App\Http\Middleware\OptionalApiCustomer;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,8 +25,9 @@ use Illuminate\Support\Facades\Route;
 | Sanctum personal access token (stored hashed server-side) carrying the "customer" ability.
 | Staff/admin accounts can never obtain or use a token here (see EnsureApiCustomer).
 |
-| Phase 1 is read-mostly: the only writes are customer sign-in / registration / token revocation.
-| Nothing here places orders, opens payments, issues, cancels or changes tickets.
+| Phase 1 is read-mostly (sign-in, registration, token revocation). Phase 2 adds booking: /checkout/* and
+| /me/orders/{n}/payment-*. Those run ONLY when MOBILE_CHECKOUT_ENABLED=true (EnsureMobileCheckoutEnabled) and only through
+| the website's own checkout/payment services. Nothing here issues, cancels or changes tickets directly.
 |
 */
 
@@ -64,5 +69,24 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('me/tickets', [TicketController::class, 'index'])->name('me.tickets.index');
         Route::get('me/tickets/{uuid}', [TicketController::class, 'show'])->whereUuid('uuid')->name('me.tickets.show');
+    });
+
+    // ---------------------------------------------------------------- booking & checkout (Phase 2, feature-flagged)
+    Route::middleware(EnsureMobileCheckoutEnabled::class)->group(function () {
+        // Guests and customers: pricing and the buyer/e-mail verification step.
+        Route::middleware(OptionalApiCustomer::class)->group(function () {
+            Route::post('checkout/quote', [CheckoutController::class, 'quote'])->middleware('throttle:40,1,api-checkout-quote')->name('checkout.quote');
+            Route::post('checkout/buyer', [CheckoutController::class, 'buyer'])->middleware('throttle:10,1,api-checkout-buyer')->name('checkout.buyer');
+        });
+
+        // Verified customers only (a guest gets a token from the e-mail code first).
+        Route::middleware(['auth:sanctum', EnsureApiCustomer::class])->group(function () {
+            Route::get('checkout/payment-methods', [CheckoutController::class, 'paymentMethods'])->middleware('throttle:30,1,api-checkout-methods')->name('checkout.payment-methods');
+            Route::post('checkout/orders', [CheckoutController::class, 'placeOrder'])->middleware('throttle:12,1,api-checkout-orders')->name('checkout.orders.store');
+
+            Route::get('me/orders/{orderNumber}/payment-methods', [OrderPaymentController::class, 'methods'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:30,1,api-order-pay')->name('me.orders.payment-methods');
+            Route::post('me/orders/{orderNumber}/payment-session', [OrderPaymentController::class, 'session'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:12,1,api-order-pay-session')->name('me.orders.payment-session');
+            Route::get('me/orders/{orderNumber}/payment-status', [OrderPaymentController::class, 'status'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:60,1,api-order-pay-status')->name('me.orders.payment-status');
+        });
     });
 });

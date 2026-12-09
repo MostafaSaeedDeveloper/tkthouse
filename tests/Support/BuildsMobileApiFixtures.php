@@ -30,6 +30,9 @@ trait BuildsMobileApiFixtures
 
     protected function bearer(string $token): static
     {
+        // Each real request starts with a fresh guard; in one test the app (and its resolved guards) is reused.
+        $this->app['auth']->forgetGuards();
+
         return $this->withHeader('Authorization', 'Bearer '.$token);
     }
 
