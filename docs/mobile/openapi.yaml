@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: TKT House Mobile API
-  version: 1.0.0-phase1
+  version: 1.1.0-phase2
   description: |
     Customer API for the TKT House mobile app. JSON only; errors use the `Error` envelope.
-    Operations tagged `planned` are designed but not implemented in Phase 1 (they return 404 until built).
+    Operations tagged `planned` are designed but not implemented (they return 404 until built).
+    Operations tagged `checkout` (Phase 2) answer 503 `checkout_disabled` until MOBILE_CHECKOUT_ENABLED is on.
     See docs/mobile/03-api-contract.md for the readable contract.
 servers:
   - url: https://tkthouse.com/api/v1
@@ -16,7 +17,7 @@ tags:
   - name: events
   - name: account
   - name: checkout
-    description: Planned (Phase 2)
+    description: Booking, guest checkout and hosted payment (Phase 2, feature-flagged)
   - name: notifications
     description: Planned
   - name: planned
@@ -336,9 +337,10 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /checkout/quote:
     post:
-      tags: [checkout, planned]
-      summary: PLANNED — server-calculated quote (writes nothing)
-      security: [{ bearer: [] }]
+      tags: [checkout]
+      summary: Server-calculated quote (writes nothing). Guests and customers.
+      description: Same CheckoutSelection and CheckoutPricing as the website. 503 `checkout_disabled` while MOBILE_CHECKOUT_ENABLED is off.
+      security: [{}, { bearer: [] }]
       requestBody:
         required: true
         content:
@@ -350,74 +352,46 @@ paths:
           content:
             application/json:
               schema: { type: object, properties: { data: { $ref: '#/components/schemas/Quote' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/CheckoutConflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
-  /checkout/promo:
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /checkout/buyer:
     post:
-      tags: [checkout, planned]
-      summary: PLANNED — validate a promo code against a quote
-      security: [{ bearer: [] }]
+      tags: [checkout]
+      summary: Check the buyer. A guest gets an e-mail code (no registration, no password).
+      description: |
+        Signed in: validated against the account (the e-mail must be the account's) and answers `ready`.
+        Guest: a passwordless customer is created for a new e-mail (same rules and lock as the website), and a code is
+        e-mailed. Verify it with `POST /auth/otp/verify` to get a token.
+      security: [{}, { bearer: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              allOf:
-                - { $ref: '#/components/schemas/QuoteRequest' }
-                - { type: object, required: [promo_code] }
+            schema: { $ref: '#/components/schemas/Buyer' }
       responses:
         '200':
-          description: Quote with discount
+          description: Ready, or verification required
           content:
             application/json:
-              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Quote' } } }
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/BuyerCheck' }, message: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: '`too_many_requests`, `try_again` or `otp_cooldown` (Retry-After)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
   /checkout/payment-methods:
     get:
-      tags: [checkout, planned]
-      summary: PLANNED — active payment methods (no keys)
-      parameters: [{ name: event_slug, in: query, required: true, schema: { type: string } }]
+      tags: [checkout]
+      summary: Online payment methods offered now (no keys, no URLs)
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: event, in: query, required: true, schema: { type: string }, description: Event slug }
+        - { name: checkout_token, in: query, required: false, schema: { type: string }, description: Routing reservation from a previous call }
       responses:
         '200':
           description: Methods
-          content:
-            application/json:
-              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } } } }
-  /checkout/orders:
-    post:
-      tags: [checkout, planned]
-      summary: PLANNED — create or reuse a pending order (idempotent)
-      security: [{ bearer: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - { $ref: '#/components/schemas/QuoteRequest' }
-                - type: object
-                  required: [buyer, attendees, payment_method, idempotency_key]
-                  properties:
-                    buyer: { $ref: '#/components/schemas/Person' }
-                    attendees: { type: array, items: { $ref: '#/components/schemas/Person' } }
-                    payment_method: { type: string }
-                    idempotency_key: { type: string, format: uuid }
-      responses:
-        '201':
-          description: Order created (or the existing one for this idempotency key)
-          content:
-            application/json:
-              schema: { type: object, properties: { data: { $ref: '#/components/schemas/CheckoutOrder' } } }
-        '422': { $ref: '#/components/responses/ValidationError' }
-        '503': { description: 'Mobile checkout disabled (`checkout_unavailable`)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /checkout/orders/{orderNumber}/payment:
-    post:
-      tags: [checkout, planned]
-      summary: PLANNED — start/resume payment; returns a hosted payment URL
-      security: [{ bearer: [] }]
-      parameters: [{ name: orderNumber, in: path, required: true, schema: { type: string } }]
-      responses:
-        '200':
-          description: Payment session
           content:
             application/json:
               schema:
@@ -426,23 +400,124 @@ paths:
                   data:
                     type: object
                     properties:
-                      payment_url: { type: string, format: uri }
-                      expires_at: { type: string, format: date-time }
-                      return_url: { type: string, format: uri, example: 'https://tkthouse.com/app/payment-return/6917910333' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /checkout/orders/{orderNumber}/status:
-    get:
-      tags: [checkout, planned]
-      summary: PLANNED — server-confirmed order/payment status
+                      requires_approval: { type: boolean }
+                      methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
+                      checkout_token: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /checkout/orders:
+    post:
+      tags: [checkout]
+      summary: Place the order once per Idempotency-Key (OrderPlacementService, origin mobile_app)
       security: [{ bearer: [] }]
-      parameters: [{ name: orderNumber, in: path, required: true, schema: { type: string } }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_\-]{16,100}$' }
+          description: Generate once per order attempt, save it, and reuse it on every retry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRequest' }
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/PlacedOrder' } } }
+        '200':
+          description: Replay of the order already created with this key (`replayed` is true)
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/PlacedOrder' } } }
+        '400': { description: '`idempotency_key_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/CheckoutConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: '`checkout_in_progress` (retry later with the same key) or `too_many_requests`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/orders/{orderNumber}/payment-methods:
+    get:
+      tags: [checkout]
+      summary: Methods for paying (or switching method on) one of my unpaid orders
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderNumber' }]
+      responses:
+        '200':
+          description: Methods
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      can_pay: { type: boolean }
+                      current: { type: [string, 'null'] }
+                      methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/orders/{orderNumber}/payment-session:
+    post:
+      tags: [checkout]
+      summary: Single-use hand-off URL to the website's hosted payment page
+      description: |
+        Returns a signed `/app/pay/{orderNumber}?nonce=` URL (single use, 10 minutes). Open it in Custom Tabs or
+        ASWebAuthenticationSession / SFSafariViewController. It never contains the order's payment link token.
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderNumber' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { payment_method: { type: string } } }
+      responses:
+        '200':
+          description: Hand-off URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+                      order_number: { type: string }
+                      payment_method: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`already_paid`, `payment_expired` or `not_payable`; `data` holds the PaymentStatus'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - { type: object, properties: { data: { $ref: '#/components/schemas/PaymentStatus' } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/orders/{orderNumber}/payment-status:
+    get:
+      tags: [checkout]
+      summary: Server-verified payment state (poll after the browser closes)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderNumber' }]
       responses:
         '200':
           description: Status
           content:
             application/json:
-              schema: { type: object, properties: { data: { $ref: '#/components/schemas/CheckoutOrder' } } }
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/PaymentStatus' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
   /me/devices:
     post:
       tags: [notifications, planned]
@@ -547,6 +622,7 @@ components:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PerPage: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
     Slug: { name: slug, in: path, required: true, schema: { type: string } }
+    OrderNumber: { name: orderNumber, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]+$' } }
   responses:
     Message:
       description: OK
@@ -571,6 +647,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { message: 'The login field is required. (and 1 more error)', code: validation_failed, errors: { login: ['The login field is required.'], password: ['The password field is required.'] } }
+    CheckoutDisabled:
+      description: Mobile checkout is switched off (`checkout_disabled`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    CheckoutConflict:
+      description: '`price_changed`, `selection_unavailable`, `payment_options_changed` or `idempotency_key_reused`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     TooManyRequests:
       description: Throttled (`too_many_requests`); see Retry-After
       headers: { Retry-After: { schema: { type: integer } } }
@@ -803,36 +885,118 @@ components:
                     format: { type: string, const: qr_code }
     QuoteRequest:
       type: object
-      required: [event_slug, items]
+      required: [event, items]
       properties:
-        event_slug: { type: string }
-        items: { type: array, items: { type: object, required: [ticket_type_id, quantity], properties: { ticket_type_id: { type: integer }, quantity: { type: integer, minimum: 1 } } } }
-        promo_code: { type: string }
+        event: { type: string, description: Event slug }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: { type: object, required: [ticket_type_id, quantity], properties: { ticket_type_id: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0, maximum: 100 } } }
+        promo_code: { type: [string, 'null'], maxLength: 50 }
     Quote:
       type: object
       properties:
-        lines: { type: array, items: { type: object, properties: { ticket_type_id: { type: integer }, name: { type: string }, quantity: { type: integer }, unit_price: { $ref: '#/components/schemas/Money' }, line_total: { $ref: '#/components/schemas/Money' } } } }
+        event: { type: object, properties: { slug: { type: string }, name: { type: string }, requires_approval: { type: boolean } } }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              ticket_type_id: { type: integer }
+              name: { type: string }
+              quantity: { type: integer }
+              unit_price: { $ref: '#/components/schemas/Money' }
+              total: { $ref: '#/components/schemas/Money' }
+              is_couple: { type: boolean }
+        holders:
+          type: array
+          description: One entry per attendee to fill in, in order.
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              ticket_type_id: { type: integer }
+              ticket_name: { type: string }
+              is_couple: { type: boolean }
+              position: { type: integer }
+              fixed_gender: { type: [string, 'null'], enum: [male, female, null] }
+        people: { type: integer }
         subtotal: { $ref: '#/components/schemas/Money' }
         discount: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
-        fees: { type: array, items: { type: object, properties: { name: { type: string }, amount: { $ref: '#/components/schemas/Money' } } } }
+        promo: { oneOf: [{ type: object, properties: { code: { type: string }, discount: { $ref: '#/components/schemas/Money' } } }, { type: 'null' }] }
+        fees:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [percentage, fixed] }
+              rate: { type: [number, 'null'] }
+              amount: { $ref: '#/components/schemas/Money' }
+        fees_total: { $ref: '#/components/schemas/Money' }
         total: { $ref: '#/components/schemas/Money' }
-        attendees_required: { type: integer }
-        attendee_fields: { type: array, items: { type: string, enum: [name, email, phone, gender, social_profile] } }
-        payment_methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
-        requires_booking_approval: { type: boolean }
+        currency: { type: string, example: EGP }
+        quoted_at: { type: string, format: date-time }
+        price_valid_until: { type: [string, 'null'], format: date-time, description: Next scheduled price change (timed discount or promo window) }
+    Buyer:
+      type: object
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+    BuyerCheck:
+      type: object
+      properties:
+        status: { type: string, enum: [ready, verification_required] }
+        challenge_id: { type: string, description: Only when verification_required }
+        email_masked: { type: string }
+        expires_in: { type: integer }
+        resend_after: { type: integer }
+        buyer: { $ref: '#/components/schemas/Buyer' }
+    Attendee:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        gender: { type: [string, 'null'], enum: [male, female, null] }
+        social_profile: { type: [string, 'null'] }
+    OrderRequest:
+      allOf:
+        - { $ref: '#/components/schemas/QuoteRequest' }
+        - type: object
+          required: [buyer, attendees, expected_total]
+          properties:
+            buyer: { $ref: '#/components/schemas/Buyer' }
+            attendees: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Attendee' } }
+            payment_method: { type: [string, 'null'] }
+            checkout_token: { type: [string, 'null'] }
+            expected_total: { type: [number, string], description: 'Total the customer saw; a mismatch gives 409 price_changed' }
     PaymentMethod:
       type: object
       properties:
         code: { type: string }
-        label: { type: string }
-        type: { type: string, enum: [card, wallet, apple_pay] }
-    CheckoutOrder:
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        is_default: { type: boolean }
+    PlacedOrder:
+      type: object
+      properties:
+        order: { allOf: [{ $ref: '#/components/schemas/OrderDetail' }, { type: object, properties: { can_pay: { type: boolean } } }] }
+        next_action: { type: string, enum: [pay, await_approval, none] }
+        replayed: { type: boolean }
+    PaymentStatus:
       type: object
       properties:
         order_number: { type: string }
-        status: { type: string, enum: [awaiting_approval, pending_payment, paid, failed, canceled, expired] }
+        state: { type: string, enum: [paid, pending, unpaid, failed, review, closed, other] }
+        order_status: { type: string }
+        tickets_ready: { type: boolean }
         payment_deadline_at: { type: [string, 'null'], format: date-time }
-        total: { $ref: '#/components/schemas/Money' }
+        can_pay: { type: boolean }
+        poll_after_seconds: { type: [integer, 'null'] }
+        checked_at: { type: string, format: date-time }
     Notification:
       type: object
       properties:

@@ -30,22 +30,42 @@
 | Item | Reason |
 |---|---|
 | Android emulator / iOS simulator runs | Not available in this Linux container: no Android SDK or KVM, and no macOS/Xcode. The app was built and screenshotted as a Flutter **web** build in Chromium. This is **not** a device test. |
-| Checkout and payment | Design only (`04`). Touches live checkout and payment paths, so it needs review and approval. |
+| Checkout and payment | Design only in Phase 1; implemented in Phase 2 behind a flag (below). |
 | Invoice endpoint | `InvoiceService::ensure()` writes invoice numbers, and the invoices branch is still WIP. |
 | QR schedule (locked/scheduled) | Reverted on `main`; pending on `gallant-turing`. The contract and app already support it. |
 | Push notifications | No push infrastructure exists yet. Contract only. |
 | Fixes for S1–S3 (predictable QR, unauthenticated `/t/` PDF link, third-party QR renderer) | They change ticket issuance and scanning, which are shared live components. Fixing them needs explicit approval. |
 
-## Phase 2 — recommended next (in order)
+## Phase 2 — completed (booking, checkout, payment; not deployed, flag off)
 
-1. **Security fixes S2 and S3** on the website (small, high value): sign `/t/` links at send time and render QR codes locally. Then **S1** (unguessable QR tokens with dual-accept at the scanner) behind a flag.
-2. **Device testing pipeline:** CI with an Android emulator (GitHub Actions `reactivecircus/android-emulator-runner`) and a macOS runner for the iOS simulator. Integration tests against staging with synthetic data.
-3. **Checkout read path:** `POST /checkout/quote`, `/promo`, `/payment-methods`, all writing nothing and reusing `CheckoutSelection` and the fee and promo calculations. Ticket selection UI.
-4. **Checkout write path behind `MOBILE_CHECKOUT_ENABLED`:** order creation with an idempotency key through the existing service, `PaymentService::start()`, hosted payment page in an in-app browser tab, status polling, universal and app links with the website fallback. Staging with gateway sandbox keys held server-side.
-5. **QR schedule** once product confirms the rule (merge `gallant-turing` logic into `MobileTicketPresenter`).
-6. **Notifications:** device registration, in-app list, preferences. FCM/APNs sending from existing notification events behind a flag.
-7. **Invoices and Apple Wallet** endpoints after their branches land.
-8. **Store readiness:** app icons and splash assets from brand files, privacy manifest, signing in CI secrets (never in the repo), crash reporting with PII scrubbing, store listings.
+### Backend (branch `claude/adoring-allen-ypn81a`, PR #176)
+- [x] `POST /checkout/quote`: server pricing through `CheckoutSelection` and `CheckoutPricing`, with promo codes. Read-only.
+- [x] Guest checkout without registration: `POST /checkout/buyer` sends an e-mail code, then `/auth/otp/verify` returns a token. A passwordless account is created exactly as the website does it.
+- [x] `GET /checkout/payment-methods` through the website's payment routing. Online methods only.
+- [x] `POST /checkout/orders` through `OrderPlacementService`, with an `Idempotency-Key` (new additive table `mobile_checkout_requests`), a per-customer lock and a price-change guard.
+- [x] Hosted payment: `POST /me/orders/{n}/payment-session` returns a signed, single-use `/app/pay/{n}` hand-off to the website's existing payment page.
+- [x] `GET /me/orders/{n}/payment-status`: server-verified state using the website's `PaymentService::refresh`.
+- [x] Tickets come from the existing `OrderObserver` issuance and are shown through Phase 1 `/me/tickets`.
+- [x] Everything is behind `MOBILE_CHECKOUT_ENABLED` (default off).
+- [x] 35 new tests: 31 API, plus 4 parity tests against the website controller's rules. The API suite has 86 tests. Full suite: 0 new failures against the baseline.
+- [x] Docs: `03`, `04`, `08`, `09`, OpenAPI.
+
+### Flutter (branch `claude/mobile-flutter-foundation`, PR #177)
+- [x] Six-step booking flow: tickets, buyer, e-mail code, attendees, review (promo, breakdown, method), payment and confirmation.
+- [x] Payment in Custom Tabs / in-app Safari, with a status poll on resume.
+- [x] Draft persistence for 24 h in secure storage, double-tap guards, network-retry with the same idempotency key, and "Complete payment" banners.
+- [x] EN/AR with RTL. 22 new tests (52 in total).
+- [ ] **Device testing**: not possible in this environment (no emulator, simulator or attached device). See `09`.
+
+## Phase 3 — recommended next (in order)
+
+1. **Release blockers:** security fixes S2, S3 and then S1 (`01`), each in its own approved PR.
+2. **Device CI and staging:** Android emulator and iOS simulator CI. A staging server with Paymob and Fawaterak **sandbox** keys. Sandbox runs for every method, including failure and late-callback cases (`09` §4).
+3. **Return-to-app:** `/app/payment-return/{n}` plus universal/app links, once the change to the website return page is approved (`08`).
+4. **Notifications:** device registration, in-app list, push for `order_paid` and `ticket_ready`.
+5. **Housekeeping:** pruning of `mobile_checkout_requests`, and a shared validation class to replace the mobile copies, if approved.
+6. **QR schedule, invoices, Apple Wallet**, after their branches land.
+7. **Store readiness:** icons, privacy manifest, signing in CI secrets, crash reporting with PII scrubbing, listings.
 
 ## Release gates (every phase)
 - Website regression suite: no new failures compared with the pinned baseline.
