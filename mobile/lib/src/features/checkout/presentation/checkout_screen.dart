@@ -20,6 +20,7 @@ import '../../../ui/status_badge.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../events/data/event_models.dart';
 import '../../events/presentation/events_providers.dart';
+import '../../../demo/demo_notice.dart';
 import '../application/checkout_controller.dart';
 import '../data/checkout_models.dart';
 
@@ -981,6 +982,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
             padding: const EdgeInsets.fromLTRB(TktSpace.page, 0, TktSpace.page, TktSpace.lg),
             children: [
               Text(l10n.reviewTitle, style: theme.textTheme.titleLarge),
+              const DemoNotice(DemoNoticeKind.booking),
               const SizedBox(height: TktSpace.xxs),
               Text(widget.event.summary.name, style: theme.textTheme.bodyMedium),
               const SizedBox(height: TktSpace.md),

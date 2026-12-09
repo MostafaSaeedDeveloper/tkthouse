@@ -7,6 +7,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/tkt_tokens.dart';
+import '../../../demo/demo_notice.dart';
 import '../../../ui/buttons.dart';
 import '../../../ui/states.dart';
 import '../../../ui/status_badge.dart';
@@ -73,6 +74,7 @@ class _TicketBody extends StatelessWidget {
                 ]),
                 const SizedBox(height: TktSpace.lg),
                 TicketQrPanel(ticket: ticket),
+                const DemoNotice(DemoNoticeKind.ticket),
                 const SizedBox(height: TktSpace.lg),
                 const Divider(),
                 _Line(l10n.ticketType, ticket.ticketType),

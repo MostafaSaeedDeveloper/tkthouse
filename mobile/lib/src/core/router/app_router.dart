@@ -83,7 +83,11 @@ bool _requiresAuth(String path) =>
     path.startsWith('/account/orders') || path.startsWith('/pay/') || (path.startsWith('/tickets/') && path.length > '/tickets/'.length);
 
 /// Only in-app paths are accepted as a return location (never another host or a scheme-relative URL).
-String? _safeFrom(String? from) => from != null && from.startsWith('/') && !from.startsWith('//') && from != Routes.splash ? from : null;
+String? safeReturnLocation(String? from) => from != null && from.startsWith('/') && !from.startsWith('//') && from != Routes.splash ? from : null;
+
+/// After a successful sign-in: continue to the requested in-app page, or the account tab. Needed because the sign-in
+/// screens are usually *pushed* on top of a tab, and router redirects do not apply to pushed pages.
+void continueAfterSignIn(BuildContext context, String? from) => GoRouter.of(context).go(safeReturnLocation(from) ?? Routes.account);
 
 /// Re-runs redirects whenever the auth state changes.
 class _AuthListenable extends ChangeNotifier {
@@ -113,14 +117,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (auth is AuthUnknown) {
         return path == Routes.splash ? null : Uri(path: Routes.splash, queryParameters: {'from': state.uri.toString()}).toString();
       }
-      if (path == Routes.splash) return _safeFrom(state.uri.queryParameters['from']) ?? Routes.home;
+      if (path == Routes.splash) return safeReturnLocation(state.uri.queryParameters['from']) ?? Routes.home;
 
       final signedIn = auth is AuthSignedIn;
       if (!signedIn && _requiresAuth(path)) {
         return Uri(path: Routes.login, queryParameters: {'from': state.uri.toString()}).toString();
       }
       if (signedIn && (path == Routes.login || path == Routes.register || path == Routes.verify)) {
-        return _safeFrom(state.uri.queryParameters['from']) ?? Routes.account;
+        return safeReturnLocation(state.uri.queryParameters['from']) ?? Routes.account;
       }
       return null;
     },

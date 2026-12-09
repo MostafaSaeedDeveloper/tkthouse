@@ -51,7 +51,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       if (_method == _Method.password) {
         final user = await repo.loginWithPassword(_login.text, _password.text);
-        ref.read(authControllerProvider.notifier).signedIn(user); // router redirect leaves this screen
+        ref.read(authControllerProvider.notifier).signedIn(user);
+        if (mounted) continueAfterSignIn(context, widget.from);
       } else {
         final challenge = await repo.requestLoginCode(_login.text);
         if (!mounted) return;

@@ -69,7 +69,8 @@ class _CodeVerifyScreenState extends ConsumerState<CodeVerifyScreen> {
     final repo = ref.read(authRepositoryProvider);
     try {
       final user = widget.args.purpose == CodePurpose.login ? await repo.verifyLoginCode(_challenge, _code.text) : await repo.verifyRegistration(_challenge, _code.text);
-      ref.read(authControllerProvider.notifier).signedIn(user); // router redirect continues to `from` or the account tab
+      ref.read(authControllerProvider.notifier).signedIn(user);
+      if (mounted) continueAfterSignIn(context, widget.args.from);
     } on ApiException catch (e) {
       setState(() => _error = e.fieldError('code') ?? errorMessage(context, e));
     } finally {

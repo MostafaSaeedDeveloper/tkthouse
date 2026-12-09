@@ -7,10 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'src/app.dart';
 import 'src/core/config/app_config.dart';
 import 'src/core/providers.dart';
-import 'src/core/router/app_router.dart';
 import 'src/demo/demo_backend.dart';
-import 'src/demo/demo_payment_browser.dart';
-import 'src/features/checkout/application/payment_controller.dart';
+import 'src/demo/demo_app.dart';
 
 /// Run with an environment file, e.g.:
 ///   flutter run --flavor dev --dart-define-from-file=config/development.json
@@ -48,11 +46,7 @@ Future<void> main() async {
 
   final overrides = [appConfigProvider.overrideWithValue(config)];
   if (config.isDemo) {
-    final backend = await DemoBackend.load();
-    overrides.addAll([
-      apiAdapterProvider.overrideWithValue(backend),
-      paymentBrowserProvider.overrideWithValue(DemoPaymentBrowser(backend, rootNavigatorKey)),
-    ]);
+    overrides.addAll(demoOverrides(await DemoBackend.load()));
   }
 
   runApp(ProviderScope(

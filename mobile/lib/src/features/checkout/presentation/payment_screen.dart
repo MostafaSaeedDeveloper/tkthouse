@@ -11,6 +11,7 @@ import '../../../ui/buttons.dart';
 import '../../../ui/sheets.dart';
 import '../../../ui/states.dart';
 import '../../account/presentation/account_providers.dart';
+import '../../../demo/demo_notice.dart';
 import '../application/payment_controller.dart';
 import '../data/checkout_models.dart';
 
@@ -282,6 +283,7 @@ class _Confirmation extends ConsumerWidget {
               Text(l10n.confirmationTitle, style: theme.textTheme.headlineMedium, textAlign: TextAlign.center),
               const SizedBox(height: TktSpace.xs),
               Text(ticketsReady ? l10n.confirmationBody : l10n.confirmationTicketsPending, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+              const DemoNotice(DemoNoticeKind.payment),
               const SizedBox(height: TktSpace.lg),
               Container(
                 width: double.infinity,
