@@ -1,6 +1,6 @@
 # 03 — API contract (v1)
 
-Machine-readable spec: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1). This document is the readable companion. Every endpoint marked **Implemented** exists in Phase 1 and has feature tests in `tests/Feature/Api/V1/`. Endpoints marked **Planned** are designed but return `404` until built.
+Machine-readable spec: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1). This document is the readable companion. Every endpoint marked **Implemented** exists (Phase 1, or Phase 2 for checkout) and has feature tests in `tests/Feature/Api/V1/`. Endpoints marked **Planned** are designed but return `404` until built.
 
 ## Conventions
 
@@ -32,6 +32,7 @@ Machine-readable spec: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1). This docume
 | 404 | `not_found` | Unknown resource **or a resource that belongs to someone else** (ownership is never revealed) |
 | 409 | `email_taken` | Registration e-mail already used |
 | 410 | `registration_expired` / `gone` | Registration challenge expired |
+| 503 | `checkout_disabled` | Mobile checkout is switched off |
 | 422 | `validation_failed`, `invalid_credentials`, `invalid_code` | Input problems |
 | 429 | `too_many_requests` | Throttled |
 | 500 | `server_error` | Generic message, no internals |
@@ -133,18 +134,104 @@ Ticket type:
 
 ---
 
-## Checkout — Planned (Phase 2, contract only)
+## Checkout and payment — Implemented (Phase 2, behind `MOBILE_CHECKOUT_ENABLED`)
 
-The app never computes prices and never talks to a gateway. All amounts come from `quote`. See `04-payment-flow.md`.
+Every endpoint below answers `503 checkout_disabled` while `MOBILE_CHECKOUT_ENABLED` is off, which is the default. The app then offers "Book on the website". The endpoints call the website's own checkout services; the mapping is in `08-checkout-architecture.md`. The app never computes a price and never talks to a gateway.
 
-| Method & path | Description |
-|---|---|
-| `POST /checkout/quote` | Body: `event_slug`, `items[{ticket_type_id, quantity}]`, `promo_code?`. Runs the same `CheckoutSelection` rules and fee and promo calculation as the website. Returns line items, discount, fees, total, the per-ticket attendee fields required, and the allowed payment methods. Writes nothing. |
-| `POST /checkout/promo` | Validates a promo code against a quote. Same response as `quote`. |
-| `GET /checkout/payment-methods?event_slug=` | Active methods (`code`, `label`, `type`: `card`/`wallet`/`apple_pay`). No keys. |
-| `POST /checkout/orders` | Body: quote input plus `buyer{name,email,phone}`, `attendees[]`, `payment_method`, `idempotency_key` (UUID). Creates or reuses a `pending_payment` order through the **existing** checkout service. Same `idempotency_key` gives the same order. Returns `order_number`, `status`, `payment_deadline_at`. |
-| `POST /checkout/orders/{orderNumber}/payment` | Starts or resumes payment through `PaymentService::start()`. Returns `{ "payment_url": "https://…", "expires_at": "…", "return_url": "https://tkthouse.com/app/payment-return/{orderNumber}" }`. |
-| `GET /checkout/orders/{orderNumber}/status` | Poll after returning from the gateway: `pending_payment`, `paid`, `failed`, `expired`, `awaiting_approval`. Server-confirmed only. |
+| Method & path | Auth | Throttle | Description |
+|---|---|---|---|
+| `POST /checkout/quote` | optional | 40/min | Body: `event` (slug), `items[{ticket_type_id, quantity}]`, `promo_code?`. Runs `CheckoutSelection` and `CheckoutPricing` exactly as the website does. Writes nothing. |
+| `POST /checkout/buyer` | optional | 10/min | Body: `full_name`, `email`, `phone`. Signed in: checked against the account, returns `status: ready`. Guest: e-mails a 6-digit code and returns `status: verification_required`. |
+| `GET /checkout/payment-methods?event=&checkout_token=` | customer | 30/min | Online methods offered now, from the website's payment routing: `{requires_approval, methods[{code,name,description,is_default}], checkout_token}`. Never keys or URLs. |
+| `POST /checkout/orders` | customer | 12/min | Header `Idempotency-Key` (16–100 chars `[A-Za-z0-9_-]`). Places the order through `OrderPlacementService` with origin `mobile_app`. |
+| `GET /me/orders/{n}/payment-methods` | owner | 30/min | `{can_pay, current, methods[]}`. Use it to resume or switch the method on an unpaid order. |
+| `POST /me/orders/{n}/payment-session` | owner | 12/min | Body: `payment_method?`. Returns a single-use hand-off URL: `{url, expires_at, order_number, payment_method}`. |
+| `GET /me/orders/{n}/payment-status` | owner | 60/min | Server-verified payment state. Poll after the browser closes. |
+
+"optional" means no token or a valid customer token; an invalid token still gets `401`. "owner" means the order must belong to the token's customer. Any other order is a `404`.
+
+### Quote
+
+```json
+POST /api/v1/checkout/quote
+{ "event": "summer-nights", "items": [{"ticket_type_id": 12, "quantity": 2}], "promo_code": "EARLY10" }
+
+200 { "data": {
+  "event": {"slug": "summer-nights", "name": "Summer Nights", "requires_approval": false},
+  "lines": [{"ticket_type_id": 12, "name": "Couple", "quantity": 2, "unit_price": {"amount":"800.00","currency":"EGP"}, "total": {"amount":"1600.00","currency":"EGP"}, "is_couple": true}],
+  "holders": [{"index": 0, "ticket_type_id": 12, "ticket_name": "Couple", "is_couple": true, "position": 1, "fixed_gender": "male"}, {"index": 1, "...": "..."}],
+  "people": 2,
+  "subtotal": {"amount":"1600.00","currency":"EGP"},
+  "discount": {"amount":"160.00","currency":"EGP"},
+  "promo": {"code": "EARLY10", "discount": {"amount":"160.00","currency":"EGP"}},
+  "fees": [{"name": "Service fee", "type": "percentage", "rate": 5, "amount": {"amount":"80.00","currency":"EGP"}}],
+  "fees_total": {"amount":"80.00","currency":"EGP"},
+  "total": {"amount":"1520.00","currency":"EGP"},
+  "currency": "EGP", "quoted_at": "2026-12-09T18:00:00+02:00", "price_valid_until": null } }
+```
+
+Couple tickets count as 2 people and need even quantities, as on the website. The discount is capped at the subtotal, and fees are charged on the undiscounted subtotal. Both rules come from `CheckoutPricing`. `price_valid_until` is the next moment a timed ticket discount or the promo starts or ends, or `null` when the price has no scheduled change. The app re-quotes after it.
+
+### Buyer (guest checkout)
+
+A guest never chooses a password. For a new e-mail address, the server creates the same passwordless customer account the website's checkout creates, using the same lock. It then sends a sign-in code through `EmailOtpService`.
+
+```json
+POST /api/v1/checkout/buyer   (no token)
+{ "full_name": "Sara Adel", "email": "sara@example.test", "phone": "+201000000000" }
+
+200 { "data": { "status": "verification_required", "challenge_id": "…", "email_masked": "s***@example.test",
+                "expires_in": 600, "resend_after": 30, "buyer": {"full_name": "Sara Adel", "email": "sara@example.test", "phone": "+201000000000"} } }
+```
+
+The app then calls the existing `POST /auth/otp/verify` with `challenge_id` and the code. That returns a normal customer token, and the rest of checkout uses it. Staff e-mail addresses are refused (`422`, field `email`). Guest codes are limited to 8 per hour per IP, plus the OTP service's own cooldown (`429 otp_cooldown` with `Retry-After`).
+
+### Place order
+
+```json
+POST /api/v1/checkout/orders
+Authorization: Bearer …
+Idempotency-Key: 7f9c2b1e-4c55-4d0b-9a0e-1c2d3e4f5a6b
+{ "event": "summer-nights", "items": [{"ticket_type_id": 12, "quantity": 2}], "promo_code": "EARLY10",
+  "buyer": {"full_name": "Sara Adel", "email": "sara@example.test", "phone": "+201000000000"},
+  "attendees": [{"name": "Sara Adel", "email": "sara@example.test", "phone": "+201000000000", "gender": "female"}, {"name": "Omar Adel", "gender": "male"}],
+  "payment_method": "card", "checkout_token": "…", "expected_total": "1520.00" }
+
+201 { "data": { "order": { "order_number": "TKT-…", "status": "pending_payment", "can_pay": true, "...": "OrderResource (detailed)" },
+                "next_action": "pay", "replayed": false } }
+```
+
+- `next_action` is `pay` (open the payment session), `await_approval` (the event needs approval, so no payment yet) or `none`.
+- A retry with the same key and the same body returns the first order with `200` and `replayed: true`. It never creates a second order.
+- `expected_total` is the total the user saw. If the server's price differs, the order is refused with `409 price_changed`, and the app re-quotes and shows the new total.
+
+### Payment session and status
+
+```json
+POST /api/v1/me/orders/TKT-…/payment-session   { "payment_method": "card" }
+200 { "data": { "url": "https://tkthouse.com/app/pay/TKT-…?nonce=…&signature=…", "expires_at": "…", "order_number": "TKT-…", "payment_method": "card" } }
+
+GET /api/v1/me/orders/TKT-…/payment-status
+200 { "data": { "order_number": "TKT-…", "state": "pending", "order_status": "pending_payment", "tickets_ready": false,
+                "payment_deadline_at": "…", "can_pay": true, "poll_after_seconds": 3, "checked_at": "…" } }
+```
+
+`state` is one of `paid`, `pending` (a payment attempt is open), `unpaid` (no attempt yet), `failed` (the last attempt failed), `review` (awaiting approval), `closed` (cancelled or rejected) or `other`. The hand-off URL is signed, works once and lives 10 minutes. It never contains the order's `payment_link_token`.
+
+### Checkout error codes
+
+| HTTP | `code` | When | App action |
+|---|---|---|---|
+| 400 | `idempotency_key_required` | Missing or malformed `Idempotency-Key` | Programming error; fix the client |
+| 409 | `price_changed` | `expected_total` no longer matches | Re-quote and show the new total |
+| 409 | `selection_unavailable` | Ticket type sold out, inactive, over max, or event no longer bookable (`errors` names the field) | Back to ticket selection |
+| 409 | `payment_options_changed` | The routed payment method expired or changed | Reload methods |
+| 409 | `idempotency_key_reused` | Same key, different body | Generate a new key |
+| 409 | `already_paid` / `payment_expired` / `not_payable` | Payment session on an order that cannot be paid; body carries the status payload | Show the order state |
+| 422 | `validation_failed` | Buyer, attendee, promo (`errors.promo_code`) or method problems | Show field errors |
+| 429 | `checkout_in_progress` | Another order request for this customer is running | Wait and retry with the **same** key |
+| 429 | `otp_cooldown`, `too_many_requests` | Code or rate limits | Honour `Retry-After` |
+| 503 | `checkout_disabled` | Flag off | "Book on the website" |
 
 ## Account extras — Planned
 

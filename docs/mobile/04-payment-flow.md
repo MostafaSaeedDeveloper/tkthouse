@@ -1,58 +1,106 @@
-# 04 — Payment flow (architecture only — not implemented)
+# 04 — Payment flow (Phase 2, implemented behind a flag)
 
-**Phase 1 contains no payment code.** In the app, the Book button opens a clearly labelled "Checkout is coming soon" screen that books and charges nothing. This document is the design for Phase 2. It must be reviewed before any code touches checkout or payments, because those paths serve live events.
+Phase 2 implements this flow behind `MOBILE_CHECKOUT_ENABLED`, which is off by default. It has been tested only with the **fake gateway** in automated tests and a local demo. Nothing here has been run against Paymob or Fawaterak sandbox or live accounts. See `09-security-production-readiness.md` for what is and is not verified.
 
-## Non-negotiables
-1. **No gateway secrets in the app.** No Paymob or Fawaterak API keys, HMAC secrets, integration IDs or iframe IDs in the binary, config files or remote config.
-2. **The server creates the payment.** The app asks Laravel for a payment session and receives a hosted payment URL. It never talks to a gateway API.
-3. **The server confirms the payment.** "Paid" comes only from the existing server-side verification: the Paymob HMAC callback plus transaction inquiry, the Fawaterak callback token plus status refresh, and the Fawaterak webhook. The app's return URL is a UI hint, never proof of payment.
-4. **Reuse, don't fork.** Order creation, promo and fee calculation, `PaymentService::start()`, settlement, `OrderObserver` issuance and pending-payment expiry are called as they are. If a service needs a change, it is proposed separately, reviewed, and covered by the website's regression suite first.
-5. **Idempotent.** Retrying "Pay" never creates a second order or a second charge.
+## Non-negotiables (unchanged from the design, now enforced in code)
+1. **No gateway secrets in the app.** The binary holds no keys, HMAC secrets, integration IDs or iframe IDs, and never sees the order's `payment_link_token`.
+2. **The server creates the payment.** The app gets a short-lived, single-use hand-off URL on our own domain. That URL leads to the website's existing payment page, which starts the gateway session exactly as it does for website customers.
+3. **The server confirms the payment.** "Paid" comes only from the existing verification: Paymob HMAC callback plus inquiry, Fawaterak callback or webhook plus status refresh. When the app returns from the browser, that is only a hint to ask the server.
+4. **Reuse, don't fork.** The flow uses `OrderPlacementService`, `CheckoutRoutingService`, `PaymentService`, `PendingPaymentExpiryService`, `OrderObserver` issuance and `GuestOrderAccess` as they are. **No existing payment, callback, issuance, QR or scanner code was changed.**
+5. **Idempotent.** Retrying "Pay" never creates a second order. The `Idempotency-Key` is stored with the order in the same database transaction.
 
 ## Sequence
 
 ```
-App                         Laravel API                        Existing services                 Gateway
- │ POST /checkout/quote ───▶ CheckoutSelection + fee/promo calc (read-only)
- │◀── lines, fees, total, required attendee fields, methods
- │ POST /checkout/orders (idempotency_key) ─▶ existing order creation ─▶ Order(pending_payment, payment_link_token)
- │◀── order_number, payment_deadline_at
- │ POST /checkout/orders/{n}/payment ─▶ PaymentService::start(order, method) ─────────────────────▶ create session
- │◀── payment_url (hosted page), return_url
- │ open payment_url in an in-app browser tab (SFSafariViewController / Chrome Custom Tab)
- │                                                                 user pays on gateway page
- │                                    Paymob callback (HMAC + inquiry) / Fawaterak webhook ◀──────────
- │                                    → order paid → OrderObserver issues tickets → e-mails (unchanged)
- │ gateway redirects to https://tkthouse.com/app/payment-return/{n}
- │   ├─ app installed: universal/app link reopens the app
- │   └─ not installed or link fails: website page shows the order status
- │ GET /checkout/orders/{n}/status (poll with backoff, max ~2 min) ─▶ reads order status
- │◀── paid → show tickets   |   pending → "We're confirming your payment" + refresh   |   failed/expired → retry
+App                              Laravel /api/v1                         Existing website code                Gateway
+ │ POST /checkout/quote ───────▶ CheckoutSelection + CheckoutPricing (read-only)
+ │ POST /checkout/buyer ───────▶ guest: passwordless account + EmailOtpService code
+ │ POST /auth/otp/verify ──────▶ customer token
+ │ GET  /checkout/payment-methods ─▶ CheckoutRoutingService::reserve (bound to this customer)
+ │ POST /checkout/orders  (Idempotency-Key) ─▶ OrderPlacementService::place(origin: mobile_app)
+ │◀── order (pending_payment), next_action: pay
+ │ POST /me/orders/{n}/payment-session ─▶ PaymentHandoff::create → signed /app/pay/{n}?nonce= (10 min, single use)
+ │ open URL in Custom Tabs / in-app Safari
+ │      browser GET /app/pay/{n} ─▶ consume nonce → GuestOrderAccess::grant(session)
+ │                                 → 302 front.orders.payment.gateway (website page, unchanged) ─▶ PaymentService ─▶ hosted page
+ │                                                                                    user pays ◀──────────────────────────┤
+ │                                          Paymob callback / Fawaterak webhook (unchanged) ◀──────────────────────────────┘
+ │                                          → order paid → OrderObserver issues tickets → e-mails (unchanged)
+ │      browser lands on the website confirmation page (unchanged)
+ │ user returns to the app (closes the tab) → AppLifecycle resumed
+ │ GET /me/orders/{n}/payment-status ─▶ PaymentService::refresh (throttled, same 2 s key as the website) → state
+ │◀── paid → confirmation + tickets | pending → poll every 3 s (max 10) | failed → pay again | closed → book again
 ```
 
-### Why a hosted page in a browser tab (not a WebView, not a native SDK in Phase 2)
-- It keeps card data out of the app (no PCI scope) and reuses the exact page the website uses.
-- In-app browser tabs share the system browser's security UI and support 3-D Secure and wallet redirects. Embedded WebViews are discouraged by gateways and the stores for payments.
-- Apple Pay through the gateway's hosted page follows the gateway's support. Native Apple Pay or Google Pay sheets would be a later phase with server-side token handling.
+## Payment state machine (as the app sees it)
 
-### Universal and app links
-- `https://tkthouse.com/app/payment-return/{orderNumber}`: a new website route that only renders the order status (no writes). It is the fallback when the app is not installed.
-- iOS: `apple-app-site-association` served from `/.well-known/` with `applinks` for `/app/*`, `/events/*` and `/tickets/*`. Android: `assetlinks.json` with the release signing certificate fingerprint. Both files are static and added only when the app ships. The signing fingerprint comes from the release pipeline, never the repo.
-- The return link carries **no** payment data. The app treats it purely as "go check the status of order N", and the status endpoint requires the buyer's token.
+The server derives `state` from the order status and its latest payment attempt (`PaymentStatePresenter::state`). These are the same inputs the website's confirmation page uses.
 
-## States the app must handle
+```
+                 POST /checkout/orders
+                         │
+          requires approval? ──yes──▶ [review] ──approved (admin)──▶ [unpaid]
+                         │no                     └─rejected──▶ [closed]
+                         ▼
+                     [unpaid] ──payment-session + gateway attempt──▶ [pending]
+                         ▲                                              │
+                         │                         callback/refresh ────┼──── success ──▶ [paid] ──▶ tickets issued (tickets_ready)
+                         │                                              │
+                         └──── pay again ◀── [failed] ◀── declined ─────┘
+   deadline passed (any of unpaid/pending/failed) ──existing expiry service──▶ [closed]
+```
 
-| Server status | App UI |
+| `state` | Order status | App screen |
+|---|---|---|
+| `unpaid` | `pending_payment`, no attempt | "Complete payment" with Pay button |
+| `pending` | `pending_payment`, attempt open | "Confirming your payment…", polls every `poll_after_seconds` up to 10 times, then a manual "Check again" |
+| `failed` | `pending_payment`, last attempt failed | "Payment didn't go through", with Pay again and switch method |
+| `paid` | `paid` | Confirmation; tickets shown once `tickets_ready` is true |
+| `review` | `pending_approval` | "Request sent — we'll e-mail you" |
+| `closed` | `canceled` / `rejected` | "This order is closed", with Book again |
+| `other` | anything else | Shows the order page |
+
+## Hand-off URL (why not give the app the gateway URL?)
+
+- The website's payment page needs the order's `payment_link_token` or a session that `GuestOrderAccess` trusts. Giving the app that token would put a long-lived bearer secret in an app and in browser history.
+- Instead, `POST /payment-session` stores a random nonce under `mobile-pay-handoff:sha256(nonce)` for 10 minutes and returns a **signed** URL `/app/pay/{n}?nonce=`. The first visit consumes the nonce, grants `GuestOrderAccess` to that browser session only, and redirects to the website page. A second visit, an expired link or a different order gets a `410` page telling the user to tap Pay again in the app.
+- Responses carry `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. The route lives in `routes/mobile-web.php`, so `routes/web.php` is untouched.
+
+## Why Custom Tabs / ASWebAuthenticationSession and not a WebView
+- Card data stays out of the app (no PCI scope), and the page is the exact one website customers use.
+- System browser tabs support 3-D Secure, wallets and the browser's security UI. Gateways and the stores discourage embedded WebViews for payments.
+- Store policy: event tickets are goods used outside the app, so external payment is allowed (Apple App Review Guideline 3.1.3(e); Google Play's payments policy for physical goods and services). Re-check both before submission.
+
+## Returning to the app
+
+Today the app **does not** rely on a redirect back. The gateway finishes on the website's confirmation page. When the user closes the tab, the app resumes and polls `payment-status`. If the user never comes back, the order's real state shows next time under My Orders and on the Home banner.
+
+An automatic return through `https://tkthouse.com/app/payment-return/{n}` and universal/app links needs a change to the website confirmation or callback redirect, and the `apple-app-site-association` / `assetlinks.json` files. That touches live payment pages, so it is **pending approval** (see `08`).
+
+## Error examples
+
+```json
+409 { "message": "The price changed. Please review your order.", "code": "price_changed" }
+409 { "message": "This order is already paid.", "code": "already_paid",
+      "data": { "order_number": "TKT-…", "state": "paid", "order_status": "paid", "tickets_ready": true, "can_pay": false, "...": "…" } }
+409 { "message": "The time to pay for this order has run out, so it was cancelled. Please book again.", "code": "payment_expired",
+      "data": { "state": "closed", "...": "…" } }
+422 { "message": "The selected payment method is not available.", "code": "validation_failed",
+      "errors": { "payment_method": ["The selected payment method is not available."] } }
+429 { "message": "Your order is already being processed. Please wait a moment.", "code": "checkout_in_progress" }
+503 { "message": "Booking in the app is not available yet. Please book on the website.", "code": "checkout_disabled" }
+```
+
+| Failure | What protects the customer |
 |---|---|
-| `awaiting_approval` (event requires booking approval) | "Request sent — we'll e-mail you when it's approved". No payment yet. |
-| `pending_payment`, before the deadline | "Complete payment" (resume: calls `/payment` again, which reuses the order) |
-| `pending_payment`, after the deadline | "Payment window passed" (`payment_overdue: true`). Expiry stays with the server's existing sweep. |
-| `paid` | Success and tickets (they may take a few seconds to appear after issuance) |
-| `failed` / `canceled` | Show the reason and offer a new attempt (new quote) |
-| network loss after redirect | Order is safe server-side. On next launch, "My Orders" shows its true status. |
+| Network drops after `POST /checkout/orders` was sent | The app saved the `Idempotency-Key` first. The retry replays the same order (`replayed: true`). |
+| Double tap on Pay | Client busy guard, plus a per-customer server lock (`checkout_in_progress`) |
+| Price or discount changes between quote and order | `expected_total` check: `409 price_changed`, then re-quote |
+| App killed in the browser | The draft holds the order number. On next launch, Home shows "Complete payment" and status comes from the server. |
+| Gateway callback late | `payment-status` calls the website's `PaymentService::refresh` (throttled) and the app keeps polling |
+| Deadline passes | The existing `PendingPaymentExpiryService` closes the order. `payment-session` answers `payment_expired`. |
 
 ## Safety controls for go-live
-- Feature flag `MOBILE_CHECKOUT_ENABLED` (default off) on the server. When off, the `/checkout/*` endpoints return `503` with `code: checkout_unavailable`, and the app falls back to "Book on website".
-- Per-user and per-IP throttles matching the website (`checkout-store` 12/min, promo 30/min).
-- Staging first, with gateway sandbox credentials configured **server-side only**. The fake provider (`PaymentSimulatorController`) is used for automated tests.
-- Rollback: turn the flag off. No data migration is required.
+- `MOBILE_CHECKOUT_ENABLED` (default `false`). Off: every checkout endpoint and `/app/pay/*` returns `503`, and the app falls back to "Book on the website". **Rollback is turning the flag off**; the only schema change is the additive `mobile_checkout_requests` table.
+- Throttles: quote 40/min, buyer 10/min plus guest codes 8/hour/IP, methods 30/min, orders 12/min, payment session 12/min, status 60/min.
+- Staging first, with Paymob/Fawaterak **sandbox** credentials configured server-side only. Do one real sandbox payment per gateway and per method, including a declined card and a late callback, before the flag is turned on anywhere customers can reach it.
