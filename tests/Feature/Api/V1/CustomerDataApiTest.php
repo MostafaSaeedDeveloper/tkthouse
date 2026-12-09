@@ -104,6 +104,31 @@ class CustomerDataApiTest extends TestCase
         $this->bearer($otherToken)->getJson('/api/v1/me/orders/'.$order->order_number)->assertNotFound()->assertJsonPath('code', 'not_found');
     }
 
+    public function test_order_fees_use_the_stored_breakdown_and_reconcile_legacy_orders(): void
+    {
+        [$user, $token] = $this->customerWithToken();
+
+        $withBreakdown = $this->paidOrderWithTickets($user, people: 2, orderOverrides: [
+            'total_amount' => 210, 'fees_breakdown' => [['name' => 'Service fee', 'type' => 'percentage', 'value' => 5, 'amount' => 10]],
+        ]);
+        $this->bearer($token)->getJson('/api/v1/me/orders/'.$withBreakdown->order_number)->assertOk()
+            ->assertJsonCount(1, 'data.pricing.fees')
+            ->assertJsonPath('data.pricing.fees.0.name', 'Service fee')
+            ->assertJsonPath('data.pricing.fees.0.amount.amount', '10.00')
+            ->assertJsonMissingPath('data.pricing.fees.0.derived');
+
+        // Legacy order: no breakdown stored, total includes fees → one derived line so the summary adds up.
+        $legacy = $this->paidOrderWithTickets($user, people: 2, orderOverrides: ['total_amount' => 215, 'fees_breakdown' => null]);
+        $this->bearer($token)->getJson('/api/v1/me/orders/'.$legacy->order_number)->assertOk()
+            ->assertJsonCount(1, 'data.pricing.fees')
+            ->assertJsonPath('data.pricing.fees.0.amount.amount', '15.00')
+            ->assertJsonPath('data.pricing.fees.0.derived', true);
+
+        // No fees at all → no fee lines.
+        $plain = $this->paidOrderWithTickets($user, people: 2);
+        $this->bearer($token)->getJson('/api/v1/me/orders/'.$plain->order_number)->assertOk()->assertJsonCount(0, 'data.pricing.fees');
+    }
+
     public function test_order_listing_never_writes(): void
     {
         [$user, $token] = $this->customerWithToken();

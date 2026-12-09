@@ -61,10 +61,7 @@ class OrderResource extends JsonResource
                 'subtotal' => Money::of($subtotal),
                 'discount' => (float) $this->discount_amount > 0 ? Money::of($this->discount_amount) : null,
                 'promo_code' => $this->promo_code ?: null,
-                'fees' => collect((array) $this->fees_breakdown)->filter(fn ($f) => is_array($f))->map(fn (array $fee) => [
-                    'name' => (string) ($fee['name'] ?? 'Fee'),
-                    'amount' => Money::of($fee['amount'] ?? 0),
-                ])->values(),
+                'fees' => $this->feeLines((float) ($subtotal ?? 0)),
                 'total' => Money::of($this->total_amount),
             ],
             'payment_method' => $this->paymentMethodLabel(),
@@ -90,5 +87,29 @@ class OrderResource extends JsonResource
         $method = PaymentMethod::query()->where('code', $code)->first(['name', 'checkout_label']);
 
         return $method ? trim((string) ($method->checkout_label ?: $method->name)) : null;
+    }
+
+    /**
+     * Fee lines as charged at checkout. Orders placed before `fees_breakdown` existed have no breakdown: for those a single
+     * "Fees" line carries the server-side difference between the stored total and subtotal − discount, so the summary still
+     * reconciles. The app never calculates money itself.
+     *
+     * @return list<array{name: string, amount: array{amount: string, currency: string}, derived?: bool}>
+     */
+    private function feeLines(float $subtotal): array
+    {
+        $fees = collect((array) $this->fees_breakdown)->filter(fn ($f) => is_array($f))->map(fn (array $fee) => [
+            'name' => (string) ($fee['name'] ?? 'Fee'),
+            'amount' => Money::of($fee['amount'] ?? 0),
+        ])->values()->all();
+
+        if ($fees === []) {
+            $difference = round((float) $this->total_amount - ($subtotal - (float) $this->discount_amount), 2);
+            if ($difference > 0) {
+                $fees[] = ['name' => 'Fees', 'amount' => Money::of($difference), 'derived' => true];
+            }
+        }
+
+        return $fees;
     }
 }
