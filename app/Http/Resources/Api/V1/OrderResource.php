@@ -44,6 +44,8 @@ class OrderResource extends JsonResource
             'paid_at' => $this->paid_at?->toIso8601String(),
             'payment_deadline_at' => $deadline?->toIso8601String(),
             'payment_overdue' => $deadline !== null && $deadline->isPast(),
+            // True while the hosted payment page can be (re)opened from the app: POST /me/orders/{n}/payment-session.
+            'can_pay' => app(\App\Services\Mobile\Checkout\PaymentStatePresenter::class)->canPay($this->resource),
             'event' => $event ? EventRefResource::make($event)->resolve($request) : null,
             'tickets_count' => $this->relationLoaded('issuedTickets') ? $this->issuedTickets->count() : null,
             'people_count' => $this->relationLoaded('items') ? $this->items->count() : null,

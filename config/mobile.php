@@ -15,4 +15,17 @@ return [
     // Pending mobile registrations (before the e-mail code is entered).
     'register_otp_ttl_minutes' => 10,
     'register_otp_max_attempts' => 5,
+
+    /*
+    | Mobile booking & checkout (Phase 2). OFF unless explicitly enabled: while off, every /api/v1/checkout/* endpoint and the
+    | payment hand-off page answer 503 "checkout_disabled" and the app sends customers to the website instead. Turning it on is a
+    | release decision (see docs/mobile/09-security-production-readiness.md), never a side effect of deploying this code.
+    */
+    'checkout' => [
+        'enabled' => (bool) env('MOBILE_CHECKOUT_ENABLED', false),
+        // Lifetime of the single-use link that opens the hosted payment page in the in-app browser.
+        'handoff_ttl_minutes' => 10,
+        // How long an Idempotency-Key keeps answering with the order it created.
+        'idempotency_ttl_hours' => 48,
+    ],
 ];
