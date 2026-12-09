@@ -263,3 +263,58 @@ navigation, edge-to-edge bars, custom-scheme deep links, offline mode, QR bright
 - Screenshot / app-switcher privacy (`FLAG_SECURE`) is **not** enabled: it would also stop customers screenshotting
   their own QR as a backup. Product decision pending; QR stays hidden until tapped (Phase 1).
 - Production launch blockers from `09-security-production-readiness.md` (S1–S5) remain open and are release blockers.
+
+## 10. Testing the demo in the browser with Appetize.io
+
+The offline demo APK runs on Appetize's cloud Android devices: it needs no server, so nothing is exposed
+(no API, no keys; every request it makes is answered inside the app). It is the same APK as the CI artifact
+`tkthouse-demo-apk`, which the emulator job installs, launches and tours before it is uploaded.
+
+Requirements of an Appetize-compatible Android build (all met by `app-demo-release.apk`):
+
+- a single installable `.apk` (not an `.aab`), signed (debug signing is fine), not split per ABI;
+- contains an `x86_64` and an `arm64-v8a` native library set (Appetize runs both kinds of device images);
+- minSdk ≤ the Appetize device OS (ours: 24 = Android 7.0; choose Android 13–15 devices);
+- no network needed (the demo has none), no Google Play services needed.
+
+Upload (web): appetize.io → *Upload* → choose `app-demo-release.apk` → platform Android → open the app page →
+*Share* gives the public link `https://appetize.io/app/<publicKey>`.
+
+Upload or update (API; the token stays in a secret, never in the repository):
+
+```bash
+# new app
+curl -sS -X POST https://api.appetize.io/v1/apps \
+  -H "X-API-KEY: $APPETIZE_API_TOKEN" \
+  -F "file=@build/app/outputs/flutter-apk/app-demo-release.apk" -F "platform=android" \
+  -F "note=TKT House DEMO (offline) <commit>"
+# new version of the same link
+curl -sS -X POST https://api.appetize.io/v1/apps/<publicKey> \
+  -H "X-API-KEY: $APPETIZE_API_TOKEN" -F "file=@…/app-demo-release.apk" -F "platform=android"
+```
+
+Useful link parameters: `?device=pixel7&osVersion=14.0&scale=75&locale=ar` (Arabic), `&launchUrl=tkthouse-demo://open/app/tickets` (deep link).
+Appetize sessions are short (free plans: minutes per session, a monthly quota) and every session starts from a fresh install,
+so sign in again each time (any password works in the demo).
+
+**What an Appetize session proves**: the app's screens, navigation, Arabic/English, the booking flow and the demo
+payment sheet on a real Android OS image. **What it does not prove**: anything about the Laravel API, the real payment
+gateways, callbacks/webhooks or ticket issuance — the demo backend is a simulation inside the app.
+
+## 11. Staging API release package (build only)
+
+`deploy/staging/` builds a self-contained release of the Laravel app for an **isolated staging server**, the same way as a
+production release but marked and guarded for staging. Building it deploys nothing.
+
+| File | Purpose |
+|---|---|
+| `build-package.sh` | `git archive` of HEAD → removes `mobile/`, `docs/`, `tests/`, `.github/`, SQL dumps, `.env` files → `composer install --no-dev` → `tkthouse-api-staging-<sha>.tar.gz` + `.sha256` + `PACKAGE_MANIFEST.txt` (commit, build time, "STAGING ONLY"). Refuses if a key/dump file is found. |
+| `preflight.php` | Run on the server before migrations: read-only check that it is APP_ENV=staging, debug off, https, not tkthouse.com, the expected DB, mail to log, WhatsApp off, notification allowlists set, live gateways/refunds off, fake gateway on, staging cache/session prefixes. Exits 1 → STOP. |
+| `smoke.sh` | After deploy: events, featured, 401 without token, QA sign-in, me, my tickets; signs out. Refuses production URLs. |
+| `RUNBOOK.md` | Step-by-step, including the "before you start" authorization checklist and rollback. |
+
+CI: `.github/workflows/staging-api-package.yml` (manual, or on changes under `deploy/staging/`) builds the package as a
+private artifact (`tkthouse-api-staging-package`, 14 days) and checks that preflight refuses a production-like config.
+It has no secrets and no deploy step. Verified here: package built (≈495 MB with vendor), contains no `.env`/SQL/mobile/tests,
+all 27 `/api/v1` routes load from it, preflight refuses the local and a production-like config and passes a simulated
+isolated staging config, smoke test 7/7 against a local synthetic-data server and refuses `https://tkthouse.com`.

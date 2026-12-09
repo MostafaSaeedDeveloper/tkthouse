@@ -45,7 +45,8 @@ Future<CheckoutController> ready(ProviderContainer c) async {
   return c.read(checkoutControllerProvider(slug).notifier);
 }
 
-Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 400));
+// Debounce (300 ms) + fake server round trip, with headroom for slow CI runners.
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 900));
 
 void signIn(ProviderContainer c) => c.read(authControllerProvider.notifier).signedIn(AppUser.fromJson(userJson()));
 
@@ -74,6 +75,10 @@ void main() {
     ctrl.setQuantity(1, 2);
     ctrl.setQuantity(1, 3);
     await settle();
+    // Slow CI machines: wait for the (single, debounced) quote instead of trusting a fixed delay.
+    for (var i = 0; i < 50 && t.container.read(checkoutControllerProvider(slug)).quote == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
 
     final state = t.container.read(checkoutControllerProvider(slug));
     expect(t.api.calls('POST checkout/quote'), hasLength(1), reason: 'rapid taps are debounced into one quote');
