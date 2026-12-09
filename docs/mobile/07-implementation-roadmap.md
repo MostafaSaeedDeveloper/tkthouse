@@ -1,5 +1,15 @@
 # 07 — Implementation roadmap
 
+## Development workflow
+All mobile work (Laravel API in `app/`, `routes/`, `tests/Feature/Api/`; Flutter app in `mobile/`; docs in `docs/mobile/`) lives on **one branch, `claude/adoring-allen-ypn81a`**, in **one draft PR (#176)**. The Flutter branch `claude/mobile-flutter-foundation` (PR #177) was merged into it by fast-forward and is superseded. PR #176 stays a draft and is **not merged into `main`** until the owner explicitly approves.
+
+Run everything from the repository root:
+
+```bash
+php artisan test                      # Laravel: website suite + tests/Feature/Api/V1
+cd mobile && flutter analyze && flutter test
+```
+
 ## Phase 1 — completed (this work, not deployed)
 
 ### Backend (branch `claude/adoring-allen-ypn81a`)
@@ -12,7 +22,7 @@
 - [x] OpenAPI 3.1 spec (`openapi.yaml`) and contract (`03`), covering the planned checkout, payment, invoice, wallet and notification endpoints.
 - [x] 51 feature tests, 412 assertions (`tests/Feature/Api/V1/`), including website isolation tests.
 
-### Flutter (branch `claude/mobile-flutter-foundation`, folder `mobile/`)
+### Flutter (folder `mobile/`, same branch)
 - [x] Flutter 3.50.2 / Dart 3.14.2 project (Android, iOS, web for screenshots). Riverpod 3, GoRouter 18, Dio 5, flutter_secure_storage 11, intl, qr_flutter, cached_network_image.
 - [x] Dev, staging and prod config through `--dart-define-from-file` (public URLs only; HTTPS required outside dev).
 - [x] Core: API client and error mapping, session-expiry handling, secure token storage, redacting logger, money and date formatting, locale switching (system/EN/AR), router with auth redirects and deep-link preservation.
@@ -38,7 +48,7 @@
 
 ## Phase 2 — completed (booking, checkout, payment; not deployed, flag off)
 
-### Backend (branch `claude/adoring-allen-ypn81a`, PR #176)
+### Backend (branch `claude/adoring-allen-ypn81a`)
 - [x] `POST /checkout/quote`: server pricing through `CheckoutSelection` and `CheckoutPricing`, with promo codes. Read-only.
 - [x] Guest checkout without registration: `POST /checkout/buyer` sends an e-mail code, then `/auth/otp/verify` returns a token. A passwordless account is created exactly as the website does it.
 - [x] `GET /checkout/payment-methods` through the website's payment routing. Online methods only.
@@ -50,7 +60,7 @@
 - [x] 35 new tests: 31 API, plus 4 parity tests against the website controller's rules. The API suite has 86 tests. Full suite: 0 new failures against the baseline.
 - [x] Docs: `03`, `04`, `08`, `09`, OpenAPI.
 
-### Flutter (branch `claude/mobile-flutter-foundation`, PR #177)
+### Flutter (folder `mobile/`, same branch)
 - [x] Six-step booking flow: tickets, buyer, e-mail code, attendees, review (promo, breakdown, method), payment and confirmation.
 - [x] Payment in Custom Tabs / in-app Safari, with a status poll on resume.
 - [x] Draft persistence for 24 h in secure storage, double-tap guards, network-retry with the same idempotency key, and "Complete payment" banners.
