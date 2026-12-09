@@ -97,7 +97,7 @@ void main() {
     expect(container.read(authControllerProvider), isA<AuthSignedOut>());
   });
 
-  testWidgets('book button opens the clearly-marked checkout placeholder', (tester) async {
+  testWidgets('book button opens the booking flow without creating anything', (tester) async {
     final api = FakeApiAdapter()
       ..on('GET events/synthetic-night', {
         'data': {
@@ -125,7 +125,9 @@ void main() {
 
     await tester.tap(find.text('Book tickets'));
     await tester.pumpAndSettle();
-    expect(find.text('Not yet available'), findsOneWidget);
+    expect(find.text('Step 1 of 4 · Tickets'), findsOneWidget);
+    expect(find.text('Choose your tickets'), findsOneWidget);
+    // Opening the flow prices nothing and creates nothing until a ticket is chosen.
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
   });
 

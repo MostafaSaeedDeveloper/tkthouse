@@ -3,18 +3,40 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+typedef FakeResponse = ({int status, Object body});
+
 /// Routes requests to canned JSON responses, so tests exercise the real ApiClient, repositories and parsing.
 class FakeApiAdapter implements HttpClientAdapter {
   final Map<String, ({int status, Object body})> _routes = {};
+  final Map<String, FakeResponse Function(RequestOptions request)> _handlers = {};
   final List<RequestOptions> requests = [];
 
+  /// When set, every request fails like a dropped connection (network-loss tests).
+  bool offline = false;
+
   /// [key] is `METHOD path` (path relative to the API base, without query), e.g. `GET events`.
-  void on(String key, Object body, {int status = 200}) => _routes[key] = (status: status, body: body);
+  void on(String key, Object body, {int status = 200}) {
+    _handlers.remove(key);
+    _routes[key] = (status: status, body: body);
+  }
+
+  /// A response computed from the request (body, headers, call count…).
+  void onRequest(String key, FakeResponse Function(RequestOptions request) handler) => _handlers[key] = handler;
+
+  List<RequestOptions> calls(String key) => requests.where((r) => '${r.method} ${r.uri.path.replaceFirst(RegExp(r'^.*/api/v1/'), '')}' == key).toList();
 
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     requests.add(options);
+    if (offline) {
+      throw DioException.connectionError(requestOptions: options, reason: 'offline (test)');
+    }
     final path = options.uri.path.replaceFirst(RegExp(r'^.*/api/v1/'), '');
+    final handler = _handlers['${options.method} $path'];
+    if (handler != null) {
+      final r = handler(options);
+      return ResponseBody.fromString(jsonEncode(r.body), r.status, headers: _json);
+    }
     final route = _routes['${options.method} $path'];
     if (route == null) {
       return ResponseBody.fromString(jsonEncode({'message': 'Not found.', 'code': 'not_found'}), 404, headers: _json);
@@ -76,4 +98,31 @@ Map<String, Object?> ticketJson({String id = 'tkt-uuid-1', String status = 'vali
       'order_number': 'TKT-000123',
       'event': {'slug': 'synthetic-night', 'name': 'Synthetic Night', 'location': 'Test Venue, Cairo', 'starts_on': '2027-01-15', 'start_time': '21:00', 'cover_image_url': null, 'status': 'upcoming'},
       'price': {'amount': '750.00', 'currency': 'EGP'},
+    };
+
+Map<String, Object?> ticketTypeJson({int id = 1, String name = 'General', String price = '750.00', bool couple = false, int max = 10, bool available = true, String? gender}) => {
+      'id': id,
+      'name': name,
+      'status': available ? 'available' : 'sold_out',
+      'is_available': available,
+      'price': {'amount': price, 'currency': 'EGP'},
+      'current_price': {'amount': price, 'currency': 'EGP'},
+      'is_couple': couple,
+      'gender': gender,
+      'quantity': {'min': couple ? 2 : 1, 'max': couple ? 2 : max, 'step': couple ? 2 : 1},
+    };
+
+Map<String, Object?> eventDetailsJson({String slug = 'synthetic-night', List<Map<String, Object?>>? ticketTypes, bool approval = false}) => {
+      'data': {
+        ...eventJson(slug: slug),
+        'description_html': '<p>Synthetic</p>',
+        'description_text': 'Synthetic',
+        'house_rules': <String>[],
+        'gallery': <Object>[],
+        'lineup': <Object>[],
+        'fees': <Object>[],
+        'ticket_types': ticketTypes ?? [ticketTypeJson()],
+        'requires_booking_approval': approval,
+        'share_url': 'http://web.test/events/$slug',
+      },
     };

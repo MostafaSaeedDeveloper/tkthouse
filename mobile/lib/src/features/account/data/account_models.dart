@@ -125,6 +125,7 @@ class CustomerOrder {
     required this.paymentLabel,
     required this.paymentVariant,
     required this.paymentOverdue,
+    this.canPay = false,
     this.placedAt,
     this.event,
     this.total,
@@ -149,6 +150,7 @@ class CustomerOrder {
       paymentLabel: payment['label'] as String? ?? '',
       paymentVariant: payment['variant'] as String? ?? 'default',
       paymentOverdue: json['payment_overdue'] as bool? ?? false,
+      canPay: json['can_pay'] as bool? ?? false,
       placedAt: DateTime.tryParse('${json['placed_at']}'),
       event: EventRef.fromJson(json['event']),
       total: Money.fromJson(json['total']),
@@ -172,6 +174,9 @@ class CustomerOrder {
   final String paymentLabel;
   final String paymentVariant;
   final bool paymentOverdue;
+
+  /// The hosted payment page can be (re)opened from the app (server decides: unpaid, before the deadline).
+  final bool canPay;
   final DateTime? placedAt;
   final EventRef? event;
   final Money? total;

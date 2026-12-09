@@ -58,8 +58,8 @@ class ApiClient {
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) =>
       _send(() => _dio.get<dynamic>(_clean(path), queryParameters: _compact(query)));
 
-  Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body}) =>
-      _send(() => _dio.post<dynamic>(_clean(path), data: body ?? const <String, dynamic>{}));
+  Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body, Map<String, String>? headers}) =>
+      _send(() => _dio.post<dynamic>(_clean(path), data: body ?? const <String, dynamic>{}, options: headers == null ? null : Options(headers: headers)));
 
   Future<Map<String, dynamic>> delete(String path) => _send(() => _dio.delete<dynamic>(_clean(path)));
 

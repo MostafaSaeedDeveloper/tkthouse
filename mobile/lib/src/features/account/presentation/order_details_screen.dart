@@ -6,6 +6,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/tkt_tokens.dart';
+import '../../../ui/buttons.dart';
 import '../../../ui/states.dart';
 import '../../../ui/status_badge.dart';
 import '../data/account_models.dart';
@@ -59,6 +60,21 @@ class _OrderBody extends StatelessWidget {
       if (order.placedAt != null) ...[
         const SizedBox(height: TktSpace.xs),
         Text(l10n.orderPlacedOn(Dates.dateTime(order.placedAt!, lang)), style: theme.textTheme.bodySmall),
+      ],
+      if (order.canPay) ...[
+        const SizedBox(height: TktSpace.md),
+        Card(
+          margin: EdgeInsets.zero,
+          color: TktColors.primary.withValues(alpha: 0.10),
+          child: Padding(
+            padding: const EdgeInsets.all(TktSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l10n.orderCanPayNote, style: theme.textTheme.bodyMedium?.copyWith(color: TktColors.text)),
+              const SizedBox(height: TktSpace.sm),
+              TktPrimaryButton(label: l10n.payNowShort, icon: Icons.lock_rounded, onPressed: () => context.push(Routes.pay(order.orderNumber, start: true))),
+            ]),
+          ),
+        ),
       ],
       if (order.paymentOverdue) ...[
         const SizedBox(height: TktSpace.md),

@@ -892,6 +892,504 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading'**
   String get loading;
+
+  /// No description provided for @stepTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Tickets'**
+  String get stepTickets;
+
+  /// No description provided for @stepDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Your details'**
+  String get stepDetails;
+
+  /// No description provided for @stepHolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket holders'**
+  String get stepHolders;
+
+  /// No description provided for @stepReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review & pay'**
+  String get stepReview;
+
+  /// No description provided for @stepOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String stepOf(int current, int total);
+
+  /// No description provided for @checkoutSelectTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your tickets'**
+  String get checkoutSelectTickets;
+
+  /// No description provided for @checkoutNoTicketsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No tickets are available for this event right now.'**
+  String get checkoutNoTicketsAvailable;
+
+  /// No description provided for @checkoutPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ticket} other{{count} tickets}}'**
+  String checkoutPeople(int count);
+
+  /// No description provided for @checkoutContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get checkoutContinue;
+
+  /// No description provided for @checkoutUpdatingPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating price…'**
+  String get checkoutUpdatingPrice;
+
+  /// No description provided for @quantityIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one {name} ticket'**
+  String quantityIncrease(String name);
+
+  /// No description provided for @quantityDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove one {name} ticket'**
+  String quantityDecrease(String name);
+
+  /// No description provided for @quantityCoupleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked as a pair (2 tickets)'**
+  String get quantityCoupleHint;
+
+  /// No description provided for @buyerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who\'s booking?'**
+  String get buyerTitle;
+
+  /// No description provided for @buyerGuestNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No account or password needed. We\'ll email you a code to confirm your email — your tickets will be in the app and in your inbox.'**
+  String get buyerGuestNote;
+
+  /// No description provided for @buyerHaveAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account?'**
+  String get buyerHaveAccount;
+
+  /// No description provided for @buyerSignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking as {email}'**
+  String buyerSignedInAs(String email);
+
+  /// No description provided for @fieldFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fieldFullName;
+
+  /// No description provided for @verifyCheckoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your email'**
+  String get verifyCheckoutTitle;
+
+  /// No description provided for @verifyCheckoutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code we sent to {email}. Your booking details are kept.'**
+  String verifyCheckoutBody(String email);
+
+  /// No description provided for @changeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get changeEmail;
+
+  /// No description provided for @holdersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who\'s going?'**
+  String get holdersTitle;
+
+  /// No description provided for @holdersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each ticket carries its holder\'s details. Holders can\'t be changed after the tickets are issued.'**
+  String get holdersBody;
+
+  /// No description provided for @holderTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket {number} · {name}'**
+  String holderTicket(int number, String name);
+
+  /// No description provided for @holderCouplePerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Couple ticket · person {position} of 2'**
+  String holderCouplePerson(int position);
+
+  /// No description provided for @holderSameAsBuyer.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as buyer'**
+  String get holderSameAsBuyer;
+
+  /// No description provided for @fieldGender.
+  ///
+  /// In en, this message translates to:
+  /// **'Gender'**
+  String get fieldGender;
+
+  /// No description provided for @genderMale.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get genderMale;
+
+  /// No description provided for @genderFemale.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get genderFemale;
+
+  /// No description provided for @genderOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{gender} only'**
+  String genderOnly(String gender);
+
+  /// No description provided for @fieldSocialProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Instagram or social profile'**
+  String get fieldSocialProfile;
+
+  /// No description provided for @validationName.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid name (letters only).'**
+  String get validationName;
+
+  /// No description provided for @validationGender.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose a gender.'**
+  String get validationGender;
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your booking'**
+  String get reviewTitle;
+
+  /// No description provided for @reviewTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Tickets'**
+  String get reviewTickets;
+
+  /// No description provided for @reviewBuyer.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get reviewBuyer;
+
+  /// No description provided for @reviewEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get reviewEdit;
+
+  /// No description provided for @promoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Promo code'**
+  String get promoTitle;
+
+  /// No description provided for @promoApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get promoApply;
+
+  /// No description provided for @promoRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get promoRemove;
+
+  /// No description provided for @promoApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} applied'**
+  String promoApplied(String code);
+
+  /// No description provided for @paymentMethodTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method'**
+  String get paymentMethodTitle;
+
+  /// No description provided for @paymentMethodsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment isn\'t available right now. Please try again later or book on the website.'**
+  String get paymentMethodsEmpty;
+
+  /// No description provided for @approvalReviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This event needs the organiser\'s approval. You\'ll pay only after your booking request is approved.'**
+  String get approvalReviewNote;
+
+  /// No description provided for @termsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'By continuing you agree to our Terms and Privacy Policy.'**
+  String get termsNote;
+
+  /// No description provided for @securePaymentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll pay on a secure payment page. TKT House never sees or stores your card details.'**
+  String get securePaymentNote;
+
+  /// No description provided for @payNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay {amount}'**
+  String payNow(String amount);
+
+  /// No description provided for @payNowShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay now'**
+  String get payNowShort;
+
+  /// No description provided for @submitForApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Send booking request'**
+  String get submitForApproval;
+
+  /// No description provided for @noticeOrderAlreadyCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking was already submitted. Check My Orders before booking again.'**
+  String get noticeOrderAlreadyCreated;
+
+  /// No description provided for @unpaidOrderBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Order #{number} is waiting for payment.'**
+  String unpaidOrderBanner(String number);
+
+  /// No description provided for @continuePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue payment'**
+  String get continuePayment;
+
+  /// No description provided for @startOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new booking'**
+  String get startOver;
+
+  /// No description provided for @pendingPaymentHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish paying for order #{number}'**
+  String pendingPaymentHome(String number);
+
+  /// No description provided for @orderCanPayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This order is waiting for payment.'**
+  String get orderCanPayNote;
+
+  /// No description provided for @bookOnWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Book on the website'**
+  String get bookOnWebsite;
+
+  /// No description provided for @paymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get paymentTitle;
+
+  /// No description provided for @paymentOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the secure payment page…'**
+  String get paymentOpening;
+
+  /// No description provided for @paymentInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the payment on the secure page, then come back here. We\'ll confirm it with the payment provider.'**
+  String get paymentInBrowser;
+
+  /// No description provided for @paymentReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the payment page again'**
+  String get paymentReopen;
+
+  /// No description provided for @paymentCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check payment status'**
+  String get paymentCheckNow;
+
+  /// No description provided for @paymentChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming your payment…'**
+  String get paymentChecking;
+
+  /// No description provided for @paymentPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is being confirmed'**
+  String get paymentPendingTitle;
+
+  /// No description provided for @paymentPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment provider hasn\'t confirmed it yet. This usually takes a moment — we\'re checking.'**
+  String get paymentPendingBody;
+
+  /// No description provided for @paymentPendingSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Still waiting for confirmation. You can leave this screen — your order and tickets update in My Orders as soon as it\'s confirmed.'**
+  String get paymentPendingSlow;
+
+  /// No description provided for @paymentFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment didn\'t go through'**
+  String get paymentFailedTitle;
+
+  /// No description provided for @paymentFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No payment was confirmed for this attempt. You can try again or choose another payment method.'**
+  String get paymentFailedBody;
+
+  /// No description provided for @paymentUnpaidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment not completed'**
+  String get paymentUnpaidTitle;
+
+  /// No description provided for @paymentUnpaidBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your order is saved. Pay before {deadline} to keep it.'**
+  String paymentUnpaidBody(String deadline);
+
+  /// No description provided for @paymentUnpaidBodyNoDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your order is saved. Complete the payment to get your tickets.'**
+  String get paymentUnpaidBodyNoDeadline;
+
+  /// No description provided for @paymentClosedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This order is closed'**
+  String get paymentClosedTitle;
+
+  /// No description provided for @paymentClosedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It was cancelled or the time to pay ran out. You can book again.'**
+  String get paymentClosedBody;
+
+  /// No description provided for @paymentReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking request sent'**
+  String get paymentReviewTitle;
+
+  /// No description provided for @paymentReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The organiser will review your request. We\'ll email you, and you can pay from My Orders once it\'s approved.'**
+  String get paymentReviewBody;
+
+  /// No description provided for @paymentOtherBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check My Orders for the latest status of this order.'**
+  String get paymentOtherBody;
+
+  /// No description provided for @payWithAnotherMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another payment method'**
+  String get payWithAnotherMethod;
+
+  /// No description provided for @bookAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Book again'**
+  String get bookAgain;
+
+  /// No description provided for @browserFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t open the payment page. Please try again.'**
+  String get browserFailed;
+
+  /// No description provided for @confirmationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re going!'**
+  String get confirmationTitle;
+
+  /// No description provided for @confirmationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed. Your tickets are ready.'**
+  String get confirmationBody;
+
+  /// No description provided for @confirmationTicketsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed. Your tickets are being issued and will appear in My Tickets shortly.'**
+  String get confirmationTicketsPending;
+
+  /// No description provided for @viewMyTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'View my tickets'**
+  String get viewMyTickets;
+
+  /// No description provided for @viewOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'View order'**
+  String get viewOrder;
 }
 
 class _AppLocalizationsDelegate

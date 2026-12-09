@@ -452,4 +452,305 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loading => 'Loading';
+
+  @override
+  String get stepTickets => 'Tickets';
+
+  @override
+  String get stepDetails => 'Your details';
+
+  @override
+  String get stepHolders => 'Ticket holders';
+
+  @override
+  String get stepReview => 'Review & pay';
+
+  @override
+  String stepOf(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get checkoutSelectTickets => 'Choose your tickets';
+
+  @override
+  String get checkoutNoTicketsAvailable =>
+      'No tickets are available for this event right now.';
+
+  @override
+  String checkoutPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tickets',
+      one: '1 ticket',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get checkoutContinue => 'Continue';
+
+  @override
+  String get checkoutUpdatingPrice => 'Updating price…';
+
+  @override
+  String quantityIncrease(String name) {
+    return 'Add one $name ticket';
+  }
+
+  @override
+  String quantityDecrease(String name) {
+    return 'Remove one $name ticket';
+  }
+
+  @override
+  String get quantityCoupleHint => 'Booked as a pair (2 tickets)';
+
+  @override
+  String get buyerTitle => 'Who\'s booking?';
+
+  @override
+  String get buyerGuestNote =>
+      'No account or password needed. We\'ll email you a code to confirm your email — your tickets will be in the app and in your inbox.';
+
+  @override
+  String get buyerHaveAccount => 'Already have an account?';
+
+  @override
+  String buyerSignedInAs(String email) {
+    return 'Booking as $email';
+  }
+
+  @override
+  String get fieldFullName => 'Full name';
+
+  @override
+  String get verifyCheckoutTitle => 'Confirm your email';
+
+  @override
+  String verifyCheckoutBody(String email) {
+    return 'Enter the 6-digit code we sent to $email. Your booking details are kept.';
+  }
+
+  @override
+  String get changeEmail => 'Change email';
+
+  @override
+  String get holdersTitle => 'Who\'s going?';
+
+  @override
+  String get holdersBody =>
+      'Each ticket carries its holder\'s details. Holders can\'t be changed after the tickets are issued.';
+
+  @override
+  String holderTicket(int number, String name) {
+    return 'Ticket $number · $name';
+  }
+
+  @override
+  String holderCouplePerson(int position) {
+    return 'Couple ticket · person $position of 2';
+  }
+
+  @override
+  String get holderSameAsBuyer => 'Same as buyer';
+
+  @override
+  String get fieldGender => 'Gender';
+
+  @override
+  String get genderMale => 'Male';
+
+  @override
+  String get genderFemale => 'Female';
+
+  @override
+  String genderOnly(String gender) {
+    return '$gender only';
+  }
+
+  @override
+  String get fieldSocialProfile => 'Instagram or social profile';
+
+  @override
+  String get validationName => 'Please enter a valid name (letters only).';
+
+  @override
+  String get validationGender => 'Please choose a gender.';
+
+  @override
+  String get reviewTitle => 'Review your booking';
+
+  @override
+  String get reviewTickets => 'Tickets';
+
+  @override
+  String get reviewBuyer => 'Contact';
+
+  @override
+  String get reviewEdit => 'Edit';
+
+  @override
+  String get promoTitle => 'Promo code';
+
+  @override
+  String get promoApply => 'Apply';
+
+  @override
+  String get promoRemove => 'Remove';
+
+  @override
+  String promoApplied(String code) {
+    return '$code applied';
+  }
+
+  @override
+  String get paymentMethodTitle => 'Payment method';
+
+  @override
+  String get paymentMethodsEmpty =>
+      'Online payment isn\'t available right now. Please try again later or book on the website.';
+
+  @override
+  String get approvalReviewNote =>
+      'This event needs the organiser\'s approval. You\'ll pay only after your booking request is approved.';
+
+  @override
+  String get termsNote =>
+      'By continuing you agree to our Terms and Privacy Policy.';
+
+  @override
+  String get securePaymentNote =>
+      'You\'ll pay on a secure payment page. TKT House never sees or stores your card details.';
+
+  @override
+  String payNow(String amount) {
+    return 'Pay $amount';
+  }
+
+  @override
+  String get payNowShort => 'Pay now';
+
+  @override
+  String get submitForApproval => 'Send booking request';
+
+  @override
+  String get noticeOrderAlreadyCreated =>
+      'This booking was already submitted. Check My Orders before booking again.';
+
+  @override
+  String unpaidOrderBanner(String number) {
+    return 'Order #$number is waiting for payment.';
+  }
+
+  @override
+  String get continuePayment => 'Continue payment';
+
+  @override
+  String get startOver => 'Start a new booking';
+
+  @override
+  String pendingPaymentHome(String number) {
+    return 'Finish paying for order #$number';
+  }
+
+  @override
+  String get orderCanPayNote => 'This order is waiting for payment.';
+
+  @override
+  String get bookOnWebsite => 'Book on the website';
+
+  @override
+  String get paymentTitle => 'Payment';
+
+  @override
+  String get paymentOpening => 'Opening the secure payment page…';
+
+  @override
+  String get paymentInBrowser =>
+      'Complete the payment on the secure page, then come back here. We\'ll confirm it with the payment provider.';
+
+  @override
+  String get paymentReopen => 'Open the payment page again';
+
+  @override
+  String get paymentCheckNow => 'Check payment status';
+
+  @override
+  String get paymentChecking => 'Confirming your payment…';
+
+  @override
+  String get paymentPendingTitle => 'Your payment is being confirmed';
+
+  @override
+  String get paymentPendingBody =>
+      'The payment provider hasn\'t confirmed it yet. This usually takes a moment — we\'re checking.';
+
+  @override
+  String get paymentPendingSlow =>
+      'Still waiting for confirmation. You can leave this screen — your order and tickets update in My Orders as soon as it\'s confirmed.';
+
+  @override
+  String get paymentFailedTitle => 'Payment didn\'t go through';
+
+  @override
+  String get paymentFailedBody =>
+      'No payment was confirmed for this attempt. You can try again or choose another payment method.';
+
+  @override
+  String get paymentUnpaidTitle => 'Payment not completed';
+
+  @override
+  String paymentUnpaidBody(String deadline) {
+    return 'Your order is saved. Pay before $deadline to keep it.';
+  }
+
+  @override
+  String get paymentUnpaidBodyNoDeadline =>
+      'Your order is saved. Complete the payment to get your tickets.';
+
+  @override
+  String get paymentClosedTitle => 'This order is closed';
+
+  @override
+  String get paymentClosedBody =>
+      'It was cancelled or the time to pay ran out. You can book again.';
+
+  @override
+  String get paymentReviewTitle => 'Booking request sent';
+
+  @override
+  String get paymentReviewBody =>
+      'The organiser will review your request. We\'ll email you, and you can pay from My Orders once it\'s approved.';
+
+  @override
+  String get paymentOtherBody =>
+      'Check My Orders for the latest status of this order.';
+
+  @override
+  String get payWithAnotherMethod => 'Use another payment method';
+
+  @override
+  String get bookAgain => 'Book again';
+
+  @override
+  String get browserFailed =>
+      'We couldn\'t open the payment page. Please try again.';
+
+  @override
+  String get confirmationTitle => 'You\'re going!';
+
+  @override
+  String get confirmationBody => 'Payment confirmed. Your tickets are ready.';
+
+  @override
+  String get confirmationTicketsPending =>
+      'Payment confirmed. Your tickets are being issued and will appear in My Tickets shortly.';
+
+  @override
+  String get viewMyTickets => 'View my tickets';
+
+  @override
+  String get viewOrder => 'View order';
 }

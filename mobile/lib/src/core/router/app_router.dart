@@ -16,6 +16,8 @@ import '../../features/auth/presentation/register_screen.dart';
 import '../../features/events/presentation/event_details_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/home_screen.dart';
+import '../../features/checkout/presentation/checkout_screen.dart';
+import '../../features/checkout/presentation/payment_screen.dart';
 import '../../features/placeholders/coming_soon_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import 'app_shell.dart';
@@ -35,11 +37,14 @@ abstract final class Routes {
   static const verify = '/verify';
   static const forgotPassword = '/forgot-password';
   static String checkout(String slug) => '/checkout/${Uri.encodeComponent(slug)}';
+  static String pay(String orderNumber, {bool start = false}) =>
+      Uri(path: '/pay/${Uri.encodeComponent(orderNumber)}', queryParameters: start ? {'start': '1'} : null).toString();
   static const notifications = '/notifications';
 }
 
 /// Paths that need a signed-in customer. The tab roots (/tickets, /account) handle the signed-out state themselves.
-bool _requiresAuth(String path) => path.startsWith('/account/orders') || (path.startsWith('/tickets/') && path.length > '/tickets/'.length);
+bool _requiresAuth(String path) =>
+    path.startsWith('/account/orders') || path.startsWith('/pay/') || (path.startsWith('/tickets/') && path.length > '/tickets/'.length);
 
 /// Only in-app paths are accepted as a return location (never another host or a scheme-relative URL).
 String? _safeFrom(String? from) => from != null && from.startsWith('/') && !from.startsWith('//') && from != Routes.splash ? from : null;
@@ -124,7 +129,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(path: Routes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
-      GoRoute(path: '/checkout/:slug', builder: (_, s) => ComingSoonScreen.checkout(slug: s.pathParameters['slug']!)),
+      // Booking (Phase 2). Guests may start it; the e-mail code inside the flow signs them in before an order is placed.
+      GoRoute(path: '/checkout/:slug', builder: (_, s) => CheckoutScreen(slug: s.pathParameters['slug']!)),
+      GoRoute(
+        path: '/pay/:number',
+        builder: (_, s) => PaymentScreen(orderNumber: s.pathParameters['number']!, start: s.uri.queryParameters['start'] == '1'),
+      ),
       GoRoute(path: Routes.notifications, builder: (_, _) => const ComingSoonScreen.notifications()),
     ],
     errorBuilder: (context, state) => const ComingSoonScreen.notFound(),

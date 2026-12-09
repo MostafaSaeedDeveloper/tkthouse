@@ -195,5 +195,192 @@
   "errorGeneric": "Something went wrong. Please try again.",
   "errorSessionExpired": "Your session has ended. Please sign in again.",
   "retry": "Try again",
-  "loading": "Loading"
+  "loading": "Loading",
+  "stepTickets": "Tickets",
+  "stepDetails": "Your details",
+  "stepHolders": "Ticket holders",
+  "stepReview": "Review & pay",
+  "stepOf": "Step {current} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "checkoutSelectTickets": "Choose your tickets",
+  "checkoutNoTicketsAvailable": "No tickets are available for this event right now.",
+  "checkoutPeople": "{count, plural, =1{1 ticket} other{{count} tickets}}",
+  "@checkoutPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checkoutContinue": "Continue",
+  "checkoutUpdatingPrice": "Updating price…",
+  "quantityIncrease": "Add one {name} ticket",
+  "@quantityIncrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityDecrease": "Remove one {name} ticket",
+  "@quantityDecrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityCoupleHint": "Booked as a pair (2 tickets)",
+  "buyerTitle": "Who's booking?",
+  "buyerGuestNote": "No account or password needed. We'll email you a code to confirm your email — your tickets will be in the app and in your inbox.",
+  "buyerHaveAccount": "Already have an account?",
+  "buyerSignedInAs": "Booking as {email}",
+  "@buyerSignedInAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldFullName": "Full name",
+  "verifyCheckoutTitle": "Confirm your email",
+  "verifyCheckoutBody": "Enter the 6-digit code we sent to {email}. Your booking details are kept.",
+  "@verifyCheckoutBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "changeEmail": "Change email",
+  "holdersTitle": "Who's going?",
+  "holdersBody": "Each ticket carries its holder's details. Holders can't be changed after the tickets are issued.",
+  "holderTicket": "Ticket {number} · {name}",
+  "@holderTicket": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "holderCouplePerson": "Couple ticket · person {position} of 2",
+  "@holderCouplePerson": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "holderSameAsBuyer": "Same as buyer",
+  "fieldGender": "Gender",
+  "genderMale": "Male",
+  "genderFemale": "Female",
+  "genderOnly": "{gender} only",
+  "@genderOnly": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldSocialProfile": "Instagram or social profile",
+  "validationName": "Please enter a valid name (letters only).",
+  "validationGender": "Please choose a gender.",
+  "reviewTitle": "Review your booking",
+  "reviewTickets": "Tickets",
+  "reviewBuyer": "Contact",
+  "reviewEdit": "Edit",
+  "promoTitle": "Promo code",
+  "promoApply": "Apply",
+  "promoRemove": "Remove",
+  "promoApplied": "{code} applied",
+  "@promoApplied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentMethodTitle": "Payment method",
+  "paymentMethodsEmpty": "Online payment isn't available right now. Please try again later or book on the website.",
+  "approvalReviewNote": "This event needs the organiser's approval. You'll pay only after your booking request is approved.",
+  "termsNote": "By continuing you agree to our Terms and Privacy Policy.",
+  "securePaymentNote": "You'll pay on a secure payment page. TKT House never sees or stores your card details.",
+  "payNow": "Pay {amount}",
+  "@payNow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payNowShort": "Pay now",
+  "submitForApproval": "Send booking request",
+  "noticeOrderAlreadyCreated": "This booking was already submitted. Check My Orders before booking again.",
+  "unpaidOrderBanner": "Order #{number} is waiting for payment.",
+  "@unpaidOrderBanner": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "continuePayment": "Continue payment",
+  "startOver": "Start a new booking",
+  "pendingPaymentHome": "Finish paying for order #{number}",
+  "@pendingPaymentHome": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "orderCanPayNote": "This order is waiting for payment.",
+  "bookOnWebsite": "Book on the website",
+  "paymentTitle": "Payment",
+  "paymentOpening": "Opening the secure payment page…",
+  "paymentInBrowser": "Complete the payment on the secure page, then come back here. We'll confirm it with the payment provider.",
+  "paymentReopen": "Open the payment page again",
+  "paymentCheckNow": "Check payment status",
+  "paymentChecking": "Confirming your payment…",
+  "paymentPendingTitle": "Your payment is being confirmed",
+  "paymentPendingBody": "The payment provider hasn't confirmed it yet. This usually takes a moment — we're checking.",
+  "paymentPendingSlow": "Still waiting for confirmation. You can leave this screen — your order and tickets update in My Orders as soon as it's confirmed.",
+  "paymentFailedTitle": "Payment didn't go through",
+  "paymentFailedBody": "No payment was confirmed for this attempt. You can try again or choose another payment method.",
+  "paymentUnpaidTitle": "Payment not completed",
+  "paymentUnpaidBody": "Your order is saved. Pay before {deadline} to keep it.",
+  "@paymentUnpaidBody": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentUnpaidBodyNoDeadline": "Your order is saved. Complete the payment to get your tickets.",
+  "paymentClosedTitle": "This order is closed",
+  "paymentClosedBody": "It was cancelled or the time to pay ran out. You can book again.",
+  "paymentReviewTitle": "Booking request sent",
+  "paymentReviewBody": "The organiser will review your request. We'll email you, and you can pay from My Orders once it's approved.",
+  "paymentOtherBody": "Check My Orders for the latest status of this order.",
+  "payWithAnotherMethod": "Use another payment method",
+  "bookAgain": "Book again",
+  "browserFailed": "We couldn't open the payment page. Please try again.",
+  "confirmationTitle": "You're going!",
+  "confirmationBody": "Payment confirmed. Your tickets are ready.",
+  "confirmationTicketsPending": "Payment confirmed. Your tickets are being issued and will appear in My Tickets shortly.",
+  "viewMyTickets": "View my tickets",
+  "viewOrder": "View order"
 }

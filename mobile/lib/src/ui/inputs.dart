@@ -135,13 +135,16 @@ const kCountries = [
 /// Phone number with a country selector. Numbers are always entered and shown left-to-right, also in Arabic.
 /// [onChanged] receives the full international number, e.g. `+201001234567`.
 class PhoneField extends StatefulWidget {
-  const PhoneField({super.key, required this.label, required this.onChanged, this.errorText, this.validator, this.initialCountry = 'EG'});
+  const PhoneField({super.key, required this.label, required this.onChanged, this.errorText, this.validator, this.initialCountry = 'EG', this.initialValue});
 
   final String label;
   final ValueChanged<String> onChanged;
   final String? errorText;
   final FormFieldValidator<String>? validator;
   final String initialCountry;
+
+  /// A previously entered international number (`+201001234567`): the country and national part are restored from it.
+  final String? initialValue;
 
   @override
   State<PhoneField> createState() => _PhoneFieldState();
@@ -150,6 +153,21 @@ class PhoneField extends StatefulWidget {
 class _PhoneFieldState extends State<PhoneField> {
   late Country _country = kCountries.firstWhere((c) => c.iso == widget.initialCountry, orElse: () => kCountries.first);
   final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = (widget.initialValue ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
+    if (initial.isEmpty) return;
+    // Longest matching dial code wins (+1 vs +12…).
+    final match = (kCountries.toList()..sort((a, b) => b.dialCode.length.compareTo(a.dialCode.length))).where((c) => initial.startsWith(c.dialCode)).firstOrNull;
+    if (match != null) {
+      _country = match;
+      _controller.text = initial.substring(match.dialCode.length);
+    } else {
+      _controller.text = initial.replaceAll('+', '');
+    }
+  }
 
   @override
   void dispose() {

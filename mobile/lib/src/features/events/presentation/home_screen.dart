@@ -8,6 +8,7 @@ import '../../../core/theme/tkt_tokens.dart';
 import '../../../ui/event_card.dart';
 import '../../../ui/states.dart';
 import '../../../ui/tkt_logo.dart';
+import '../../checkout/presentation/pending_payment_banner.dart';
 import 'events_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -46,6 +47,7 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(TktSpace.page, TktSpace.xs, TktSpace.page, TktSpace.md),
             sliver: SliverToBoxAdapter(child: Text(l10n.homeGreeting, style: theme.textTheme.headlineMedium)),
           ),
+          const SliverToBoxAdapter(child: PendingPaymentBanner()),
           SliverToBoxAdapter(
             child: featured.when(
               loading: () => const Padding(

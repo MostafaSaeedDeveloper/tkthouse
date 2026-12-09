@@ -450,4 +450,304 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get loading => 'جارٍ التحميل';
+
+  @override
+  String get stepTickets => 'التذاكر';
+
+  @override
+  String get stepDetails => 'بياناتك';
+
+  @override
+  String get stepHolders => 'أصحاب التذاكر';
+
+  @override
+  String get stepReview => 'المراجعة والدفع';
+
+  @override
+  String stepOf(int current, int total) {
+    return 'الخطوة $current من $total';
+  }
+
+  @override
+  String get checkoutSelectTickets => 'اختر تذاكرك';
+
+  @override
+  String get checkoutNoTicketsAvailable =>
+      'لا توجد تذاكر متاحة لهذه الفعالية حالياً.';
+
+  @override
+  String checkoutPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تذكرة',
+      few: '$count تذاكر',
+      two: 'تذكرتان',
+      one: 'تذكرة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get checkoutContinue => 'متابعة';
+
+  @override
+  String get checkoutUpdatingPrice => 'جارٍ تحديث السعر…';
+
+  @override
+  String quantityIncrease(String name) {
+    return 'أضف تذكرة $name';
+  }
+
+  @override
+  String quantityDecrease(String name) {
+    return 'احذف تذكرة $name';
+  }
+
+  @override
+  String get quantityCoupleHint => 'تُحجز كزوج (تذكرتان)';
+
+  @override
+  String get buyerTitle => 'من يحجز؟';
+
+  @override
+  String get buyerGuestNote =>
+      'لا تحتاج إلى حساب أو كلمة مرور. سنرسل رمزاً إلى بريدك الإلكتروني لتأكيده — ستجد تذاكرك في التطبيق وفي بريدك.';
+
+  @override
+  String get buyerHaveAccount => 'لديك حساب بالفعل؟';
+
+  @override
+  String buyerSignedInAs(String email) {
+    return 'تحجز باسم $email';
+  }
+
+  @override
+  String get fieldFullName => 'الاسم بالكامل';
+
+  @override
+  String get verifyCheckoutTitle => 'أكّد بريدك الإلكتروني';
+
+  @override
+  String verifyCheckoutBody(String email) {
+    return 'أدخل الرمز المكوّن من 6 أرقام الذي أرسلناه إلى $email. تفاصيل حجزك محفوظة.';
+  }
+
+  @override
+  String get changeEmail => 'تغيير البريد';
+
+  @override
+  String get holdersTitle => 'من سيحضر؟';
+
+  @override
+  String get holdersBody =>
+      'تحمل كل تذكرة بيانات صاحبها. لا يمكن تغيير أصحاب التذاكر بعد إصدارها.';
+
+  @override
+  String holderTicket(int number, String name) {
+    return 'تذكرة $number · $name';
+  }
+
+  @override
+  String holderCouplePerson(int position) {
+    return 'تذكرة زوجية · الشخص $position من 2';
+  }
+
+  @override
+  String get holderSameAsBuyer => 'نفس بيانات المشتري';
+
+  @override
+  String get fieldGender => 'النوع';
+
+  @override
+  String get genderMale => 'ذكر';
+
+  @override
+  String get genderFemale => 'أنثى';
+
+  @override
+  String genderOnly(String gender) {
+    return '$gender فقط';
+  }
+
+  @override
+  String get fieldSocialProfile => 'حساب إنستجرام أو حساب تواصل';
+
+  @override
+  String get validationName => 'يُرجى إدخال اسم صحيح (حروف فقط).';
+
+  @override
+  String get validationGender => 'يُرجى اختيار النوع.';
+
+  @override
+  String get reviewTitle => 'راجع حجزك';
+
+  @override
+  String get reviewTickets => 'التذاكر';
+
+  @override
+  String get reviewBuyer => 'بيانات التواصل';
+
+  @override
+  String get reviewEdit => 'تعديل';
+
+  @override
+  String get promoTitle => 'كود الخصم';
+
+  @override
+  String get promoApply => 'تطبيق';
+
+  @override
+  String get promoRemove => 'إزالة';
+
+  @override
+  String promoApplied(String code) {
+    return 'تم تطبيق $code';
+  }
+
+  @override
+  String get paymentMethodTitle => 'طريقة الدفع';
+
+  @override
+  String get paymentMethodsEmpty =>
+      'الدفع الإلكتروني غير متاح حالياً. حاول لاحقاً أو احجز من الموقع.';
+
+  @override
+  String get approvalReviewNote =>
+      'تحتاج هذه الفعالية إلى موافقة المنظم. ستدفع فقط بعد قبول طلب الحجز.';
+
+  @override
+  String get termsNote => 'بالمتابعة فإنك توافق على الشروط وسياسة الخصوصية.';
+
+  @override
+  String get securePaymentNote =>
+      'ستدفع عبر صفحة دفع آمنة. لا تطّلع TKT House على بيانات بطاقتك ولا تحفظها.';
+
+  @override
+  String payNow(String amount) {
+    return 'ادفع $amount';
+  }
+
+  @override
+  String get payNowShort => 'ادفع الآن';
+
+  @override
+  String get submitForApproval => 'إرسال طلب الحجز';
+
+  @override
+  String get noticeOrderAlreadyCreated =>
+      'تم إرسال هذا الحجز بالفعل. راجع طلباتي قبل الحجز مرة أخرى.';
+
+  @override
+  String unpaidOrderBanner(String number) {
+    return 'الطلب رقم $number في انتظار الدفع.';
+  }
+
+  @override
+  String get continuePayment => 'متابعة الدفع';
+
+  @override
+  String get startOver => 'ابدأ حجزاً جديداً';
+
+  @override
+  String pendingPaymentHome(String number) {
+    return 'أكمل دفع الطلب رقم $number';
+  }
+
+  @override
+  String get orderCanPayNote => 'هذا الطلب في انتظار الدفع.';
+
+  @override
+  String get bookOnWebsite => 'احجز من الموقع';
+
+  @override
+  String get paymentTitle => 'الدفع';
+
+  @override
+  String get paymentOpening => 'جارٍ فتح صفحة الدفع الآمنة…';
+
+  @override
+  String get paymentInBrowser =>
+      'أكمل الدفع في الصفحة الآمنة ثم عُد إلى هنا. سنتأكد منه مع مزوّد الدفع.';
+
+  @override
+  String get paymentReopen => 'افتح صفحة الدفع مرة أخرى';
+
+  @override
+  String get paymentCheckNow => 'تحقق من حالة الدفع';
+
+  @override
+  String get paymentChecking => 'جارٍ تأكيد الدفع…';
+
+  @override
+  String get paymentPendingTitle => 'جارٍ تأكيد الدفع';
+
+  @override
+  String get paymentPendingBody =>
+      'لم يؤكد مزوّد الدفع العملية بعد. يستغرق ذلك عادةً لحظات — نحن نتحقق.';
+
+  @override
+  String get paymentPendingSlow =>
+      'ما زلنا ننتظر التأكيد. يمكنك مغادرة هذه الشاشة — سيتم تحديث طلبك وتذاكرك في طلباتي فور التأكيد.';
+
+  @override
+  String get paymentFailedTitle => 'لم تتم عملية الدفع';
+
+  @override
+  String get paymentFailedBody =>
+      'لم يتم تأكيد أي دفع في هذه المحاولة. يمكنك المحاولة مرة أخرى أو اختيار طريقة دفع أخرى.';
+
+  @override
+  String get paymentUnpaidTitle => 'لم يكتمل الدفع';
+
+  @override
+  String paymentUnpaidBody(String deadline) {
+    return 'طلبك محفوظ. ادفع قبل $deadline للاحتفاظ به.';
+  }
+
+  @override
+  String get paymentUnpaidBodyNoDeadline =>
+      'طلبك محفوظ. أكمل الدفع للحصول على تذاكرك.';
+
+  @override
+  String get paymentClosedTitle => 'هذا الطلب مغلق';
+
+  @override
+  String get paymentClosedBody =>
+      'تم إلغاؤه أو انتهت مهلة الدفع. يمكنك الحجز مرة أخرى.';
+
+  @override
+  String get paymentReviewTitle => 'تم إرسال طلب الحجز';
+
+  @override
+  String get paymentReviewBody =>
+      'سيراجع المنظم طلبك. سنرسل لك بريداً إلكترونياً، ويمكنك الدفع من طلباتي بعد الموافقة.';
+
+  @override
+  String get paymentOtherBody => 'راجع طلباتي لمعرفة آخر حالة لهذا الطلب.';
+
+  @override
+  String get payWithAnotherMethod => 'استخدم طريقة دفع أخرى';
+
+  @override
+  String get bookAgain => 'احجز مرة أخرى';
+
+  @override
+  String get browserFailed => 'تعذّر فتح صفحة الدفع. حاول مرة أخرى.';
+
+  @override
+  String get confirmationTitle => 'حجزك مؤكد!';
+
+  @override
+  String get confirmationBody => 'تم تأكيد الدفع. تذاكرك جاهزة.';
+
+  @override
+  String get confirmationTicketsPending =>
+      'تم تأكيد الدفع. يجري إصدار تذاكرك وستظهر في تذاكري قريباً.';
+
+  @override
+  String get viewMyTickets => 'عرض تذاكري';
+
+  @override
+  String get viewOrder => 'عرض الطلب';
 }

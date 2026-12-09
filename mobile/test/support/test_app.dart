@@ -8,6 +8,10 @@ import 'package:tkthouse_mobile/src/core/locale/locale_controller.dart';
 import 'package:tkthouse_mobile/src/core/network/api_client.dart';
 import 'package:tkthouse_mobile/src/core/providers.dart';
 import 'package:tkthouse_mobile/src/core/storage/token_storage.dart';
+import 'package:tkthouse_mobile/src/features/checkout/application/checkout_controller.dart';
+import 'package:tkthouse_mobile/src/features/checkout/application/payment_browser.dart';
+import 'package:tkthouse_mobile/src/features/checkout/application/payment_controller.dart';
+import 'package:tkthouse_mobile/src/features/checkout/data/checkout_draft_store.dart';
 
 import 'fake_api.dart';
 
@@ -20,6 +24,8 @@ Future<ProviderContainer> pumpTktApp(
   String? token,
   Locale? locale,
   Size size = const Size(390, 844),
+  CheckoutDraftStore? draftStore,
+  PaymentBrowser? browser,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -30,6 +36,8 @@ Future<ProviderContainer> pumpTktApp(
     overrides: [
       appConfigProvider.overrideWithValue(testConfig),
       tokenStorageProvider.overrideWithValue(storage),
+      checkoutDraftStoreProvider.overrideWithValue(draftStore ?? MemoryCheckoutDraftStore()),
+      paymentBrowserProvider.overrideWithValue(browser ?? FakePaymentBrowser()),
       apiClientProvider.overrideWith((ref) {
         final client = ApiClient(
           baseUrl: testConfig.apiBaseUrl,
@@ -57,4 +65,16 @@ Future<ProviderContainer> pumpTktApp(
 void stubHome(FakeApiAdapter api) {
   api.on('GET events/featured', {'data': [eventJson(id: 1, slug: 'featured-fest', name: 'Featured Fest')]});
   api.on('GET events', page([eventJson(id: 2, slug: 'synthetic-night', name: 'Synthetic Night')]));
+}
+
+/// Records the payment pages the app opened instead of launching a browser.
+class FakePaymentBrowser implements PaymentBrowser {
+  final List<Uri> opened = [];
+  bool succeed = true;
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return succeed;
+  }
 }
