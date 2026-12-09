@@ -241,7 +241,7 @@ iOS 15.
 | Dev APK (`devDebug`) | **Compiled** |
 | Staging APK | **Compiled** only as a check with a placeholder `staging.example.com` config (not distributed); the real build refuses until the URL is supplied |
 | Prod AAB | refuses without the upload key (✓ guard); **Compiled** with a throwaway local test key to prove the signing path (bundle discarded, key never committed) |
-| Emulator | **not possible** on the build machine (no `/dev/kvm`) — nothing was installed or launched on Android |
+| Emulator | not possible on the build machine (no KVM); done in CI instead — see §12 |
 | Physical device | **none used** |
 | Visual check | web renderer, Chromium, 320/360/390/430 px, English and Arabic (RTL): home, event, ticket selection, sign-in — no overflow, bottom bar and safe areas OK |
 | Demo E2E (web renderer, 360 px) | guest → GA ticket → e-mail code → holder → review → demo gateway **fail** (no ticket) → **Try again** → **success** → "You're going!" → ticket under My Tickets. Only requests leaving the page: Flutter web runtime/fonts (no API) |
@@ -318,3 +318,34 @@ private artifact (`tkthouse-api-staging-package`, 14 days) and checks that prefl
 It has no secrets and no deploy step. Verified here: package built (≈495 MB with vendor), contains no `.env`/SQL/mobile/tests,
 all 27 `/api/v1` routes load from it, preflight refuses the local and a production-like config and passes a simulated
 isolated staging config, smoke test 7/7 against a local synthetic-data server and refuses `https://tkthouse.com`.
+
+## 12. Device verification and browser testing (Phase 3, round 2)
+
+Verified build: commit `759619a`, workflow run
+[48427525213](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48427525213) (all jobs green).
+
+| Step | Result |
+|---|---|
+| Demo APK artifact | `tkthouse-demo-apk` — [download](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48427525213/artifacts/16344538159) (repository access needed; kept 30 days). `app-demo-release.apk`, 58.6 MB, sha256 `57d284ec56c83c3818059bf76a2cf32f918e7c89599283334fdc6e388e8410db` |
+| **Installed** | Android 14 emulator (`sdk_gphone64_x86_64`, Pixel 6 profile) on a GitHub runner with KVM: `adb install` → Success |
+| **Launched** | from the launcher; after 25 s the process is alive, `com.tkthouse.app.demo/com.tkthouse.app.MainActivity` is the resumed activity, no `FATAL EXCEPTION` in logcat |
+| **Visually tested** | 15 device screenshots (launch + 14 tour steps) — artifact `tkthouse-demo-device-evidence` ([download](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48427525213/artifacts/16347546705)) |
+| **End-to-end tested (demo only)** | `integration_test/demo_tour_test.dart` on the emulator: home → events → event → sign in → booking → buyer → holder → promo `DEMO10` → simulated **failed** payment (no ticket) → **Try again** → simulated **successful** payment (order total EGP 807.50 = 850 − 10 % + 5 % fee on the undiscounted subtotal) → My tickets → ticket with QR and the "DEMO ticket — not valid for entry" notice. Passed |
+| Appetize.io | uploaded the **same CI artifact**: [https://appetize.io/app/tflxzywoqwi7cyjq6zcnnhpioy](https://appetize.io/app/tflxzywoqwi7cyjq6zcnnhpioy) (Android, `com.tkthouse.app.demo` 1.0.0-demo). Checked: the embed streams the app on a Pixel 7 / Android 14 image and shows the home screen with the DEMO ribbon |
+| Physical phone | none used |
+| iOS | not built (needs macOS) |
+
+Found and fixed while doing this: signing in from the sign-in screen opened over the Account/Tickets tab stayed on
+the sign-in screen after success (router redirects do not apply to pushed pages). It now continues to the requested page
+or the account tab (`continueAfterSignIn`).
+
+Demo labelling: DEMO ribbon on every screen; "DEMO booking — simulated" on the review step; the payment sheet says
+"Demo payment page — no real money"; "DEMO payment — simulated. No money was charged and no payment gateway was
+contacted" on the confirmation; "DEMO ticket — simulated, not valid for entry" under every QR; all QR payloads are
+`DEMO-…` values; demo card/wallet are named "(demo — no real payment)".
+
+**These demo results say nothing about the real Laravel payment integration.** The demo's orders, payments and tickets
+are produced by `DemoBackend` inside the app; the Laravel checkout, `OrderPlacementService`, gateways, callbacks,
+webhooks and ticket issuance are not involved. Those are covered only by the Laravel test suite (fake gateway) and,
+later, by staging with sandbox gateways.
+

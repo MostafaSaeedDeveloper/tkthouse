@@ -72,7 +72,9 @@ Future<void> runDemoTour(WidgetTester tester, DemoBackend backend, {Future<void>
   final promo = find.widgetWithText(TextField, 'Promo code');
   await tester.ensureVisible(promo);
   await tester.enterText(promo, DemoBackend.promoCode);
-  await tapAndWait(tester, find.text('Apply'), find.text(DemoBackend.promoCode));
+  await tapAndWait(tester, find.text('Apply'), find.text('${DemoBackend.promoCode} applied'));
+  await tester.ensureVisible(find.text('${DemoBackend.promoCode} applied'));
+  await settle(tester);
   await at('09-review-promo');
 
   // Payment 1: simulated failure → no ticket.
