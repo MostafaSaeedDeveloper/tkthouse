@@ -1,0 +1,199 @@
+{
+  "@@locale": "en",
+  "appTitle": "TKT House",
+  "navHome": "Home",
+  "navEvents": "Events",
+  "navTickets": "Tickets",
+  "navAccount": "Account",
+  "homeGreeting": "Tonight starts here",
+  "homeFeatured": "Featured",
+  "homeUpcoming": "Upcoming events",
+  "seeAll": "See all",
+  "eventsTitle": "Events",
+  "eventsUpcoming": "Upcoming",
+  "eventsPrevious": "Previous",
+  "eventsSearchHint": "Search events or venues",
+  "eventsEmptyTitle": "No events found",
+  "eventsEmptyBody": "Check back soon for new events.",
+  "eventsSearchEmptyBody": "Try a different search.",
+  "priceFrom": "From {price}",
+  "@priceFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "free": "Free",
+  "soldOut": "Sold out",
+  "ended": "Ended",
+  "onSale": "On sale",
+  "eventAbout": "About",
+  "eventLineup": "Lineup",
+  "eventHouseRules": "House rules",
+  "eventTickets": "Tickets",
+  "eventFees": "Fees are added at checkout",
+  "eventLocation": "Location",
+  "eventOpenMap": "Open in maps",
+  "eventApprovalNote": "Bookings for this event are reviewed before payment.",
+  "ticketsAvailable": "Available",
+  "ticketCouple": "Couple · 2 people",
+  "ticketMaxPerOrder": "Up to {count} per order",
+  "@ticketMaxPerOrder": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketOfferEnds": "Offer ends {date}",
+  "@ticketOfferEnds": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTickets": "Book tickets",
+  "bookingClosed": "Booking closed",
+  "checkoutComingSoonTitle": "Checkout is coming soon",
+  "checkoutComingSoonBody": "In-app booking and payment are not available yet. Nothing has been booked and you have not been charged. You can book this event on tkthouse.com.",
+  "notificationsComingSoonTitle": "Notifications are coming soon",
+  "notificationsComingSoonBody": "You will see order and ticket updates here in a future version. No notifications have been sent from the app.",
+  "notYetAvailable": "Not yet available",
+  "loginTitle": "Sign in",
+  "loginSubtitle": "Access your orders and tickets.",
+  "loginWithPassword": "Password",
+  "loginWithCode": "Email code",
+  "fieldEmailOrUsername": "Email or username",
+  "fieldEmail": "Email",
+  "fieldPassword": "Password",
+  "fieldConfirmPassword": "Confirm password",
+  "fieldName": "Full name",
+  "fieldPhone": "Phone number",
+  "fieldCode": "6-digit code",
+  "signIn": "Sign in",
+  "sendCode": "Send code",
+  "verify": "Verify",
+  "resendCode": "Resend code",
+  "resendIn": "Resend in {seconds}s",
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "codeSentTo": "We sent a code to {email}",
+  "@codeSentTo": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "forgotPassword": "Forgot password?",
+  "forgotPasswordTitle": "Reset password",
+  "forgotPasswordBody": "Enter your email and we'll send you a link to reset your password on tkthouse.com.",
+  "sendResetLink": "Send reset link",
+  "noAccount": "New to TKT House?",
+  "createAccount": "Create account",
+  "registerTitle": "Create your account",
+  "registerSubtitle": "We'll email you a code to confirm your address.",
+  "haveAccount": "Already have an account?",
+  "verifyEmailTitle": "Check your email",
+  "validationRequired": "This field is required.",
+  "validationEmail": "Enter a valid email address.",
+  "validationPasswordLength": "Use at least 8 characters.",
+  "validationPasswordMatch": "Passwords do not match.",
+  "validationCode": "Enter the 6-digit code.",
+  "validationPhone": "Enter a valid phone number.",
+  "selectCountry": "Select country",
+  "accountTitle": "Account",
+  "accountSignedOutTitle": "Your tickets, in your pocket",
+  "accountSignedOutBody": "Sign in to see your orders and digital tickets.",
+  "myOrders": "My orders",
+  "myTickets": "My tickets",
+  "notifications": "Notifications",
+  "language": "Language",
+  "languageSystem": "System",
+  "signOut": "Sign out",
+  "signOutConfirm": "Sign out of TKT House on this device?",
+  "cancel": "Cancel",
+  "ordersCount": "{count, plural, =0{No orders} =1{1 order} other{{count} orders}}",
+  "@ordersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketsCount": "{count, plural, =0{No tickets} =1{1 ticket} other{{count} tickets}}",
+  "@ticketsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ordersFilterAll": "All",
+  "ordersFilterPaid": "Paid",
+  "ordersFilterPending": "Pending",
+  "ordersFilterFailed": "Failed",
+  "ordersFilterCanceled": "Canceled",
+  "ordersFilterRefunded": "Refunded",
+  "ordersEmptyTitle": "No orders yet",
+  "ordersEmptyBody": "Orders you place on TKT House appear here.",
+  "orderNumber": "Order #{number}",
+  "@orderNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPlacedOn": "Placed {date}",
+  "@orderPlacedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "orderSummary": "Summary",
+  "orderSubtotal": "Subtotal",
+  "orderDiscount": "Discount",
+  "orderTotal": "Total",
+  "orderPaymentMethod": "Payment method",
+  "orderPaymentStatus": "Payment",
+  "orderAttendees": "Attendees",
+  "orderPaymentOverdue": "The payment window for this order has passed.",
+  "orderPayOnWebsite": "To pay for this order, use the payment link from your email.",
+  "ticketsUpcoming": "Upcoming",
+  "ticketsPast": "Past",
+  "ticketsEmptyTitle": "No tickets here",
+  "ticketsEmptyBody": "Tickets from your paid orders appear here.",
+  "ticketHolder": "Holder",
+  "ticketType": "Ticket",
+  "ticketShowAtEntrance": "Show this QR code at the entrance.",
+  "ticketQrHiddenUsed": "This ticket has already been used.",
+  "ticketQrHiddenCanceled": "This ticket was canceled.",
+  "ticketQrHiddenRefunded": "This ticket was refunded and can no longer be used.",
+  "ticketQrLocked": "Your QR code will appear here closer to the event.",
+  "ticketGiftedToYou": "Assigned to you",
+  "ticketStatusValid": "Valid",
+  "ticketStatusUsed": "Used",
+  "ticketStatusCanceled": "Canceled",
+  "ticketStatusRefunded": "Refunded",
+  "ticketStatusEventEnded": "Event ended",
+  "ticketViewOrder": "View order",
+  "errorNetwork": "You're offline. Check your connection and try again.",
+  "errorTimeout": "The connection timed out. Please try again.",
+  "errorServer": "Something went wrong on our side. Please try again.",
+  "errorNotFound": "We couldn't find that.",
+  "errorRateLimited": "Too many attempts. Please wait a moment.",
+  "errorGeneric": "Something went wrong. Please try again.",
+  "errorSessionExpired": "Your session has ended. Please sign in again.",
+  "retry": "Try again",
+  "loading": "Loading"
+}
