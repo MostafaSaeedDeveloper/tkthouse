@@ -73,6 +73,9 @@ class FakePaymentBrowser implements PaymentBrowser {
   bool succeed = true;
 
   @override
+  bool returnsWhenClosed = false;
+
+  @override
   Future<bool> open(Uri url) async {
     opened.add(url);
     return succeed;

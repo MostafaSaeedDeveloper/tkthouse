@@ -71,7 +71,7 @@ class _OrderBody extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l10n.orderCanPayNote, style: theme.textTheme.bodyMedium?.copyWith(color: TktColors.text)),
               const SizedBox(height: TktSpace.sm),
-              TktPrimaryButton(label: l10n.payNowShort, icon: Icons.lock_rounded, onPressed: () => context.push(Routes.pay(order.orderNumber, start: true))),
+              TktPrimaryButton(label: l10n.payNowShort, icon: Icons.lock_rounded, onPressed: () => context.push(Routes.pay(order.orderNumber), extra: const StartPayment())),
             ]),
           ),
         ),

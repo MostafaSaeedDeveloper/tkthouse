@@ -211,7 +211,7 @@ class _UnpaidOrderBanner extends ConsumerWidget {
               spacing: TktSpace.xs,
               runSpacing: TktSpace.xs,
               children: [
-                FilledButton(onPressed: () => context.push(Routes.pay(orderNumber, start: true)), child: Text(l10n.continuePayment)),
+                FilledButton(onPressed: () => context.push(Routes.pay(orderNumber), extra: const StartPayment()), child: Text(l10n.continuePayment)),
                 TextButton(onPressed: () => ref.read(checkoutControllerProvider(slug).notifier).reset(), child: Text(l10n.startOver)),
               ],
             ),
@@ -951,7 +951,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
     final existing = ref.read(checkoutControllerProvider(widget.slug)).orderNumber;
     if (existing != null) {
       // The order exists already (e.g. the payment page was closed): continue paying it, never place a second one.
-      context.push(Routes.pay(existing, start: true));
+      context.push(Routes.pay(existing), extra: const StartPayment());
       return;
     }
     final result = await ctrl.placeOrder();
@@ -959,7 +959,7 @@ class _ReviewStepState extends ConsumerState<_ReviewStep> {
     final order = result.order;
     if (order.nextAction != NextAction.pay) await ctrl.reset(); // approval request / nothing to pay: the draft is done
     if (!mounted) return;
-    context.pushReplacement(Routes.pay(order.orderNumber, start: order.nextAction == NextAction.pay));
+    context.pushReplacement(Routes.pay(order.orderNumber), extra: order.nextAction == NextAction.pay ? const StartPayment() : null);
   }
 
   @override

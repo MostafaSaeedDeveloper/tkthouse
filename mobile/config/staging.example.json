@@ -1,0 +1,5 @@
+{
+  "APP_ENV": "staging",
+  "API_BASE_URL": "https://<your-staging-host>/api/v1",
+  "WEBSITE_URL": "https://<your-staging-host>"
+}

@@ -2,7 +2,13 @@
 ///
 /// Only public values live here (environment name, API and website URLs). No secrets, keys or
 /// payment credentials are ever compiled into the app: payments are started by the server.
-enum AppEnvironment { development, staging, production }
+///
+/// * development — a local Laravel server (plain http allowed; emulator 10.0.2.2 or a LAN address).
+/// * demo — OFFLINE: no server at all. Recorded synthetic data and a simulated payment, for installing on a phone
+///   to try the app. Nothing it does reaches TKT House.
+/// * staging — an isolated staging API (HTTPS). The URL must be supplied; it is never guessed.
+/// * production — https://tkthouse.com.
+enum AppEnvironment { development, demo, staging, production }
 
 class AppConfig {
   const AppConfig({
@@ -31,14 +37,30 @@ class AppConfig {
 
   bool get isProduction => environment == AppEnvironment.production;
 
-  /// Release builds must talk to HTTPS endpoints; plain HTTP is accepted for local development only.
+  bool get isDemo => environment == AppEnvironment.demo;
+
+  static const _localHosts = {'localhost', '127.0.0.1', '10.0.2.2', '0.0.0.0', '::1'};
+
+  /// Release builds must talk to HTTPS endpoints; plain HTTP is accepted for local development only. A build meant
+  /// for a real phone never points at localhost, and the demo build never points at a real server.
   void validate() {
     final uri = Uri.tryParse(apiBaseUrl);
+    if (apiBaseUrl.trim().isEmpty) {
+      throw StateError('API_BASE_URL is not set for "${environment.name}". Put the URL in config/${environment.name}.json.');
+    }
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       throw StateError('API_BASE_URL is not a valid URL.');
     }
-    if (environment != AppEnvironment.development && uri.scheme != 'https') {
-      throw StateError('API_BASE_URL must use HTTPS outside development.');
+    switch (environment) {
+      case AppEnvironment.development:
+        return;
+      case AppEnvironment.demo:
+        if (uri.host != 'demo.invalid') throw StateError('The offline demo must not point at a server (use https://demo.invalid).');
+      case AppEnvironment.staging || AppEnvironment.production:
+        if (uri.scheme != 'https') throw StateError('API_BASE_URL must use HTTPS outside development.');
+        if (_localHosts.contains(uri.host) || uri.host.endsWith('.invalid')) {
+          throw StateError('API_BASE_URL for "${environment.name}" must be a real public host, not ${uri.host}.');
+        }
     }
   }
 }

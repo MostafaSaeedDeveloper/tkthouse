@@ -69,6 +69,8 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/demo/
+    - assets/branding/
 
   fonts:
     - family: Inter

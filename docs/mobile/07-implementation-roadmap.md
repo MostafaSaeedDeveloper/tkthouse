@@ -67,15 +67,30 @@ cd mobile && flutter analyze && flutter test
 - [x] EN/AR with RTL. 22 new tests (52 in total).
 - [ ] **Device testing**: not possible in this environment (no emulator, simulator or attached device). See `09`.
 
-## Phase 3 — recommended next (in order)
+## Phase 3 — native builds, environments, device QA (done, not deployed)
+
+Details and honest status: `10-native-builds-and-staging.md`.
+
+- [x] Android: app id `com.tkthouse.app`, flavors dev/demo/staging/prod, "TKT House", official icons (adaptive + themed),
+      dark native splash, INTERNET in release, notification permission declared only, backups off, HTTPS-only network
+      config, predictive back, edge-to-edge, portrait phones, upload-key signing with a prod guard.
+- [x] Offline demo build (installable on a phone without any server); demo APK compiled and inspected.
+- [x] Payment browser: quiet server checks while the page is open; start-payment no longer possible from a link.
+- [x] Deep links (custom scheme + App Links/Universal Links config and templates; **not verified** — needs the
+      well-known files on the live site and device tests).
+- [x] Staging template, safe synthetic seeder with guards; CI workflow (private artifacts, no deploy).
+- [x] iOS project identifiers/plist (not compiled: needs macOS).
+- [ ] Staging server (needs an approved host/URL), device QA on real phones, iOS build/TestFlight, App Links publishing.
+
+## Phase 4 — recommended next (in order)
 
 1. **Release blockers:** security fixes S2, S3 and then S1 (`01`), each in its own approved PR.
-2. **Device CI and staging:** Android emulator and iOS simulator CI. A staging server with Paymob and Fawaterak **sandbox** keys. Sandbox runs for every method, including failure and late-callback cases (`09` §4).
-3. **Return-to-app:** `/app/payment-return/{n}` plus universal/app links, once the change to the website return page is approved (`08`).
+2. **Device CI and staging:** Android emulator and iOS simulator CI (runners with KVM / macOS). A staging server with Paymob and Fawaterak **sandbox** keys. Sandbox runs for every method, including failure and late-callback cases (`09` §4).
+3. **Return-to-app:** `/app/payment-return/{n}` plus verified App Links/Universal Links (config ready, see `10`), once the change to the website return page is approved (`08`).
 4. **Notifications:** device registration, in-app list, push for `order_paid` and `ticket_ready`.
 5. **Housekeeping:** pruning of `mobile_checkout_requests`, and a shared validation class to replace the mobile copies, if approved.
 6. **QR schedule, invoices, Apple Wallet**, after their branches land.
-7. **Store readiness:** icons, privacy manifest, signing in CI secrets, crash reporting with PII scrubbing, listings.
+7. **Store readiness:** privacy manifest, the real upload key in CI secrets, crash reporting with PII scrubbing, listings.
 
 ## Release gates (every phase)
 - Website regression suite: no new failures compared with the pinned baseline.

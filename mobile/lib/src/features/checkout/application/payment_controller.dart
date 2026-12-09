@@ -62,13 +62,25 @@ class PaymentController extends Notifier<PaymentFlowState> {
 
   final String orderNumber;
   Timer? _poll;
+  Timer? _watch;
   bool _opening = false;
 
   static const maxPolls = 10;
 
+  /// While the payment page is open the server is asked quietly at this interval, so a result that settles while the
+  /// customer is still in the browser (or after an iOS Safari view was closed without the app being "resumed") is
+  /// picked up. Only a final verified state ends the wait; nothing is decided by the browser.
+  static Duration browserWatchInterval = const Duration(seconds: 5); // shortened in tests
+
+  /// The quiet checks stop after this long (the order's own payment deadline is enforced by the server).
+  static const browserWatchLimit = Duration(minutes: 30);
+
   @override
   PaymentFlowState build() {
-    ref.onDispose(() => _poll?.cancel());
+    ref.onDispose(() {
+      _poll?.cancel();
+      _watch?.cancel();
+    });
     return PaymentFlowState(orderNumber: orderNumber);
   }
 
@@ -77,10 +89,14 @@ class PaymentController extends Notifier<PaymentFlowState> {
     if (_opening) return; // double tap
     _opening = true;
     _poll?.cancel();
+    _watch?.cancel();
     state = state.copyWith(phase: PaymentPhase.opening, clearError: true, polls: 0);
     try {
       final session = await ref.read(checkoutRepositoryProvider).paymentSession(orderNumber, paymentMethod: method);
-      final opened = await ref.read(paymentBrowserProvider).open(session.url);
+      final browser = ref.read(paymentBrowserProvider);
+      state = state.copyWith(phase: PaymentPhase.inBrowser);
+      final opened = await browser.open(session.url);
+      if (!ref.mounted) return;
       if (!opened) {
         state = state.copyWith(
           phase: PaymentPhase.result,
@@ -88,7 +104,12 @@ class PaymentController extends Notifier<PaymentFlowState> {
         );
         return;
       }
-      state = state.copyWith(phase: PaymentPhase.inBrowser);
+      if (browser.returnsWhenClosed) {
+        _opening = false;
+        await check();
+      } else {
+        _watchWhileInBrowser();
+      }
     } on ApiException catch (e) {
       // Already paid / expired / not payable: the server says why; show its verified state.
       state = state.copyWith(phase: PaymentPhase.result, error: e);
@@ -100,6 +121,28 @@ class PaymentController extends Notifier<PaymentFlowState> {
     }
   }
 
+  void _watchWhileInBrowser() {
+    _watch?.cancel();
+    final started = DateTime.now();
+    _watch = Timer.periodic(browserWatchInterval, (timer) async {
+      if (!ref.mounted || state.phase != PaymentPhase.inBrowser || DateTime.now().difference(started) > browserWatchLimit) {
+        timer.cancel();
+        return;
+      }
+      try {
+        final status = await ref.read(checkoutRepositoryProvider).paymentStatus(orderNumber);
+        if (!ref.mounted || state.phase != PaymentPhase.inBrowser) return;
+        if (status.state != PaymentState.pending && status.state != PaymentState.unpaid) {
+          timer.cancel();
+          state = state.copyWith(phase: PaymentPhase.result, status: status, clearError: true);
+          await _afterStatus(status);
+        }
+      } catch (_) {
+        // Offline or a server hiccup while the customer is paying: keep waiting; resume/"check again" asks again.
+      }
+    });
+  }
+
   /// The app came back to the foreground (browser closed, gateway redirect, switch back).
   Future<void> onResumed() async {
     if (state.phase == PaymentPhase.inBrowser || state.status?.state == PaymentState.pending) await check();
@@ -108,6 +151,7 @@ class PaymentController extends Notifier<PaymentFlowState> {
   /// Asks the server; while an attempt is still open it polls a few times.
   Future<void> check({bool silent = false}) async {
     _poll?.cancel();
+    _watch?.cancel();
     if (!silent) state = state.copyWith(phase: PaymentPhase.checking, clearError: true);
     try {
       final status = await ref.read(checkoutRepositoryProvider).paymentStatus(orderNumber);

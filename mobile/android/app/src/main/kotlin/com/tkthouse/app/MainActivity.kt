@@ -1,4 +1,4 @@
-package com.tkthouse.tkthouse_mobile
+package com.tkthouse.app
 
 import io.flutter.embedding.android.FlutterActivity
 

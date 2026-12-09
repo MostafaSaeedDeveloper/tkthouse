@@ -37,9 +37,45 @@ abstract final class Routes {
   static const verify = '/verify';
   static const forgotPassword = '/forgot-password';
   static String checkout(String slug) => '/checkout/${Uri.encodeComponent(slug)}';
-  static String pay(String orderNumber, {bool start = false}) =>
-      Uri(path: '/pay/${Uri.encodeComponent(orderNumber)}', queryParameters: start ? {'start': '1'} : null).toString();
+  /// The payment screen. To open the payment page straight away pass `extra: const StartPayment()` — an in-app
+  /// signal only, so a link from outside the app (deep link) can never start a payment by itself.
+  static String pay(String orderNumber) => '/pay/${Uri.encodeComponent(orderNumber)}';
   static const notifications = '/notifications';
+}
+
+/// Passed as GoRouter `extra` by in-app buttons that should open the payment page immediately.
+class StartPayment {
+  const StartPayment();
+}
+
+/// The app's root navigator (sheets and dialogs that must sit above every route, e.g. the demo payment sheet).
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// Maps public website links (Android App Links / iOS Universal Links on tkthouse.com, and the
+/// `tkthouse://open/...` scheme) to in-app routes. Only path segments are used: query strings and fragments from
+/// outside are dropped, and every segment is re-encoded, so a link cannot smuggle a token, a payment flag or a
+/// foreign host into the app. Unknown paths fall through to the normal "not found" screen.
+String? deepLinkTarget(Uri uri) {
+  final seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (seg.isEmpty || seg.first != 'app') return null;
+  final rest = seg.sublist(1);
+  bool safe(String s) => s.length <= 120 && RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(s);
+  switch (rest) {
+    case ['orders', final n] when safe(n):
+      return Routes.order(n);
+    case ['orders', final n, 'payment'] when safe(n):
+      return Routes.pay(n);
+    case ['orders']:
+      return Routes.orders;
+    case ['tickets']:
+      return Routes.tickets;
+    case ['tickets', final id] when safe(id):
+      return Routes.ticket(id);
+    case ['events', final slug] when safe(slug):
+      return Routes.event(slug);
+    default:
+      return Routes.home;
+  }
 }
 
 /// Paths that need a signed-in customer. The tab roots (/tickets, /account) handle the signed-out state themselves.
@@ -61,12 +97,17 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: Routes.splash,
     refreshListenable: refresh,
     debugLogDiagnostics: false,
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       final path = state.uri.path;
+
+      // Website links (/app/...) are translated first; the target then goes through the normal sign-in checks.
+      final linked = deepLinkTarget(state.uri);
+      if (linked != null) return linked;
 
       // While the stored session is checked, park on the splash and remember the requested location (deep links).
       if (auth is AuthUnknown) {
@@ -133,7 +174,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/checkout/:slug', builder: (_, s) => CheckoutScreen(slug: s.pathParameters['slug']!)),
       GoRoute(
         path: '/pay/:number',
-        builder: (_, s) => PaymentScreen(orderNumber: s.pathParameters['number']!, start: s.uri.queryParameters['start'] == '1'),
+        builder: (_, s) => PaymentScreen(orderNumber: s.pathParameters['number']!, start: s.extra is StartPayment),
       ),
       GoRoute(path: Routes.notifications, builder: (_, _) => const ComingSoonScreen.notifications()),
     ],

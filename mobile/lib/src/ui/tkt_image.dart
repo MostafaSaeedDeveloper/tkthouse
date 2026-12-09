@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/tkt_tokens.dart';
 
+/// Image references of the offline demo's recorded data (see lib/src/demo).
+const demoAssetPrefix = 'demo-asset:';
+
 /// Event photography with a branded placeholder. Missing images never show a broken icon.
 class TktImage extends StatelessWidget {
   const TktImage({super.key, required this.url, this.fit = BoxFit.cover, this.borderRadius});
@@ -15,7 +18,10 @@ class TktImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final image = url == null || url!.isEmpty
         ? const _Placeholder()
-        : CachedNetworkImage(
+        : url!.startsWith(demoAssetPrefix)
+            // Offline demo build: posters ship inside the app.
+            ? Image.asset('assets/demo/${url!.substring(demoAssetPrefix.length)}', fit: fit, errorBuilder: (_, _, _) => const _Placeholder())
+            : CachedNetworkImage(
             imageUrl: url!,
             fit: fit,
             fadeInDuration: TktDurations.normal,

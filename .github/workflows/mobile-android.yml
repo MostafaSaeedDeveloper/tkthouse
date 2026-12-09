@@ -1,0 +1,116 @@
+# TKT House mobile app (Flutter) — checks and Android builds.
+#
+# What it does:  analyze + unit/widget tests, then builds Android packages and keeps them as PRIVATE workflow
+#                artifacts (visible only to people with access to this repository, deleted after a few days).
+# What it never does: deploy the Laravel API, run migrations/seeders, touch any database, publish to Google Play,
+#                merge anything, or use payment credentials. No secrets are needed for the default jobs.
+#
+# Builds:
+#   demo     — always. Offline demo (no server); debug-signed; for trying the app on a phone.
+#   staging  — only when the repository variable STAGING_API_BASE_URL is set (Settings → Variables). Never guessed.
+#   prod AAB — only when started by hand with "build_production_bundle" AND the upload-key secrets exist.
+name: Mobile (Android)
+
+on:
+  push:
+    branches: [claude/adoring-allen-ypn81a]
+    paths: ['mobile/**', '.github/workflows/mobile-android.yml']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile-android.yml']
+  workflow_dispatch:
+    inputs:
+      build_production_bundle:
+        description: 'Also build the signed production App Bundle (needs TKT_UPLOAD_* secrets). Not uploaded anywhere.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  check:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: Build Android
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+      STAGING_WEBSITE_URL: ${{ vars.STAGING_WEBSITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Demo APK (offline, debug-signed)
+        run: tool/build_android.sh demo
+
+      - name: Staging APK
+        if: env.STAGING_API_BASE_URL != ''
+        run: |
+          python3 - <<'PY'
+          import json, os
+          api = os.environ["STAGING_API_BASE_URL"].rstrip("/")
+          web = os.environ.get("STAGING_WEBSITE_URL") or api.rsplit("/api/", 1)[0]
+          json.dump({"APP_ENV": "staging", "API_BASE_URL": api, "WEBSITE_URL": web}, open("config/staging.json", "w"))
+          PY
+          tool/build_android.sh staging
+
+      - name: Production App Bundle (signed with the upload key)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_production_bundle
+        env:
+          TKT_UPLOAD_KEYSTORE_BASE64: ${{ secrets.TKT_UPLOAD_KEYSTORE_BASE64 }}
+          TKT_UPLOAD_STORE_PASSWORD: ${{ secrets.TKT_UPLOAD_STORE_PASSWORD }}
+          TKT_UPLOAD_KEY_ALIAS: ${{ secrets.TKT_UPLOAD_KEY_ALIAS }}
+          TKT_UPLOAD_KEY_PASSWORD: ${{ secrets.TKT_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TKT_UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "::error::Upload-key secrets are not configured; not building a production bundle."; exit 1
+          fi
+          export TKT_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          echo "$TKT_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$TKT_UPLOAD_STORE_FILE"
+          tool/build_android.sh prod
+          rm -f "$TKT_UPLOAD_STORE_FILE"
+
+      - name: Keep packages (private artifacts, 7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tkthouse-android-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            mobile/build/app/outputs/flutter-apk/*.apk
+            mobile/build/app/outputs/bundle/*/*.aab

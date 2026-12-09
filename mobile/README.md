@@ -10,15 +10,21 @@ Native Android and iOS app for TKT House customers. It talks only to the Laravel
 
 ```bash
 flutter pub get
-flutter run --dart-define-from-file=config/development.json
+flutter run --flavor dev --dart-define-from-file=config/development.json   # local Laravel
+flutter run --flavor demo --dart-define-from-file=config/demo.json         # offline demo, no server at all
 ```
 
-`config/*.json` hold **public** values only (`APP_ENV`, `API_BASE_URL`, `WEBSITE_URL`). Non-development builds require HTTPS. No keys, secrets or signing material live in this repo.
+Android has four flavors (`dev`, `demo`, `staging`, `prod`) that install side by side. Reproducible builds:
+`tool/build_android.sh dev|demo|staging|prod` — full guide, signing, staging requirements, deep links, iOS steps and
+test status in `../docs/mobile/10-native-builds-and-staging.md`.
+
+`config/*.json` hold **public** values only (`APP_ENV`, `API_BASE_URL`, `WEBSITE_URL`). Non-development builds require HTTPS and refuse localhost. No keys, secrets or signing material live in this repo.
 
 | File | API |
 |---|---|
-| `config/development.json` | `http://10.0.2.2:8000/api/v1` (Laravel on your machine, seen from the Android emulator; use `127.0.0.1` for the iOS simulator) |
-| `config/staging.json` | staging URL (fill in when staging exists) |
+| `config/development.json` | `http://10.0.2.2:8000/api/v1` (Laravel on your machine, seen from the Android emulator; use `127.0.0.1` for the iOS simulator, your LAN address for a phone) |
+| `config/demo.json` | none — recorded synthetic data inside the app (`lib/src/demo`), simulated payment, DEMO ribbon |
+| `config/staging.json` | **empty until a staging URL is supplied** (builds refuse; see `config/staging.example.json`) |
 | `config/production.json` | `https://tkthouse.com/api/v1` |
 
 Local backend: `php artisan serve` in the Laravel repo, with a **separate local database and synthetic data**, `MAIL_MAILER=log`, and no gateway keys.

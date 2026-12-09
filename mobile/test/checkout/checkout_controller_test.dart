@@ -295,4 +295,61 @@ void main() {
     expect(t.server.sessions, 1);
     expect(t.browser.opened, hasLength(1));
   });
+
+  group('native payment browser cases', () {
+    setUp(() => PaymentController.browserWatchInterval = const Duration(milliseconds: 200));
+    tearDown(() => PaymentController.browserWatchInterval = const Duration(seconds: 5));
+
+    test('paid while the customer is still on the payment page: picked up without a resume', () async {
+      final t = setUpCheckout();
+      final number = t.server.orderNumber;
+      t.container.listen(paymentControllerProvider(number), (_, _) {});
+      await t.container.read(paymentControllerProvider(number).notifier).pay();
+      t.server.paymentState = 'pending';
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      // Pending/unpaid does not end the wait: the page is still open.
+      expect(t.container.read(paymentControllerProvider(number)).phase, PaymentPhase.inBrowser);
+      t.server.paymentState = 'paid';
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final s = t.container.read(paymentControllerProvider(number));
+      expect(s.phase, PaymentPhase.result);
+      expect(s.status!.state, PaymentState.paid);
+    });
+
+    test('network drop while in the browser keeps waiting; the server answer is used once back', () async {
+      final t = setUpCheckout();
+      final number = t.server.orderNumber;
+      t.container.listen(paymentControllerProvider(number), (_, _) {});
+      await t.container.read(paymentControllerProvider(number).notifier).pay();
+      t.api.offline = true;
+      t.server.paymentState = 'failed';
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(t.container.read(paymentControllerProvider(number)).phase, PaymentPhase.inBrowser);
+      t.api.offline = false;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(t.container.read(paymentControllerProvider(number)).status!.state, PaymentState.failed);
+    });
+
+    test('a browser that returns when closed is followed by a server check (no resume needed)', () async {
+      final t = setUpCheckout();
+      final number = t.server.orderNumber;
+      t.browser.returnsWhenClosed = true;
+      t.server.paymentState = 'failed';
+      t.container.listen(paymentControllerProvider(number), (_, _) {});
+      await t.container.read(paymentControllerProvider(number).notifier).pay();
+      expect(t.container.read(paymentControllerProvider(number)).status!.state, PaymentState.failed);
+    });
+
+    test('closing the browser without paying leaves the order payable, nothing is marked paid', () async {
+      final t = setUpCheckout();
+      final number = t.server.orderNumber;
+      t.container.listen(paymentControllerProvider(number), (_, _) {});
+      final pay = t.container.read(paymentControllerProvider(number).notifier);
+      await pay.pay();
+      await pay.onResumed(); // customer closed the tab: server still says unpaid
+      final s = t.container.read(paymentControllerProvider(number));
+      expect(s.status!.state, PaymentState.unpaid);
+      expect(s.status!.ticketsReady, isFalse);
+    });
+  });
 }

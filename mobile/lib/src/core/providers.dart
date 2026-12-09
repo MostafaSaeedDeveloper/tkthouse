@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Dio, HttpClientAdapter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/account/data/account_repository.dart';
@@ -16,8 +17,13 @@ final tokenStorageProvider = Provider<TokenStorage>((ref) => SecureTokenStorage(
 /// The language the UI currently shows; kept in sync by the app widget.
 final currentLanguageProvider = Provider<String>((ref) => ref.watch(localeControllerProvider)?.languageCode ?? 'en');
 
+/// Replaces the network layer. Only the offline demo build sets it (to its in-app recorded backend).
+final apiAdapterProvider = Provider<HttpClientAdapter?>((ref) => null);
+
 final apiClientProvider = Provider<ApiClient>((ref) {
+  final adapter = ref.watch(apiAdapterProvider);
   final client = ApiClient(
+    dio: adapter == null ? null : (Dio()..httpClientAdapter = adapter),
     baseUrl: ref.watch(appConfigProvider).apiBaseUrl,
     tokenStorage: ref.watch(tokenStorageProvider),
     languageCode: () => ref.read(currentLanguageProvider),
