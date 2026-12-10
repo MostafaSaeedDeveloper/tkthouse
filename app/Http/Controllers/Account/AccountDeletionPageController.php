@@ -29,6 +29,7 @@ class AccountDeletionPageController extends Controller
             'step' => session('account_deletion_done') ? 'done' : (is_array($pending) ? 'code' : 'email'),
             'email' => is_array($pending) ? $pending['email'] : ($request->user()?->email ?? ''),
             'reference' => session('account_deletion_reference'),
+            'existing' => session('account_deletion_existing'),
             'locale' => $locale,
             'timeframeDays' => config('account_deletion.public_timeframe_days'),
         ]);
@@ -67,10 +68,18 @@ class AccountDeletionPageController extends Controller
             return back()->withErrors(['code' => __('account_deletion.page.msg_invalid', [], $this->locale($request))]);
         }
 
-        [$deletion] = $deletions->request($user, 'web', $pending['reason'] ?? null, null, $this->locale($request), $request->ip());
+        [$deletion, $created] = $deletions->request($user, 'web', $pending['reason'] ?? null, null, $this->locale($request), $request->ip());
         $request->session()->forget(self::SESSION);
 
-        return redirect($this->page($request))->with('account_deletion_done', true)->with('account_deletion_reference', $deletion->reference());
+        // Asking again shows the open request's status (proved by the same e-mail code) instead of pretending it is new.
+        $existing = $created ? null : [
+            'state' => $deletion->isOnHold() ? 'on_hold' : ($deletion->status->value === 'in_review' ? 'in_review' : 'pending'),
+            'date' => $deletion->created_at?->toDateString(),
+        ];
+
+        return redirect($this->page($request))->with('account_deletion_done', true)
+            ->with('account_deletion_reference', $deletion->reference())
+            ->with('account_deletion_existing', $existing);
     }
 
     /** English unless ?lang=ar / a lang=ar form field / the site is in Arabic. */

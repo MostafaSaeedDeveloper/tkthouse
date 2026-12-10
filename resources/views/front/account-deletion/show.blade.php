@@ -26,7 +26,11 @@
             @if($step === 'done')
                 <div class="tkt-alert tkt-alert--success" role="status" data-deletion-done>
                     <div>
-                        <p style="margin:0">{{ $t('done') }}</p>
+                        @if(!empty($existing))
+                            <p style="margin:0" data-deletion-existing="{{ $existing['state'] }}">{{ $t('existing_'.$existing['state'], ['date' => $existing['date']]) }}</p>
+                        @else
+                            <p style="margin:0">{{ $t('done') }}</p>
+                        @endif
                         @if($reference)<p style="margin:6px 0 0"><strong>{{ $t('done_reference', ['reference' => $reference]) }}</strong></p>@endif
                     </div>
                 </div>

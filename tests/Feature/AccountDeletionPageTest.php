@@ -174,4 +174,30 @@ class AccountDeletionPageTest extends TestCase
         $this->assertSame(['ar', 'web', 'email_code'], [$request->locale, $request->platform, $request->verification]);
         Mail::assertQueued(\App\Mail\AccountDeletionMail::class, fn ($m) => $m->kind === 'received' && $m->locale === 'ar' && $m->hasTo($user->email));
     }
+
+    public function test_asking_again_shows_the_open_requests_status_not_a_new_request(): void
+    {
+        $user = $this->customer(['email' => 'held@example.test']);
+        $deletion = app(\App\Services\Account\AccountDeletionService::class)->request($user, 'app')[0];
+        foreach (['account-deletions.view', 'account-deletions.process'] as $name) {
+            \Spatie\Permission\Models\Permission::findOrCreate($name, 'web');
+        }
+        $admin = \App\Models\User::factory()->create();
+        $admin->givePermissionTo(['account-deletions.view', 'account-deletions.process']);
+        $flow = app(\App\Services\Account\AccountDeletionWorkflow::class);
+        $flow->putOnHold($flow->startReview($deletion, $admin), $admin, 'The customer still has tickets for an event on Friday.', now()->addWeek());
+
+        $this->post('/account/delete', ['email' => 'held@example.test']);
+        $code = null;
+        Mail::assertSent(AccountDeletionCodeMail::class, function (AccountDeletionCodeMail $mail) use (&$code) {
+            $code = $mail->otpCode;
+
+            return $mail->hasTo('held@example.test');
+        });
+        $this->post('/account/delete/confirm', ['code' => $code, 'confirm' => '1'])->assertRedirect('/account/delete');
+        $this->get('/account/delete')->assertSee('It is on hold until something is resolved first')->assertSee($deletion->reference())
+            ->assertDontSee('Your request was received');
+        $this->assertSame(1, AccountDeletionRequest::query()->count());
+
+    }
 }

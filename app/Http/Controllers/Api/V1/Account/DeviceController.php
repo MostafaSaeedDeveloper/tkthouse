@@ -27,6 +27,7 @@ class DeviceController extends Controller
             'locale' => ['nullable', 'string', 'max:8', 'regex:/^[A-Za-z]{2}([_-][A-Za-z]{2})?$/'],
         ]);
         $user = $request->user();
+        \App\Services\Account\AccountFreeze::ensureAllowed($user, \App\Services\Account\AccountFreeze::DEVICE);
         $perUser = MobileDevice::query()->where('user_id', $user->id)->active()->count();
 
         $device = MobileDevice::query()->firstOrNew(['token_hash' => MobileDevice::hashToken($data['token'])]);
@@ -69,6 +70,7 @@ class DeviceController extends Controller
             'event_reminders' => ['sometimes', 'boolean'],
             'marketing' => ['sometimes', 'boolean'],
         ]);
+        \App\Services\Account\AccountFreeze::ensureAllowed($request->user(), \App\Services\Account\AccountFreeze::PREFERENCES);
         $prefs = MobileNotificationPreference::for($request->user());
         $wasMarketing = (bool) $prefs->marketing;
         $prefs->fill($data);

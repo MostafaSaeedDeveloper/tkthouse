@@ -22,6 +22,7 @@
     <p class="ep">{{ __('account_deletion.mail.received.retained') }}</p>
   @elseif($kind === 'completed')
     <p class="ep">{{ __('account_deletion.mail.completed.retained') }}</p>
+    <p class="ep">{{ __('account_deletion.mail.completed.scope') }}</p>
     <p class="ep">{{ __('account_deletion.mail.completed.new_account') }}</p>
   @elseif($kind === 'on_hold')
     @if($followUp)

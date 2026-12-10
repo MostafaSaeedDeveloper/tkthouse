@@ -320,6 +320,7 @@ class CheckoutController extends Controller
 
         $account = $identity->sessionCreatedAccount($request);
         abort_unless($account && (int) $account->id === (int) $order->user_id, 403);
+        \App\Services\Account\AccountFreeze::ensureAllowed($account, \App\Services\Account\AccountFreeze::EMAIL);
 
         $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
         $email = \App\Services\Auth\EmailOtpService::normalize($data['email']);

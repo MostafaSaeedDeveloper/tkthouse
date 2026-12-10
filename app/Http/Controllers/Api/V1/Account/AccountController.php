@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\AccountDeletionRequest;
 use App\Services\Account\AccountDeletionService;
+use App\Services\Account\AccountFreeze;
 use App\Services\Auth\EmailChangeService;
 use App\Services\Checkout\CheckoutIdentity;
 use App\Services\Mobile\MobileTokenIssuer;
@@ -32,6 +33,7 @@ class AccountController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
         ]);
         $user = $request->user();
+        AccountFreeze::ensureAllowed($user, AccountFreeze::PROFILE);
         $user->update(['name' => trim($data['name']), 'phone' => filled($data['phone'] ?? null) ? trim($data['phone']) : null]);
 
         return response()->json(['message' => 'Your details were saved.', 'data' => UserResource::make($user->fresh())->resolve($request)])
@@ -44,9 +46,7 @@ class AccountController extends Controller
         if ($identity->isStaff($user)) {
             return $this->error('forbidden', 'Not allowed.', 403);
         }
-        if (AccountDeletionService::hasOpenRequest($user)) {
-            return $this->deletionPending();
-        }
+        AccountFreeze::ensureAllowed($user, AccountFreeze::EMAIL);
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
             'current_password' => ['nullable', 'string'],
@@ -71,9 +71,7 @@ class AccountController extends Controller
 
     public function confirmEmailChange(Request $request, EmailChangeService $emailChange): JsonResponse
     {
-        if (AccountDeletionService::hasOpenRequest($request->user())) {
-            return $this->deletionPending();
-        }
+        AccountFreeze::ensureAllowed($request->user(), AccountFreeze::EMAIL);
         $data = $request->validate(['code' => ['required', 'string', 'max:10']]);
         if (! $emailChange->confirm($request->user(), trim($data['code']))) {
             return $this->error('invalid_code', 'That code is not valid or has expired.', 422, ['errors' => ['code' => ['That code is not valid or has expired.']]]);
@@ -83,19 +81,11 @@ class AccountController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
-    /** While a deletion request is open the sign-in details are frozen, so the account can't be quietly recovered or re-pointed. */
-    private function deletionPending(): JsonResponse
-    {
-        return $this->error('deletion_pending', 'Your account has an open deletion request, so its email and password cannot be changed. Contact support to cancel the request.', 409);
-    }
-
     /** Sets a first password on a passwordless account, only right after an e-mail-code sign-in (website rule). */
     public function setPassword(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (AccountDeletionService::hasOpenRequest($user)) {
-            return $this->deletionPending();
-        }
+        AccountFreeze::ensureAllowed($user, AccountFreeze::PASSWORD);
         if ($user->passwordless_since === null) {
             return $this->error('password_exists', 'This account already has a password. Use "Forgot password" to change it.', 409);
         }

@@ -78,7 +78,23 @@ Not touched: other customers, other holders, financial amounts, valid tickets, r
 
 ## 5. Access during and after
 
-- **On a verified request:** app tokens deleted, push devices invalidated, web sessions (database driver) deleted, remember-me rotated. The customer may sign in again to see tickets while it is open. Push is suppressed for open requests and inactive accounts (`SendCustomerPush::mayNotify`). The API refuses e-mail change, e-mail confirm and password set (`409 deletion_pending`). *Website gap:* the website's own e-mail/password forms are not blocked (left untouched; listed in §8).
+- **On a verified request:** app tokens deleted, push devices invalidated, web sessions (database driver) deleted, remember-me rotated. Push is suppressed for open requests and inactive accounts (`SendCustomerPush::mayNotify`).
+- **Frozen account while the request is open** (one rule, `App\Services\Account\AccountFreeze`, called by the shared services *and* each entry point, so no route can skip it; refused calls throw `AccountFrozenException`, rendered as `409 {code: deletion_pending}` for the API and website AJAX, and as a form error otherwise):
+
+  | Action | While open | Where enforced |
+  |---|---|---|
+  | Sign in (password, e-mail code, app) | **Allowed**, read-only | — (needed to see paid tickets) |
+  | View orders, tickets, ticket PDFs, invoices, request status | **Allowed** | — |
+  | Pay an order that already exists | **Allowed** (decision: the money is owed for an order placed before the request; staff see it as a blocker) | — |
+  | Remove a push device | **Allowed** (reduces exposure) | — |
+  | Contact support / refunds | **Allowed** (website contact page, `mailto`) | — |
+  | Place a new order (website or app) | Blocked | `OrderPlacementService::place` (both channels) |
+  | Change name/phone/photo | Blocked | web `updateProfile`, API `PATCH /me` |
+  | Change e-mail (incl. post-checkout e-mail correction) | Blocked | `EmailChangeService::request/confirm`, web + API controllers, `CheckoutController::changeEmail` |
+  | Set a password / reset it with a reset link | Blocked (e-mail-code sign-in still works) | `AccountPasswordController::store`, API `POST /me/password`, `ResetPasswordController::resetPassword` |
+  | Register a push device / change notification preferences | Blocked | `DeviceController::store/updatePreferences` |
+
+  Rejecting the request (e.g. `customer_withdrew`) lifts the freeze at once. A dedicated status-only login was considered and not built: the account stays signed-in-capable but read-only, which keeps ticket access and adds no second auth mechanism. Status can be checked in the app (Profile → deletion card), or on `/account/delete` by proving the mailbox again: a repeat shows the open request's state (waiting, in review, on hold) instead of "received". Tests: `tests/Feature/AccountFreezeTest.php`.
 - **On completion:** the account is inactive with an unknown e-mail and random password, so every login path refuses it (`is_active` checks in web, OTP and API logins and `EnsureUserIsActive`); tokens are gone, so the API returns 401 and no data.
 - **Repeats:** one open request per account (row lock on the user); repeats are recorded as `resubmitted`, return the same request (API 200) and send nothing. After completion or rejection a new request is a new row.
 
@@ -91,13 +107,13 @@ Not touched: other customers, other holders, financial amounts, valid tickets, r
 | received | Request created (not on repeats) | "This is a request: your account has not been deleted yet" |
 | on_hold | Admin puts it on hold | The reason and follow-up date; deletion follows later |
 | rejected | Closed for a documented reason | The explanation, how to appeal or ask again |
-| completed | **Only after** the processing transaction committed | Sent to the original address, captured before anonymisation |
+| completed | **Only after** the processing transaction committed | Sent to the original address, captured before anonymisation. States that it covers live systems only, not backups or payment providers' own records |
 
 A queueing failure does not undo the decision: it is logged and shown in the history (`customer_email_failed`). Each sent e-mail is recorded (`customer_emailed`).
 
 ## 7. Security tests
 
-`tests/Feature/AccountDeletionWorkflowTest.php` (15), `AccountDeletionPageTest.php` (8), `Api/V1/AccountApiTest.php` (deletion case). Covered: guests, customers and staff without the permission get 403 on every page and action; view-only staff cannot act; actions are POST-only in the `web` (CSRF) group with the `process` permission; IDOR on the status endpoint; a second admin cannot start/complete/reject someone else's review; explicit take-over; concurrent and repeated completion run once and e-mail once; wrong confirmation and missing acknowledgement change nothing; a failure mid-processing rolls back everything; blockers keep tickets valid; rejection needs a documented code and explanation; financial records and gateway references kept while PII is removed; holder anonymisation does not touch other holders or the buyer; one reminder a day; push suppressed; sign-in details frozen; OTP expiry/replay/session binding/enumeration and rate limits (page test). Mutation checks: removing the blocker check or the reviewer check makes a test fail.
+`tests/Feature/AccountDeletionWorkflowTest.php` (15), `AccountDeletionPageTest.php` (9), `AccountFreezeTest.php` (7), `Api/V1/AccountApiTest.php` (deletion case). Covered: guests, customers and staff without the permission get 403 on every page and action; view-only staff cannot act; actions are POST-only in the `web` (CSRF) group with the `process` permission; IDOR on the status endpoint; a second admin cannot start/complete/reject someone else's review; explicit take-over; concurrent and repeated completion run once and e-mail once; wrong confirmation and missing acknowledgement change nothing; a failure mid-processing rolls back everything; blockers keep tickets valid; rejection needs a documented code and explanation; financial records and gateway references kept while PII is removed; holder anonymisation does not touch other holders or the buyer; one reminder a day; push suppressed; account frozen on every web/API entry point (profile, e-mail, password set and reset, new orders, devices, preferences) and unfrozen on rejection; mutation check: removing the order guard makes 2 tests fail; OTP expiry/replay/session binding/enumeration and rate limits (page test). Mutation checks: removing the blocker check or the reviewer check makes a test fail.
 
 OTP codes and the e-mail on completed requests are stored only hashed. Deletion pages carry no tokens in URLs, so nothing sensitive can reach analytics.
 
@@ -106,7 +122,7 @@ OTP codes and the e-mail on completed requests are stored only hashed. Deletion 
 1. **Handling period** for overdue reminders (`ACCOUNT_DELETION_HANDLING_DAYS`, placeholder 30).
 2. **Public timeframe**, if any (`ACCOUNT_DELETION_PUBLIC_DAYS`; unset = no promise on the page or in e-mails).
 3. **Retention periods** for orders/invoices under Egyptian tax law, and whether invoices must keep the buyer's name (today the buyer link is anonymised; `invoice_snapshot` holds no buyer PII).
-4. Whether the **website** account forms should also freeze e-mail/password changes during an open request.
+4. Confirm the frozen-account policy above (especially: paying an existing unpaid order stays allowed). It changes live website behaviour only for accounts with an open request and needs the same approval as the rest of this feature.
 5. Who processes requests (assign the two permissions) and the support contact used in e-mails (`contact_email` setting).
 6. Legal review of the page and e-mail texts (EN and AR).
 

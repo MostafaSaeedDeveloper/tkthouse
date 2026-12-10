@@ -48,6 +48,7 @@ class CustomerDashboardController extends Controller
     public function updateProfile(Request $request)
     {
         $user = $request->user();
+        \App\Services\Account\AccountFreeze::ensureAllowed($user, \App\Services\Account\AccountFreeze::PROFILE);
 
         // The e-mail is deliberately not editable here: changing it moves ownership of orders and tickets (see requestEmailChange).
         $validated = $request->validate([
@@ -79,6 +80,8 @@ class CustomerDashboardController extends Controller
     {
         $user = $request->user();
         abort_if($identity->isStaff($user), 403);
+
+        \App\Services\Account\AccountFreeze::ensureAllowed($user, \App\Services\Account\AccountFreeze::EMAIL);
 
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],

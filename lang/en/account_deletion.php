@@ -2,6 +2,16 @@
 
 // Customer-facing texts for account deletion (public page /account/delete and e-mails). Arabic: lang/ar/account_deletion.php.
 return [
+    // Shown when a customer with an open deletion request tries to change the account or order (web + app).
+    'frozen' => [
+        'generic' => 'Your account has an open deletion request, so it cannot be changed. You can still view your orders and tickets. Contact support to cancel the request.',
+        'profile' => 'Your account has an open deletion request, so your details cannot be changed. Contact support to cancel the request.',
+        'email' => 'Your account has an open deletion request, so its email and password cannot be changed. Contact support to cancel the request.',
+        'password' => 'Your account has an open deletion request, so its email and password cannot be changed. Contact support to cancel the request.',
+        'order' => 'Your account has an open deletion request, so new orders cannot be placed with it. Your existing tickets still work. Contact support to cancel the request.',
+        'device' => 'Your account has an open deletion request, so notifications are switched off for it.',
+        'preferences' => 'Your account has an open deletion request, so notifications are switched off for it.',
+    ],
     'mail' => [
         'greeting' => 'Hello,',
         'footer' => 'You received this email because an account deletion request was made for this address on TKT House.',
@@ -21,6 +31,7 @@ return [
             'title' => 'Your account has been deleted',
             'intro' => 'Your TKT House account has been deleted. You can no longer sign in with it on the website or in the app, and you will not receive app notifications from it.',
             'retained' => 'Your personal details have been removed. Records of your orders, payments, refunds and invoices are kept without your contact details, for as long as tax and accounting law requires.',
+            'scope' => 'This applies to our live website and app systems. It does not change copies in backups, or the records that payment providers keep about your payments under their own policies.',
             'new_account' => 'You are welcome to create a new account at any time.',
         ],
         'on_hold' => [
@@ -61,6 +72,9 @@ return [
         'submit' => 'Send deletion request',
         'other_email' => 'Use a different email',
         'done' => 'Your request was received. It has not been deleted yet: our team reviews every request, and we\'ll email you once your account has been deleted (or if something has to happen first). You have been signed out of the website and the app.',
+        'existing_pending' => 'You already have an open deletion request, sent on :date. It is waiting for review; no second request was created. We will email you once your account has been deleted (or if something has to happen first).',
+        'existing_in_review' => 'You already have an open deletion request, sent on :date. Our team is reviewing it now; no second request was created. We will email you once your account has been deleted.',
+        'existing_on_hold' => 'You already have an open deletion request, sent on :date. It is on hold until something is resolved first; we emailed you the reason. No second request was created. Contact us if you have questions.',
         'done_reference' => 'Your request reference is :reference.',
         'timeframe' => 'We aim to complete requests within :days days.',
         'h_process' => 'What happens next',

@@ -347,7 +347,7 @@ paths:
       summary: >-
         Request account deletion. A REQUEST, reviewed by staff (nothing is deleted immediately); on completion personal data is
         erased or anonymised and orders/payments are kept without it. Every app token, push device and web session is revoked
-        and push stops. While a request is open, POST /me/email, /me/email/confirm and /me/password answer 409 `deletion_pending`.
+        and push stops. While a request is open the account is read-only: PATCH /me, POST /me/email, /me/email/confirm, /me/password, POST /me/devices, PUT /me/notification-preferences and POST /checkout/orders answer 409 `deletion_pending`; reading orders, tickets, documents and paying an existing order still work.
         Repeating it returns the open request with 200 (no duplicate, no new e-mail).
       security: [{ bearer: [] }]
       requestBody:
