@@ -51,8 +51,13 @@ class FrontTicketController extends Controller
         ])->deleteFileAfterSend(true);
     }
 
-    public function shortDownload(string $ticketNumber)
+    public function shortDownload(Request $request, string $ticketNumber)
     {
+        // S2: "legacy" keeps today's behaviour; "verify" needs the keyed ?k= tag; "disabled" turns the link off.
+        $mode = (string) config('tickets.short_link_mode', 'legacy');
+        abort_if($mode === 'disabled', 404);
+        abort_if($mode === 'verify' && ! \App\Support\TicketLinks::shortLinkTagValid($ticketNumber, $request->query('k')), 404);
+
         $signedUrl = URL::temporarySignedRoute(
             'front.tickets.public-download',
             now()->addDays(7),
@@ -69,9 +74,7 @@ class FrontTicketController extends Controller
         $ticket = Ticket::query()->where('ticket_number', $ticketNumber)->firstOrFail();
         abort_if($ticket->isRefundCanceled(), 410, 'This ticket was canceled after a refund.');
         $event = $this->resolveEvent($ticket->name ?? '');
-        $qrDataUri = $ticket->qr_payload
-            ? 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $ticket->qr_payload)
-            : 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $ticket->ticket_number);
+        $qrDataUri = \App\Support\QrImage::src((string) ($ticket->qr_payload ?: $ticket->ticket_number));
 
         $pdf = Pdf::loadView('admin.tickets.pdf', compact('ticket', 'event', 'qrDataUri'));
 

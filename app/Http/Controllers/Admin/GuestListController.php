@@ -308,6 +308,9 @@ class GuestListController extends Controller
     private function qrDataUri(Ticket $ticket): string
     {
         $payload = $ticket->qr_payload ?: $ticket->ticket_number;
+        if (\App\Support\QrImage::local()) {
+            return \App\Support\QrImage::pngDataUri((string) $payload);
+        }
         $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $payload);
 
         try {

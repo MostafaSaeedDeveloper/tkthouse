@@ -251,7 +251,7 @@ class UltramsgWhatsappService
 
     private function shortDownloadLink(string $ticketNumber): string
     {
-        return route('front.tickets.short-download', ['ticketNumber' => $ticketNumber]);
+        return route('front.tickets.short-download', ['ticketNumber' => $ticketNumber, 'k' => \App\Support\TicketLinks::shortLinkTag($ticketNumber)]);
     }
 
     private function ticketFilename(string $ticketNumber): string

@@ -72,7 +72,7 @@ class MobileTicketPresenter
     /** The value to encode in the QR, or null when the QR must not be shown. */
     public function qrPayload(IssuedTicket $ticket, ?Event $event): ?string
     {
-        return $this->qrState($ticket, $event)['state'] === self::QR_VISIBLE ? (string) $ticket->ticket_number : null;
+        return $this->qrState($ticket, $event)['state'] === self::QR_VISIBLE ? $ticket->qrPayload() : null;
     }
 
     /** @return list<string> buyer and/or holder */

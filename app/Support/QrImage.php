@@ -12,6 +12,19 @@ use chillerlan\QRCode\QROptions;
  */
 class QrImage
 {
+    public static function local(): bool
+    {
+        return config('tickets.qr_renderer') === 'local';
+    }
+
+    /** An <img src> for the payload: today's external URL, or a local data URI when TICKET_QR_RENDERER=local. */
+    public static function src(string $payload, int $size = 260): string
+    {
+        return self::local()
+            ? self::pngDataUri($payload)
+            : 'https://api.qrserver.com/v1/create-qr-code/?size='.$size.'x'.$size.'&data='.urlencode($payload);
+    }
+
     public static function pngDataUri(string $payload, int $scale = 8): string
     {
         $options = new QROptions([

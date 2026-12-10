@@ -649,12 +649,24 @@ class TicketController extends Controller
 
         $this->applyManagedEventScopeToTicketsQuery($ticketQuery, $managedEvents);
 
-        return $ticketQuery->first();
+        $ticket = $ticketQuery->first();
+
+        // S1 strict mode (off by default): a ticket that has a secure payload must be presented BY that payload, so a QR
+        // made from a guessed ticket number is refused. Tickets without one (all issued before S1) are unaffected.
+        if ($ticket && config('tickets.scanner_require_secure_payload')
+            && \App\Support\TicketLinks::isSecurePayload($ticket->qr_payload) && ! hash_equals((string) $ticket->qr_payload, trim($payload))) {
+            return null;
+        }
+
+        return $ticket;
     }
 
     private function qrDataUri(Ticket $ticket): string
     {
         $payload = $ticket->qr_payload ?: $ticket->ticket_number;
+        if (\App\Support\QrImage::local()) {
+            return \App\Support\QrImage::pngDataUri((string) $payload);
+        }
         $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $payload);
 
         try {

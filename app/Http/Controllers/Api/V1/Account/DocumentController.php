@@ -48,7 +48,7 @@ class DocumentController extends Controller
         }
 
         $event = $ticket->orderItem?->event;
-        $qrDataUri = QrImage::pngDataUri((string) $ticket->ticket_number);
+        $qrDataUri = QrImage::pngDataUri($ticket->qrPayload()); // the mobile PDF never uses the external renderer
         $pdf = Pdf::loadView('front.tickets.pdf', compact('ticket', 'event', 'qrDataUri'));
 
         return response($pdf->output(), 200, [

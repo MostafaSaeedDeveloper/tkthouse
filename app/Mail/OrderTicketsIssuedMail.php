@@ -85,7 +85,10 @@ class OrderTicketsIssuedMail extends Mailable
 
     private function qrDataUri(IssuedTicket $ticket): string
     {
-        $payload = (string) $ticket->ticket_number;
+        $payload = $ticket->qrPayload();
+        if (\App\Support\QrImage::local()) {
+            return \App\Support\QrImage::pngDataUri($payload);
+        }
         $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode($payload);
 
         try {
