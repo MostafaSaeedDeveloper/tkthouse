@@ -77,6 +77,12 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthSignedOut();
   }
 
+  /// The server already revoked the session (e.g. after an account deletion request): forget it on this device.
+  Future<void> endLocalSession() async {
+    await ref.read(authRepositoryProvider).clearLocalSession();
+    state = const AuthSignedOut();
+  }
+
   Future<void> _expire() async {
     if (state is! AuthSignedIn) return;
     await ref.read(authRepositoryProvider).clearLocalSession();

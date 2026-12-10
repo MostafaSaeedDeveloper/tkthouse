@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/account/presentation/account_screen.dart';
 import '../../features/account/presentation/order_details_screen.dart';
 import '../../features/account/presentation/orders_screen.dart';
+import '../../features/account/presentation/profile_screen.dart';
 import '../../features/account/presentation/ticket_details_screen.dart';
 import '../../features/account/presentation/tickets_screen.dart';
 import '../../features/auth/application/auth_controller.dart';
@@ -18,6 +19,7 @@ import '../../features/events/presentation/events_screen.dart';
 import '../../features/events/presentation/home_screen.dart';
 import '../../features/checkout/presentation/checkout_screen.dart';
 import '../../features/checkout/presentation/payment_screen.dart';
+import '../../features/notifications/notification_settings_screen.dart';
 import '../../features/placeholders/coming_soon_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import 'app_shell.dart';
@@ -41,6 +43,7 @@ abstract final class Routes {
   /// signal only, so a link from outside the app (deep link) can never start a payment by itself.
   static String pay(String orderNumber) => '/pay/${Uri.encodeComponent(orderNumber)}';
   static const notifications = '/notifications';
+  static const profile = '/account/profile';
 }
 
 /// Passed as GoRouter `extra` by in-app buttons that should open the payment page immediately.
@@ -80,7 +83,7 @@ String? deepLinkTarget(Uri uri) {
 
 /// Paths that need a signed-in customer. The tab roots (/tickets, /account) handle the signed-out state themselves.
 bool _requiresAuth(String path) =>
-    path.startsWith('/account/orders') || path.startsWith('/pay/') || (path.startsWith('/tickets/') && path.length > '/tickets/'.length);
+    path.startsWith('/account/orders') || path == Routes.profile || path.startsWith('/pay/') || (path.startsWith('/tickets/') && path.length > '/tickets/'.length);
 
 /// Only in-app paths are accepted as a return location (never another host or a scheme-relative URL).
 String? safeReturnLocation(String? from) => from != null && from.startsWith('/') && !from.startsWith('//') && from != Routes.splash ? from : null;
@@ -153,6 +156,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               path: Routes.account,
               builder: (_, _) => const AccountScreen(),
               routes: [
+                GoRoute(path: 'profile', builder: (_, _) => const ProfileScreen()),
                 GoRoute(
                   path: 'orders',
                   builder: (_, _) => const OrdersScreen(),
@@ -180,7 +184,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/pay/:number',
         builder: (_, s) => PaymentScreen(orderNumber: s.pathParameters['number']!, start: s.extra is StartPayment),
       ),
-      GoRoute(path: Routes.notifications, builder: (_, _) => const ComingSoonScreen.notifications()),
+      GoRoute(path: Routes.notifications, builder: (_, _) => const NotificationSettingsScreen()),
     ],
     errorBuilder: (context, state) => const ComingSoonScreen.notFound(),
   );

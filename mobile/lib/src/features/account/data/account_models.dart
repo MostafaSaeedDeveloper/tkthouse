@@ -191,3 +191,22 @@ class CustomerOrder {
 
   bool get isAwaitingPayment => status == 'pending_payment';
 }
+
+/// Notification preferences (server-side). Marketing is opt-in consent; transactional covers order and ticket updates.
+class NotificationPrefs {
+  const NotificationPrefs({required this.transactional, required this.eventReminders, required this.marketing, required this.pushAvailable});
+
+  factory NotificationPrefs.fromJson(Map<String, dynamic> json) => NotificationPrefs(
+        transactional: json['transactional'] as bool? ?? true,
+        eventReminders: json['event_reminders'] as bool? ?? true,
+        marketing: json['marketing'] as bool? ?? false,
+        pushAvailable: json['push_available'] as bool? ?? false,
+      );
+
+  final bool transactional;
+  final bool eventReminders;
+  final bool marketing;
+
+  /// False while the server has push switched off (e.g. staging without Firebase credentials).
+  final bool pushAvailable;
+}

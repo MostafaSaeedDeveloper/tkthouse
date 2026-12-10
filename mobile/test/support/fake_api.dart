@@ -126,3 +126,13 @@ Map<String, Object?> eventDetailsJson({String slug = 'synthetic-night', List<Map
         'share_url': 'http://web.test/events/$slug',
       },
     };
+
+Map<String, Object?> orderJson({String number = 'A100', String status = 'paid'}) => {
+      'order_number': number, 'status': status, 'status_label': status == 'paid' ? 'Paid' : 'Pending payment', 'status_variant': status == 'paid' ? 'success' : 'warning',
+      'payment_status': {'label': 'Paid', 'variant': 'success'}, 'placed_at': '2026-12-09T10:00:00Z', 'paid_at': '2026-12-09T10:01:00Z',
+      'payment_deadline_at': null, 'payment_overdue': false, 'can_pay': false,
+      'event': {'slug': 'synthetic-night', 'name': 'Synthetic Night', 'location': 'Test Venue', 'starts_on': '2027-01-15'},
+      'tickets_count': 1, 'people_count': 1, 'total': {'amount': '800.00', 'currency': 'EGP'},
+      'pricing': {'subtotal': {'amount': '800.00', 'currency': 'EGP'}, 'discount': null, 'promo_code': null, 'fees': <Object>[], 'total': {'amount': '800.00', 'currency': 'EGP'}},
+      'payment_method': 'Card', 'items': <Object>[], 'tickets': [ticketJson(id: 'a')], 'invoice_available': status == 'paid',
+    };

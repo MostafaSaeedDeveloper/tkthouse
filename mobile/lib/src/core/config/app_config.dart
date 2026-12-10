@@ -15,6 +15,7 @@ class AppConfig {
     required this.environment,
     required this.apiBaseUrl,
     required this.websiteUrl,
+    this.firebase,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -26,7 +27,7 @@ class AppConfig {
       (e) => e.name == env,
       orElse: () => AppEnvironment.development,
     );
-    final config = AppConfig(environment: environment, apiBaseUrl: api, websiteUrl: web);
+    final config = AppConfig(environment: environment, apiBaseUrl: api, websiteUrl: web, firebase: FirebaseClientConfig.fromEnvironment());
     config.validate();
     return config;
   }
@@ -34,6 +35,12 @@ class AppConfig {
   final AppEnvironment environment;
   final String apiBaseUrl;
   final String websiteUrl;
+
+  /// Public Firebase client identifiers (not secrets). Null = push notifications are off in this build.
+  final FirebaseClientConfig? firebase;
+
+  /// A page of the website (contact, privacy policy, terms), opened in the browser.
+  Uri websitePage(String path) => Uri.parse('${websiteUrl.endsWith('/') ? websiteUrl.substring(0, websiteUrl.length - 1) : websiteUrl}$path');
 
   bool get isProduction => environment == AppEnvironment.production;
 
@@ -63,4 +70,26 @@ class AppConfig {
         }
     }
   }
+}
+
+/// Firebase client configuration for push, from `--dart-define` (FIREBASE_*). These identify the app to Firebase and are
+/// public by design (they are inside every shipped app); the server's sending credentials never reach the app.
+class FirebaseClientConfig {
+  const FirebaseClientConfig({required this.projectId, required this.senderId, required this.apiKey, required this.androidAppId, required this.iosAppId});
+
+  static FirebaseClientConfig? fromEnvironment() {
+    const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+    const senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+    const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
+    const androidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+    const iosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
+    if (projectId.isEmpty || senderId.isEmpty || apiKey.isEmpty || (androidAppId.isEmpty && iosAppId.isEmpty)) return null;
+    return const FirebaseClientConfig(projectId: projectId, senderId: senderId, apiKey: apiKey, androidAppId: androidAppId, iosAppId: iosAppId);
+  }
+
+  final String projectId;
+  final String senderId;
+  final String apiKey;
+  final String androidAppId;
+  final String iosAppId;
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
@@ -61,7 +62,35 @@ class ApiClient {
   Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body, Map<String, String>? headers}) =>
       _send(() => _dio.post<dynamic>(_clean(path), data: body ?? const <String, dynamic>{}, options: headers == null ? null : Options(headers: headers)));
 
-  Future<Map<String, dynamic>> delete(String path) => _send(() => _dio.delete<dynamic>(_clean(path)));
+  Future<Map<String, dynamic>> delete(String path, {Map<String, dynamic>? body}) => _send(() => _dio.delete<dynamic>(_clean(path), data: body));
+
+  Future<Map<String, dynamic>> patch(String path, {Map<String, dynamic>? body}) =>
+      _send(() => _dio.patch<dynamic>(_clean(path), data: body ?? const <String, dynamic>{}));
+
+  Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) =>
+      _send(() => _dio.put<dynamic>(_clean(path), data: body ?? const <String, dynamic>{}));
+
+  /// Downloads a file (PDF) behind the customer's token. Errors are mapped like every other call.
+  Future<List<int>> getBytes(String path) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        _clean(path),
+        options: Options(responseType: ResponseType.bytes, headers: {'Accept': 'application/pdf, application/json'}, receiveTimeout: const Duration(seconds: 60)),
+      );
+      return response.data ?? const [];
+    } on DioException catch (e) {
+      // Error bodies arrive as bytes here; decode them so the server's message and code survive.
+      final data = e.response?.data;
+      if (data is List<int>) {
+        try {
+          e.response!.data = jsonDecode(utf8.decode(data));
+        } catch (_) {}
+      }
+      final exception = mapDioError(e);
+      if (exception.isUnauthenticated) _unauthorized.add(null);
+      throw exception;
+    }
+  }
 
   Future<Map<String, dynamic>> _send(Future<Response<dynamic>> Function() request) async {
     try {

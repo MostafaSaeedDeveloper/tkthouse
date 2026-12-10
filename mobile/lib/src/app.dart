@@ -9,6 +9,7 @@ import 'core/providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/tkt_theme.dart';
 import 'core/theme/tkt_tokens.dart';
+import 'features/notifications/push_listener.dart';
 
 class TktApp extends ConsumerWidget {
   const TktApp({super.key});
@@ -23,6 +24,7 @@ class TktApp extends ConsumerWidget {
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      scaffoldMessengerKey: scaffoldMessengerKey,
       locale: selected,
       supportedLocales: supportedLocales,
       localizationsDelegates: const [
@@ -34,7 +36,7 @@ class TktApp extends ConsumerWidget {
       localeResolutionCallback: (device, _) => resolveLocale(selected, device ?? const Locale('en')),
       builder: (context, child) {
         final arabic = Localizations.localeOf(context).languageCode == 'ar';
-        final themed = Theme(data: TktTheme.dark(arabic: arabic), child: child ?? const SizedBox.shrink());
+        final themed = PushListener(child: Theme(data: TktTheme.dark(arabic: arabic), child: child ?? const SizedBox.shrink()));
         if (!demo) return themed;
         // The offline demo is always marked, so a screenshot of it is never mistaken for the real service.
         return Banner(

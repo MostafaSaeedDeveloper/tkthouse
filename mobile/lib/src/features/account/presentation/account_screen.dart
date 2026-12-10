@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/locale/locale_controller.dart';
+import '../../../core/providers.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/tkt_tokens.dart';
 import '../../../ui/sheets.dart';
@@ -24,7 +26,12 @@ class AccountScreen extends ConsumerWidget {
         AuthSignedIn(:final user) => RefreshIndicator(
             onRefresh: () => ref.read(authControllerProvider.notifier).refreshUser(),
             child: ListView(padding: const EdgeInsets.all(TktSpace.page), children: [
-              _ProfileHeader(user: user),
+              InkWell(
+                key: const Key('open-profile'),
+                borderRadius: BorderRadius.circular(TktRadius.md),
+                onTap: () => context.push(Routes.profile),
+                child: Row(children: [Expanded(child: _ProfileHeader(user: user)), const Icon(Icons.edit_outlined, color: TktColors.textMuted)]),
+              ),
               const SizedBox(height: TktSpace.lg),
               _Section(children: [
                 _Tile(icon: Icons.receipt_long_outlined, title: l10n.myOrders, subtitle: user.ordersCount == null ? null : l10n.ordersCount(user.ordersCount!), onTap: () => context.push(Routes.orders)),
@@ -32,7 +39,12 @@ class AccountScreen extends ConsumerWidget {
                 _Tile(icon: Icons.notifications_none_rounded, title: l10n.notifications, onTap: () => context.push(Routes.notifications)),
               ]),
               const SizedBox(height: TktSpace.md),
-              const _Section(children: [_LanguageTile()]),
+              _Section(children: [
+                _Tile(icon: Icons.manage_accounts_outlined, title: l10n.editProfile, onTap: () => context.push(Routes.profile)),
+                const _LanguageTile(),
+              ]),
+              const SizedBox(height: TktSpace.md),
+              const _SupportSection(),
               const SizedBox(height: TktSpace.md),
               _Section(children: [
                 _Tile(icon: Icons.logout_rounded, title: l10n.signOut, danger: true, onTap: () => _confirmSignOut(context, ref)),
@@ -44,6 +56,8 @@ class AccountScreen extends ConsumerWidget {
             SignedOutPrompt(icon: Icons.person_outline_rounded, from: Routes.account),
             SizedBox(height: TktSpace.lg),
             _Section(children: [_LanguageTile()]),
+            SizedBox(height: TktSpace.md),
+            _SupportSection(),
           ]),
       },
     );
@@ -163,5 +177,22 @@ class _LanguageTile extends ConsumerWidget {
         )),
       ),
     );
+  }
+}
+
+/// Help & support: the website's own contact, privacy and terms pages (opened in the browser; no in-app copies).
+class _SupportSection extends ConsumerWidget {
+  const _SupportSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final config = ref.watch(appConfigProvider);
+    void open(String path) => launchUrl(config.websitePage(path), mode: LaunchMode.externalApplication);
+    return _Section(children: [
+      _Tile(icon: Icons.support_agent_rounded, title: l10n.contactUs, onTap: () => open('/contact')),
+      _Tile(icon: Icons.privacy_tip_outlined, title: l10n.privacyPolicy, onTap: () => open('/privacy-policy')),
+      _Tile(icon: Icons.description_outlined, title: l10n.termsConditions, onTap: () => open('/terms-and-conditions')),
+    ]);
   }
 }

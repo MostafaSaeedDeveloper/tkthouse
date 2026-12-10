@@ -32,6 +32,7 @@ class DemoBackend implements HttpClientAdapter {
   final Map<String, dynamic> _snapshot;
   final _random = Random();
   final Map<String, _DemoOrder> _orders = {};
+  final Map<String, bool> _prefs = {'transactional': true, 'event_reminders': true, 'marketing': false};
   final Map<String, String> _idempotency = {}; // key → order number
   Duration latency = const Duration(milliseconds: 350);
 
@@ -109,6 +110,23 @@ class DemoBackend implements HttpClientAdapter {
         }
       }
       return _recorded('GET $path');
+    }
+    // Account settings: kept in memory for the session; nothing leaves the phone, no e-mail is sent.
+    if (method == 'PATCH' && path == 'me') {
+      final me = ((_recorded('GET me').$2 as Map)['data'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+      if ('${body['name'] ?? ''}'.trim().isEmpty) return _invalid('name', 'Enter your name.');
+      return (200, {'message': 'Saved (demo).', 'data': {...me, 'name': '${body['name']}'.trim(), 'phone': body['phone']}});
+    }
+    if (method == 'GET' && path == 'me/notification-preferences') return (200, {'data': {..._prefs, 'push_available': false}});
+    if (method == 'PUT' && path == 'me/notification-preferences') {
+      for (final k in ['transactional', 'event_reminders', 'marketing']) {
+        if (body[k] is bool) _prefs[k] = body[k] as bool;
+      }
+      return (200, {'data': {..._prefs, 'push_available': false}});
+    }
+    if (path == 'me/devices') return (200, {'message': 'Demo: no device is registered.'});
+    if (path.startsWith('me/email') || path == 'me/password' || path == 'me/deletion-request' || path.endsWith('/pdf') || path.endsWith('/invoice')) {
+      return (409, {'message': 'Not available in the offline demo. Nothing was changed.', 'code': 'demo_unavailable'});
     }
     if (method == 'GET' && path == 'checkout/payment-methods') return (200, {'data': {'requires_approval': false, 'methods': _methods, 'checkout_token': 'demo-routing'}});
     if (method == 'POST' && path == 'checkout/orders') return _place(body, '${headers['Idempotency-Key'] ?? ''}');

@@ -129,13 +129,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'In-app booking and payment are not available yet. Nothing has been booked and you have not been charged. You can book this event on tkthouse.com.';
 
   @override
-  String get notificationsComingSoonTitle => 'Notifications are coming soon';
-
-  @override
-  String get notificationsComingSoonBody =>
-      'You will see order and ticket updates here in a future version. No notifications have been sent from the app.';
-
-  @override
   String get notYetAvailable => 'Not yet available';
 
   @override
@@ -793,4 +786,135 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chooseTickets => 'Choose tickets';
+
+  @override
+  String get editProfile => 'Edit profile';
+
+  @override
+  String get profileTitle => 'Profile';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get profileSaved => 'Your details were saved.';
+
+  @override
+  String get emailSection => 'Email address';
+
+  @override
+  String get changeEmailAction => 'Change email';
+
+  @override
+  String get newEmail => 'New email';
+
+  @override
+  String get currentPassword => 'Current password';
+
+  @override
+  String get emailChangeCodeHint =>
+      'We\'ll send a 6-digit code to the new address. Your email changes only after you enter it.';
+
+  @override
+  String get emailChanged => 'Your email was updated.';
+
+  @override
+  String get confirmEmailChange => 'Confirm new email';
+
+  @override
+  String get reauthNeeded =>
+      'For your security, sign out and sign in again with an email code, then try again.';
+
+  @override
+  String get passwordSection => 'Password';
+
+  @override
+  String get setPasswordAction => 'Set a password';
+
+  @override
+  String get setPasswordBody =>
+      'You sign in with email codes. Add a password to also sign in with it.';
+
+  @override
+  String get passwordSetDone => 'Your password is set.';
+
+  @override
+  String get changePasswordHint =>
+      'To change your password, sign out and use \"Forgot password\".';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountBody =>
+      'We will delete your account after checking it. Paid orders and tickets are kept as long as the law requires, and are not deleted from the app. You will be signed out on every device.';
+
+  @override
+  String get deleteReason => 'Reason (optional)';
+
+  @override
+  String get deleteAccountConfirm => 'Request deletion';
+
+  @override
+  String get deletionRequested =>
+      'Your deletion request was received. We\'ll confirm by email.';
+
+  @override
+  String get helpSupport => 'Help & support';
+
+  @override
+  String get contactUs => 'Contact us';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get termsConditions => 'Terms & conditions';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notifTransactional => 'Orders & tickets';
+
+  @override
+  String get notifTransactionalBody =>
+      'Payment confirmations, tickets ready, refunds and changes to your events.';
+
+  @override
+  String get notifReminders => 'Event reminders';
+
+  @override
+  String get notifRemindersBody =>
+      'A reminder the day before an event you have tickets for.';
+
+  @override
+  String get notifMarketing => 'News & offers';
+
+  @override
+  String get notifMarketingBody =>
+      'New events and offers. Off unless you turn it on.';
+
+  @override
+  String get pushOffInSystem =>
+      'Notifications are off for TKT House on this device.';
+
+  @override
+  String get enablePush => 'Turn on notifications';
+
+  @override
+  String get pushNotAvailable =>
+      'Push notifications are not available in this version. Your choices are saved for when they are.';
+
+  @override
+  String get downloadTicketPdf => 'Download ticket (PDF)';
+
+  @override
+  String get downloadInvoice => 'Download invoice (PDF)';
+
+  @override
+  String get preparingDocument => 'Preparing your file…';
+
+  @override
+  String get open => 'Open';
 }

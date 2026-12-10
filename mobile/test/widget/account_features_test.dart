@@ -1,0 +1,121 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tkthouse_mobile/src/core/router/app_router.dart';
+import 'package:tkthouse_mobile/src/features/notifications/push_service.dart';
+
+import '../support/fake_api.dart';
+import '../support/test_app.dart';
+
+Future<void> _signedInAt(WidgetTester tester, FakeApiAdapter api, String location) async {
+  api.on('GET me', {'data': userJson()});
+  stubHome(api);
+  final container = await pumpTktApp(tester, api: api, token: '1|tkt_test');
+  container.read(routerProvider).go(location);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('profile edits send only name and phone and show the saved values', (tester) async {
+    final api = FakeApiAdapter()
+      ..onRequest('PATCH me', (r) {
+        final body = (r.data as Map).cast<String, dynamic>();
+        return (status: 200, body: {'data': {...userJson(), 'name': body['name'], 'phone': body['phone']}});
+      });
+    await _signedInAt(tester, api, Routes.profile);
+
+    await tester.enterText(find.descendant(of: find.byKey(const Key('profile-name')), matching: find.byType(TextFormField)), 'Mona Edited');
+    await tester.enterText(find.descendant(of: find.byKey(const Key('profile-phone')), matching: find.byType(TextFormField)), '+201000000999');
+    await tester.tap(find.byKey(const Key('profile-save')));
+    await tester.pumpAndSettle();
+
+    final sent = (api.calls('PATCH me').single.data as Map).cast<String, dynamic>();
+    expect(sent.keys.toSet(), {'name', 'phone'});
+    expect(sent['name'], 'Mona Edited');
+    expect(find.text('Your details were saved.'), findsOneWidget);
+  });
+
+  testWidgets('profile is behind sign-in', (tester) async {
+    final api = FakeApiAdapter();
+    stubHome(api);
+    final container = await pumpTktApp(tester, api: api);
+    container.read(routerProvider).go(Routes.profile);
+    await tester.pumpAndSettle();
+    expect(container.read(routerProvider).routeInformationProvider.value.uri.path, Routes.login);
+  });
+
+  testWidgets('email change asks for the password, then a code, and shows the server message on errors', (tester) async {
+    final api = FakeApiAdapter()
+      ..on('POST me/email', {'message': 'sent'})
+      ..on('POST me/email/confirm', {'message': 'That code is not valid or has expired.', 'code': 'invalid_code'}, status: 422);
+    await _signedInAt(tester, api, Routes.profile);
+
+    await tester.tap(find.byKey(const Key('change-email')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: find.byKey(const Key('new-email')), matching: find.byType(TextFormField)), 'new@example.test');
+    await tester.enterText(find.descendant(of: find.byKey(const Key('current-password')), matching: find.byType(TextFormField)), 'secret-pass');
+    await tester.tap(find.byKey(const Key('email-step')));
+    await tester.pumpAndSettle();
+
+    final sent = (api.calls('POST me/email').single.data as Map).cast<String, dynamic>();
+    expect(sent, {'email': 'new@example.test', 'current_password': 'secret-pass'});
+    expect(find.byKey(const Key('email-code')), findsOneWidget);
+
+    await tester.enterText(find.descendant(of: find.byKey(const Key('email-code')), matching: find.byType(TextFormField)), '123456');
+    await tester.tap(find.byKey(const Key('email-step')));
+    await tester.pumpAndSettle();
+    expect(find.text('That code is not valid or has expired.'), findsOneWidget);
+  });
+
+  testWidgets('account deletion request signs the customer out', (tester) async {
+    final api = FakeApiAdapter()..on('POST me/deletion-request', {'message': 'received', 'data': {'status': 'pending'}}, status: 202);
+    await _signedInAt(tester, api, Routes.profile);
+
+    await tester.ensureVisible(find.byKey(const Key('delete-account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+
+    expect((api.calls('POST me/deletion-request').single.data as Map)['confirm'], true);
+    expect(find.text("Your deletion request was received. We'll confirm by email."), findsOneWidget);
+    expect(find.byKey(const Key('open-profile')), findsNothing); // signed-out account tab
+  });
+
+  testWidgets('notification preferences are loaded and saved per switch', (tester) async {
+    final api = FakeApiAdapter()
+      ..on('GET me/notification-preferences', {'data': {'transactional': true, 'event_reminders': true, 'marketing': false, 'push_available': false}})
+      ..onRequest('PUT me/notification-preferences', (r) => (status: 200, body: {'data': {'transactional': true, 'event_reminders': true, 'marketing': (r.data as Map)['marketing'] ?? false, 'push_available': false}}));
+    await _signedInAt(tester, api, Routes.notifications);
+
+    expect(find.textContaining('not available in this version'), findsOneWidget); // honest when push is off
+    await tester.tap(find.byKey(const Key('pref-marketing')));
+    await tester.pumpAndSettle();
+    expect(jsonEncode(api.calls('PUT me/notification-preferences').single.data), '{"marketing":true}');
+    expect(tester.widget<SwitchListTile>(find.byKey(const Key('pref-marketing'))).value, isTrue);
+  });
+
+  testWidgets('invoice download is offered for paid orders only and reports errors', (tester) async {
+    final api = FakeApiAdapter()
+      ..on('GET me/orders/A100', {'data': orderJson(number: 'A100', status: 'paid')})
+      ..on('GET me/orders/A100/invoice', {'message': 'An invoice is available once the order is paid.', 'code': 'invoice_unavailable'}, status: 409);
+    await _signedInAt(tester, api, Routes.order('A100'));
+
+    await tester.ensureVisible(find.byKey(const Key('invoice-pdf')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('invoice-pdf')));
+    await tester.pumpAndSettle();
+    expect(find.text('An invoice is available once the order is paid.'), findsOneWidget);
+  });
+
+  test('push taps only open allow-listed in-app screens', () {
+    expect(safePushRoute('/tickets'), '/tickets');
+    expect(safePushRoute('/account/orders/A-100'), '/account/orders/A-100');
+    expect(safePushRoute('/events/new-year_2027'), '/events/new-year_2027');
+    for (final bad in ['https://evil.test', '//evil.test/x', '/pay/A1', '/account/orders/A1?token=x', '/tickets/../account', 'javascript:alert(1)', null]) {
+      expect(safePushRoute(bad), isNull, reason: '$bad');
+    }
+  });
+}

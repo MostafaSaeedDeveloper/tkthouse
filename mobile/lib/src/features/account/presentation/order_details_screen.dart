@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/providers.dart';
+import 'document_button.dart';
+
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/router/app_router.dart';
@@ -74,6 +77,15 @@ class _OrderBody extends StatelessWidget {
               TktPrimaryButton(label: l10n.payNowShort, icon: Icons.lock_rounded, onPressed: () => context.push(Routes.pay(order.orderNumber), extra: const StartPayment())),
             ]),
           ),
+        ),
+      ],
+      if (order.status == 'paid' || order.status == 'partially_refunded') ...[
+        const SizedBox(height: TktSpace.md),
+        DocumentButton(
+          key: const Key('invoice-pdf'),
+          label: l10n.downloadInvoice,
+          fileName: 'invoice-${order.orderNumber}.pdf',
+          load: (ref) => ref.read(accountRepositoryProvider).invoicePdf(order.orderNumber),
         ),
       ],
       if (order.paymentOverdue) ...[

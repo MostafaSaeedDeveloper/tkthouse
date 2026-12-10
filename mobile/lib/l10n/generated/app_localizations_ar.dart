@@ -129,13 +129,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'الحجز والدفع من التطبيق غير متاحين بعد. لم يتم حجز أي شيء ولم يتم خصم أي مبلغ. يمكنك حجز هذه الفعالية على tkthouse.com.';
 
   @override
-  String get notificationsComingSoonTitle => 'الإشعارات قريبًا';
-
-  @override
-  String get notificationsComingSoonBody =>
-      'ستظهر هنا تحديثات الطلبات والتذاكر في إصدار قادم. لم يتم إرسال أي إشعارات من التطبيق.';
-
-  @override
   String get notYetAvailable => 'غير متاح بعد';
 
   @override
@@ -790,4 +783,133 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chooseTickets => 'اختر التذاكر';
+
+  @override
+  String get editProfile => 'تعديل الملف الشخصي';
+
+  @override
+  String get profileTitle => 'الملف الشخصي';
+
+  @override
+  String get save => 'حفظ';
+
+  @override
+  String get profileSaved => 'تم حفظ بياناتك.';
+
+  @override
+  String get emailSection => 'البريد الإلكتروني';
+
+  @override
+  String get changeEmailAction => 'تغيير البريد الإلكتروني';
+
+  @override
+  String get newEmail => 'البريد الإلكتروني الجديد';
+
+  @override
+  String get currentPassword => 'كلمة المرور الحالية';
+
+  @override
+  String get emailChangeCodeHint =>
+      'سنرسل رمزًا من 6 أرقام إلى العنوان الجديد. لن يتغير بريدك إلا بعد إدخاله.';
+
+  @override
+  String get emailChanged => 'تم تحديث بريدك الإلكتروني.';
+
+  @override
+  String get confirmEmailChange => 'تأكيد البريد الجديد';
+
+  @override
+  String get reauthNeeded =>
+      'لحمايتك، سجّل الخروج ثم سجّل الدخول برمز البريد الإلكتروني وحاول مرة أخرى.';
+
+  @override
+  String get passwordSection => 'كلمة المرور';
+
+  @override
+  String get setPasswordAction => 'تعيين كلمة مرور';
+
+  @override
+  String get setPasswordBody =>
+      'أنت تسجّل الدخول برموز البريد الإلكتروني. أضف كلمة مرور لتسجيل الدخول بها أيضًا.';
+
+  @override
+  String get passwordSetDone => 'تم تعيين كلمة المرور.';
+
+  @override
+  String get changePasswordHint =>
+      'لتغيير كلمة المرور، سجّل الخروج واستخدم \"نسيت كلمة المرور\".';
+
+  @override
+  String get deleteAccount => 'حذف الحساب';
+
+  @override
+  String get deleteAccountBody =>
+      'سنحذف حسابك بعد مراجعته. تُحفظ الطلبات والتذاكر المدفوعة للمدة التي يتطلبها القانون، ولا تُحذف من التطبيق. سيتم تسجيل خروجك من كل الأجهزة.';
+
+  @override
+  String get deleteReason => 'السبب (اختياري)';
+
+  @override
+  String get deleteAccountConfirm => 'طلب الحذف';
+
+  @override
+  String get deletionRequested =>
+      'تم استلام طلب الحذف. سنؤكد لك عبر البريد الإلكتروني.';
+
+  @override
+  String get helpSupport => 'المساعدة والدعم';
+
+  @override
+  String get contactUs => 'تواصل معنا';
+
+  @override
+  String get privacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get termsConditions => 'الشروط والأحكام';
+
+  @override
+  String get notificationsTitle => 'الإشعارات';
+
+  @override
+  String get notifTransactional => 'الطلبات والتذاكر';
+
+  @override
+  String get notifTransactionalBody =>
+      'تأكيد الدفع، جاهزية التذاكر، الاستردادات والتغييرات على فعالياتك.';
+
+  @override
+  String get notifReminders => 'تذكير بالفعاليات';
+
+  @override
+  String get notifRemindersBody => 'تذكير قبل يوم من فعالية لديك تذاكر لها.';
+
+  @override
+  String get notifMarketing => 'الأخبار والعروض';
+
+  @override
+  String get notifMarketingBody => 'فعاليات وعروض جديدة. متوقفة ما لم تفعّلها.';
+
+  @override
+  String get pushOffInSystem =>
+      'الإشعارات متوقفة لتطبيق TKT House على هذا الجهاز.';
+
+  @override
+  String get enablePush => 'تفعيل الإشعارات';
+
+  @override
+  String get pushNotAvailable =>
+      'الإشعارات الفورية غير متاحة في هذا الإصدار. سيتم حفظ اختياراتك لحين توفرها.';
+
+  @override
+  String get downloadTicketPdf => 'تنزيل التذكرة (PDF)';
+
+  @override
+  String get downloadInvoice => 'تنزيل الفاتورة (PDF)';
+
+  @override
+  String get preparingDocument => 'جارٍ تجهيز الملف…';
+
+  @override
+  String get open => 'فتح';
 }

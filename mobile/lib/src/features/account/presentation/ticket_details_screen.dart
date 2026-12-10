@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/providers.dart';
+import 'document_button.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
@@ -85,6 +88,15 @@ class _TicketBody extends StatelessWidget {
           ),
         ),
       ),
+      if (ticket.status != TicketStatus.canceled && ticket.status != TicketStatus.refunded) ...[
+        const SizedBox(height: TktSpace.md),
+        DocumentButton(
+          key: const Key('ticket-pdf'),
+          label: l10n.downloadTicketPdf,
+          fileName: 'ticket-${ticket.id}.pdf',
+          load: (ref) => ref.read(accountRepositoryProvider).ticketPdf(ticket.id),
+        ),
+      ],
       if (ticket.isBuyer && ticket.orderNumber != null) ...[
         const SizedBox(height: TktSpace.md),
         TktSecondaryButton(label: l10n.ticketViewOrder, icon: Icons.receipt_long_outlined, onPressed: () => context.push(Routes.order(ticket.orderNumber!))),

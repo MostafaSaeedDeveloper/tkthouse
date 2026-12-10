@@ -7,15 +7,12 @@ import '../../ui/buttons.dart';
 import '../../ui/states.dart';
 import '../../ui/status_badge.dart';
 
-enum _Kind { checkout, notifications, notFound }
+enum _Kind { checkout, notFound }
 
 /// Clearly-marked placeholder for features scheduled after Phase 1. It never simulates a booking, a payment or a
 /// delivered notification.
 class ComingSoonScreen extends StatelessWidget {
   const ComingSoonScreen.checkout({super.key, required String this.slug}) : _kind = _Kind.checkout;
-  const ComingSoonScreen.notifications({super.key})
-      : _kind = _Kind.notifications,
-        slug = null;
   const ComingSoonScreen.notFound({super.key})
       : _kind = _Kind.notFound,
         slug = null;
@@ -28,7 +25,6 @@ class ComingSoonScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final (title, body, icon, appBarTitle) = switch (_kind) {
       _Kind.checkout => (l10n.checkoutComingSoonTitle, l10n.checkoutComingSoonBody, Icons.shopping_bag_outlined, l10n.bookTickets),
-      _Kind.notifications => (l10n.notificationsComingSoonTitle, l10n.notificationsComingSoonBody, Icons.notifications_none_rounded, l10n.notifications),
       _Kind.notFound => (l10n.errorNotFound, '', Icons.explore_off_outlined, ''),
     };
 

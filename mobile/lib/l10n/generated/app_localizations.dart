@@ -317,18 +317,6 @@ abstract class AppLocalizations {
   /// **'In-app booking and payment are not available yet. Nothing has been booked and you have not been charged. You can book this event on tkthouse.com.'**
   String get checkoutComingSoonBody;
 
-  /// No description provided for @notificationsComingSoonTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Notifications are coming soon'**
-  String get notificationsComingSoonTitle;
-
-  /// No description provided for @notificationsComingSoonBody.
-  ///
-  /// In en, this message translates to:
-  /// **'You will see order and ticket updates here in a future version. No notifications have been sent from the app.'**
-  String get notificationsComingSoonBody;
-
   /// No description provided for @notYetAvailable.
   ///
   /// In en, this message translates to:
@@ -1462,6 +1450,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose tickets'**
   String get chooseTickets;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfile;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profileTitle;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @profileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your details were saved.'**
+  String get profileSaved;
+
+  /// No description provided for @emailSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get emailSection;
+
+  /// No description provided for @changeEmailAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get changeEmailAction;
+
+  /// No description provided for @newEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'New email'**
+  String get newEmail;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get currentPassword;
+
+  /// No description provided for @emailChangeCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll send a 6-digit code to the new address. Your email changes only after you enter it.'**
+  String get emailChangeCodeHint;
+
+  /// No description provided for @emailChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email was updated.'**
+  String get emailChanged;
+
+  /// No description provided for @confirmEmailChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new email'**
+  String get confirmEmailChange;
+
+  /// No description provided for @reauthNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'For your security, sign out and sign in again with an email code, then try again.'**
+  String get reauthNeeded;
+
+  /// No description provided for @passwordSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordSection;
+
+  /// No description provided for @setPasswordAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a password'**
+  String get setPasswordAction;
+
+  /// No description provided for @setPasswordBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You sign in with email codes. Add a password to also sign in with it.'**
+  String get setPasswordBody;
+
+  /// No description provided for @passwordSetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password is set.'**
+  String get passwordSetDone;
+
+  /// No description provided for @changePasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To change your password, sign out and use \"Forgot password\".'**
+  String get changePasswordHint;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We will delete your account after checking it. Paid orders and tickets are kept as long as the law requires, and are not deleted from the app. You will be signed out on every device.'**
+  String get deleteAccountBody;
+
+  /// No description provided for @deleteReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason (optional)'**
+  String get deleteReason;
+
+  /// No description provided for @deleteAccountConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Request deletion'**
+  String get deleteAccountConfirm;
+
+  /// No description provided for @deletionRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Your deletion request was received. We\'ll confirm by email.'**
+  String get deletionRequested;
+
+  /// No description provided for @helpSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & support'**
+  String get helpSupport;
+
+  /// No description provided for @contactUs.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact us'**
+  String get contactUs;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @termsConditions.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms & conditions'**
+  String get termsConditions;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notifTransactional.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders & tickets'**
+  String get notifTransactional;
+
+  /// No description provided for @notifTransactionalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmations, tickets ready, refunds and changes to your events.'**
+  String get notifTransactionalBody;
+
+  /// No description provided for @notifReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Event reminders'**
+  String get notifReminders;
+
+  /// No description provided for @notifRemindersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder the day before an event you have tickets for.'**
+  String get notifRemindersBody;
+
+  /// No description provided for @notifMarketing.
+  ///
+  /// In en, this message translates to:
+  /// **'News & offers'**
+  String get notifMarketing;
+
+  /// No description provided for @notifMarketingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'New events and offers. Off unless you turn it on.'**
+  String get notifMarketingBody;
+
+  /// No description provided for @pushOffInSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for TKT House on this device.'**
+  String get pushOffInSystem;
+
+  /// No description provided for @enablePush.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications'**
+  String get enablePush;
+
+  /// No description provided for @pushNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Push notifications are not available in this version. Your choices are saved for when they are.'**
+  String get pushNotAvailable;
+
+  /// No description provided for @downloadTicketPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Download ticket (PDF)'**
+  String get downloadTicketPdf;
+
+  /// No description provided for @downloadInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Download invoice (PDF)'**
+  String get downloadInvoice;
+
+  /// No description provided for @preparingDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing your file…'**
+  String get preparingDocument;
+
+  /// No description provided for @open.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get open;
 }
 
 class _AppLocalizationsDelegate
