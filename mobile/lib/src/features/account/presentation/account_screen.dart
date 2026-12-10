@@ -180,7 +180,7 @@ class _LanguageTile extends ConsumerWidget {
   }
 }
 
-/// Help & support: the website's own contact, privacy and terms pages (opened in the browser; no in-app copies).
+/// Help & support: the website's own contact, refund/cancellation rules (terms #refunds), privacy and terms pages (opened in the browser; no in-app copies).
 class _SupportSection extends ConsumerWidget {
   const _SupportSection();
 
@@ -192,6 +192,7 @@ class _SupportSection extends ConsumerWidget {
     return _Section(children: [
       _Tile(icon: Icons.support_agent_rounded, title: l10n.contactUs, onTap: () => open('/contact')),
       _Tile(icon: Icons.privacy_tip_outlined, title: l10n.privacyPolicy, onTap: () => open('/privacy-policy')),
+      _Tile(icon: Icons.currency_exchange_rounded, title: l10n.refundsCancellations, onTap: () => open('/terms-and-conditions#refunds')),
       _Tile(icon: Icons.description_outlined, title: l10n.termsConditions, onTap: () => open('/terms-and-conditions')),
     ]);
   }

@@ -2,7 +2,7 @@
 
 The Laravel website is the source of truth. The app never calculates prices, fees, discounts, availability, payment state or ticket validity. It shows what the API returns, and the API calls the same services as the website (`OrderPlacementService`, the payment gateways, `TicketIssuanceService`, `EmailOtpService`, the pricing code).
 
-Status columns use these levels and nothing stronger:
+Status columns use these levels and nothing stronger. The per-platform summary for the core customer journey (Android / iOS / real API / sandbox / staging / production in separate columns) is in `docs/store-compliance/FINAL_RELEASE_READINESS.md` §2.
 
 | Level | Meaning |
 |---|---|
@@ -20,7 +20,7 @@ Status columns use these levels and nothing stronger:
 | Event list, search, filters | `GET /events` | `GET /events` (search, filters, page) | Events | Code-complete, real-API verified |
 | Event details, ticket types, prices, sold-out, sale windows | `GET /events/{slug}` | `GET /events/{slug}` | Event Details with ticket selection | Code-complete, real-API verified |
 | Locations filter | `GET /events` | `GET /events/locations` | Filter | Code-complete |
-| About, contact form, terms, privacy, cookie | `/about`, `/contact`, `/terms-and-conditions`, `/privacy-policy` | – | Account → Support opens the website pages | Code-complete (links only; no native contact form, by design) |
+| About, contact form, terms, privacy, cookie, refund/cancellation rules | `/about`, `/contact`, `/terms-and-conditions` (`#refunds`), `/privacy-policy` | – | Account → Support: Contact us, Refunds & cancellations, Privacy policy, Terms | Code-complete, widget-tested (links only; no native contact form, by design). The `#refunds` anchor is a one-attribute website change, not deployed. |
 | Affiliate links `/ref/{code}` | `GET /ref/{code}` | – | Not supported | **Gap (by design).** Affiliate links open in the browser, so attribution stays on the website. |
 
 ## Authentication
@@ -69,7 +69,7 @@ Status columns use these levels and nothing stronger:
 | Profile (name, phone) | `GET`/`PATCH /me` | Profile | Code-complete |
 | Change e-mail with a code | `POST /me/email`, `/me/email/confirm` | Profile → Change e-mail | Code-complete |
 | Set / change password | `POST /me/password` (current password, or a recent e-mail-code sign-in, matching the website's `otp_verified_at` rule) | Profile → Password | Code-complete |
-| Account deletion | App: `POST`/`GET /me/deletion-request`. Web: public page **`/account/delete`** (e-mail code, no app or sign-in needed, EN/AR). Both record one request, sign out everywhere and e-mail the customer; staff review and complete it in Customers → Deletion requests (see `14`). | Profile → Delete account (confirmation, request status) | Code-complete. Tested (`AccountDeletionWorkflowTest` 15, `AccountDeletionPageTest` 8, Flutter widget tests). **Not deployed.** |
+| Account deletion | App: `POST`/`GET /me/deletion-request`. Web: public page **`/account/delete`** (e-mail code, no app or sign-in needed, EN/AR). Both record one request, sign out everywhere and e-mail the customer; staff review and complete it in Customers → Deletion requests (see `14`). | Profile → Delete account (confirmation, request status) | Code-complete. Tested (`AccountDeletionWorkflowTest` 15, `AccountDeletionPageTest` 9, `AccountFreezeTest` 7, Flutter widget tests). While a request is open the account is read-only on the website and in the API (`14` §5). **Not deployed.** |
 | Notification preferences | `GET`/`PUT /me/notification-preferences` | Notification settings | Code-complete |
 | Push device registration | `POST`/`DELETE /me/devices` | Automatic once push is on | Code-complete. **No real FCM send yet** (needs a Firebase project). |
 | Notification inbox | – (planned in OpenAPI) | – | **Not built.** Push only. |

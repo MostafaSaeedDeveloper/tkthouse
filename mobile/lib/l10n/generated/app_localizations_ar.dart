@@ -889,6 +889,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get privacyPolicy => 'سياسة الخصوصية';
 
   @override
+  String get refundsCancellations => 'الاسترداد والإلغاء';
+
+  @override
   String get termsConditions => 'الشروط والأحكام';
 
   @override

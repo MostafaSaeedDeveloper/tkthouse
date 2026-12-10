@@ -36,6 +36,23 @@ void main() {
     expect(find.text('Your details were saved.'), findsOneWidget);
   });
 
+  testWidgets('support offers the refund and cancellation rules next to contact, privacy and terms', (tester) async {
+    final api = FakeApiAdapter();
+    await _signedInAt(tester, api, Routes.account);
+    await tester.scrollUntilVisible(find.text('Refunds & cancellations'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Refunds & cancellations'), findsOneWidget);
+    expect(find.text('Terms & conditions'), findsOneWidget);
+  });
+
+  testWidgets('a frozen account (open deletion request) shows the server refusal when saving the profile', (tester) async {
+    const msg = 'Your account has an open deletion request, so your details cannot be changed. Contact support to cancel the request.';
+    final api = FakeApiAdapter()..onRequest('PATCH me', (r) => (status: 409, body: {'message': msg, 'code': 'deletion_pending'}));
+    await _signedInAt(tester, api, Routes.profile);
+    await tester.tap(find.byKey(const Key('profile-save')));
+    await tester.pumpAndSettle();
+    expect(find.text(msg), findsOneWidget);
+  });
+
   testWidgets('profile is behind sign-in', (tester) async {
     final api = FakeApiAdapter();
     stubHome(api);

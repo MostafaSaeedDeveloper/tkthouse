@@ -1631,6 +1631,12 @@ abstract class AppLocalizations {
   /// **'Privacy policy'**
   String get privacyPolicy;
 
+  /// No description provided for @refundsCancellations.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunds & cancellations'**
+  String get refundsCancellations;
+
   /// No description provided for @termsConditions.
   ///
   /// In en, this message translates to:

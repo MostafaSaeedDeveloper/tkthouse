@@ -1,18 +1,20 @@
 # 13 · Release readiness: stores, iOS signing/TestFlight, launch checklist
 
-**Nothing has been published to Google Play or the App Store, and nothing should be without approval.** Store requirements below were checked on 2026-12-10 against current public sources. Re-check them on the day of submission.
+**Nothing has been published to Google Play or the App Store, and nothing should be without approval.** The launch verdict, blockers and console drafts are in `docs/store-compliance/FINAL_RELEASE_READINESS.md` (authoritative); this file keeps the setup details. Store requirements below were checked on 2026-12-10 against current public sources. Re-check them on the day of submission.
 
 ## 1. Current store requirements and where the app stands
 
 | Requirement (as of Dec 2026) | Source | App status |
 |---|---|---|
 | Google Play: new apps and updates must target **Android 16 (API 36)** (since 31 Aug 2026) | [Play Console Help: target API level](https://support.google.com/googleplay/android-developer/answer/11926878) | **Met.** `targetSdk` and `compileSdk` = 36 (Flutter 3.50 defaults); built in CI. |
+| Google Play: 16 KB memory pages (updates blocked from 1 Feb 2027) | [Android: page sizes](https://developer.android.com/guide/practices/page-sizes) | **Met.** All 64-bit `.so` LOAD segments aligned ≥ 16 KB; `zipalign -P 16` verification successful (release APK, 2026-12-10). |
+| Google Play: payments policy | [Play Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) | **Play Billing must not be used**: tickets for live events are listed as physical services. Apple 3.1.3(e) likewise. |
 | Google Play: Android App Bundle (AAB) | Play policy | `flutter build appbundle --flavor prod` works; **upload key not created** |
 | Google Play: in-app account deletion **and a web link** to request deletion, declared in the Data safety form | [Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | **Built, not deployed.** In-app request (Profile) and the public page `https://tkthouse.com/account/delete` (no app or sign-in needed; e-mail code). Put that URL in the Data safety form once it is live. |
 | Google Play: Data safety form, privacy policy URL | Play policy | Policy exists (`/privacy-policy`). The form must be filled by the owner; see §4 for the data inventory. |
 | App Store: build with **Xcode 26 / iOS 26 SDK** (since 28 Apr 2026) | [Apple: SDK minimum requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a) | **Met in CI.** `macos-latest` + `latest-stable` Xcode built for the iOS 26.5 simulator. The deployment target stays iOS 15.0. |
 | App Store: account deletion inside the app (guideline 5.1.1(v)) | App Review Guidelines | **Built.** Deletion request from Profile, with the reviewed process explained in the app, on the page and in e-mails (`14`). |
-| App Store: privacy manifest (`PrivacyInfo.xcprivacy`) for required-reason APIs | Apple | The Flutter plugins ship their own manifests. **The Runner has none.** Review the App Store Connect upload warnings on the first TestFlight build and add one if Apple asks. |
+| App Store: privacy manifest (`PrivacyInfo.xcprivacy`) | [Apple SDK requirements](https://developer.apple.com/support/third-party-SDK-requirements/) | **Added** to the Runner (no tracking; data types in `docs/store-compliance/FINAL_RELEASE_READINESS.md` §5). Flutter, Firebase and the plugins ship their own. Check the first upload for ITMS-91xxx warnings. |
 | App Store: App Privacy "nutrition label" | App Store Connect | Owner fills it in (§4) |
 | Sign in with Apple (guideline 4.8) | App Review | **Not required**: the app has only its own e-mail/password accounts, with no third-party social login |
 | Push: APNs entitlement | Apple | `Runner.entitlements` with `aps-environment` added. The App ID and profile must have Push Notifications enabled. |
@@ -57,6 +59,7 @@ Bundle id `com.tkthouse.app`, display name "TKT House", deployment target 15.0, 
 |---|---|---|---|
 | Name, e-mail, phone | Yes (account, orders) | Account, tickets, support | Payment gateways receive the buyer name, e-mail and phone during payment (on the website page) |
 | Attendee names, e-mails, phones, gender, social profile | Yes (orders) | Ticket issuance, door checks | No |
+| Firebase installation ID / FCM registration token | Yes, if push is enabled | Notifications | Firebase (Google) as processor |
 | Purchase history | Yes | Orders, invoices | No |
 | Payment card data | **No.** It is entered on the gateway's page and never touches the app or the API. | – | – |
 | Device push token, app version, locale | Yes, if push is enabled | Notifications | Firebase (Google) as processor |

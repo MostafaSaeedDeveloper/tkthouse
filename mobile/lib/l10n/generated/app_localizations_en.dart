@@ -892,6 +892,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicy => 'Privacy policy';
 
   @override
+  String get refundsCancellations => 'Refunds & cancellations';
+
+  @override
   String get termsConditions => 'Terms & conditions';
 
   @override

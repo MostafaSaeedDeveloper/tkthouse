@@ -10,7 +10,7 @@
 | **S1** | Critical | The QR payload is the ticket number, so it is guessable. A forged QR for a neighbouring ticket scans as valid if that ticket has not been used yet. | Fix built, **off**: `TICKET_SECURE_QR_PAYLOAD=true` gives new tickets `TKH-` + 26 random characters; `TICKET_SCANNER_STRICT=true` refuses a secure ticket presented by its number. Old tickets keep scanning. |
 | **S3** | High | QR images are drawn by the third party `api.qrserver.com`. The QR payload is sent to that third party, and e-mails and PDFs break when it is down. | Fix built, **off**: `TICKET_QR_RENDERER=local` (`chillerlan/php-qrcode`, same payload, same size). The app already draws QR codes on the device. |
 | S4 | Medium | CORS allows `*` on `api/*`. This is acceptable with bearer tokens and no cookies. | Review `config/cors.php` before any web client is added. |
-| S5 | Info | 60 pre-existing test failures on `main` (date-dependent). | Unchanged. This branch adds 0 (see §5). |
+| S5 | Info | 60 pre-existing test failures on `main` (date-dependent). | Unchanged. Re-measured 2026-12-10 against a same-day pristine `main`: identical 60, this branch adds 0. |
 
 Tests: `tests/Feature/TicketSecuritySwitchesTest.php` (5). Each switch is tested off (exact old behaviour) and on.
 
