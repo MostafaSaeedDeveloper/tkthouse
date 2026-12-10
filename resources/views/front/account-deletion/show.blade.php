@@ -25,8 +25,10 @@
 
             @if($step === 'done')
                 <div class="tkt-alert tkt-alert--success" role="status" data-deletion-done>
-                    {{ $t('done') }}
-                    @if($reference)<div style="margin-top:6px"><strong>{{ $t('done_reference', ['reference' => $reference]) }}</strong></div>@endif
+                    <div>
+                        <p style="margin:0">{{ $t('done') }}</p>
+                        @if($reference)<p style="margin:6px 0 0"><strong>{{ $t('done_reference', ['reference' => $reference]) }}</strong></p>@endif
+                    </div>
                 </div>
             @elseif($step === 'code')
                 <p>{{ $t('code_intro', ['email' => $email]) }}</p>

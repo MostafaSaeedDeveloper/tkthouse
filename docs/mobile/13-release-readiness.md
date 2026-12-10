@@ -11,7 +11,7 @@
 | Google Play: in-app account deletion **and a web link** to request deletion, declared in the Data safety form | [Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | **Built, not deployed.** In-app request (Profile) and the public page `https://tkthouse.com/account/delete` (no app or sign-in needed; e-mail code). Put that URL in the Data safety form once it is live. |
 | Google Play: Data safety form, privacy policy URL | Play policy | Policy exists (`/privacy-policy`). The form must be filled by the owner; see §4 for the data inventory. |
 | App Store: build with **Xcode 26 / iOS 26 SDK** (since 28 Apr 2026) | [Apple: SDK minimum requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a) | **Met in CI.** `macos-latest` + `latest-stable` Xcode built for the iOS 26.5 simulator. The deployment target stays iOS 15.0. |
-| App Store: account deletion inside the app (guideline 5.1.1(v)) | App Review Guidelines | **Done.** Deletion request from Profile. |
+| App Store: account deletion inside the app (guideline 5.1.1(v)) | App Review Guidelines | **Built.** Deletion request from Profile, with the reviewed process explained in the app, on the page and in e-mails (`14`). |
 | App Store: privacy manifest (`PrivacyInfo.xcprivacy`) for required-reason APIs | Apple | The Flutter plugins ship their own manifests. **The Runner has none.** Review the App Store Connect upload warnings on the first TestFlight build and add one if Apple asks. |
 | App Store: App Privacy "nutrition label" | App Store Connect | Owner fills it in (§4) |
 | Sign in with Apple (guideline 4.8) | App Review | **Not required**: the app has only its own e-mail/password accounts, with no third-party social login |
@@ -78,7 +78,7 @@ Encryption in transit: yes (HTTPS only; ATS on; cleartext is allowed only in the
 3. **S2** (and S1/S3) rollout decisions (`12` §1). S2 is a live vulnerability.
 4. Firebase projects (staging, production), the APNs key and one real push to a synthetic device.
 5. Android upload key / Play App Signing; Apple certificates, profile and App Store Connect key.
-6. Deploy the web account-deletion page (`/account/delete`, built and tested) and give staff a way to see new requests.
+6. Deploy the account-deletion system (`/account/delete`, admin review, processing; built and tested, see `14`) to staging, then production with approval, and decide the policy items in `14` §8. Enter the URL in Google Play only after it is verified live.
 7. `.well-known` files deployed, if universal links are wanted at launch.
 8. Device test on at least one physical Android phone and one iPhone. **None has been done.**
 9. Store listings, screenshots, Data safety and privacy forms (owner).

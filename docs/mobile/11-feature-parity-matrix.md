@@ -69,7 +69,7 @@ Status columns use these levels and nothing stronger:
 | Profile (name, phone) | `GET`/`PATCH /me` | Profile | Code-complete |
 | Change e-mail with a code | `POST /me/email`, `/me/email/confirm` | Profile → Change e-mail | Code-complete |
 | Set / change password | `POST /me/password` (current password, or a recent e-mail-code sign-in, matching the website's `otp_verified_at` rule) | Profile → Password | Code-complete |
-| Account deletion | App: `POST /me/deletion-request`. Web: public page **`/account/delete`** (e-mail code, no app or sign-in needed). Both record the request in `account_deletion_requests` and revoke the app tokens; staff process it. | Profile → Delete account | Code-complete. Web page tested (`AccountDeletionPageTest`, 6) and rendered locally. **Not deployed.** |
+| Account deletion | App: `POST`/`GET /me/deletion-request`. Web: public page **`/account/delete`** (e-mail code, no app or sign-in needed, EN/AR). Both record one request, sign out everywhere and e-mail the customer; staff review and complete it in Customers → Deletion requests (see `14`). | Profile → Delete account (confirmation, request status) | Code-complete. Tested (`AccountDeletionWorkflowTest` 15, `AccountDeletionPageTest` 8, Flutter widget tests). **Not deployed.** |
 | Notification preferences | `GET`/`PUT /me/notification-preferences` | Notification settings | Code-complete |
 | Push device registration | `POST`/`DELETE /me/devices` | Automatic once push is on | Code-complete. **No real FCM send yet** (needs a Firebase project). |
 | Notification inbox | – (planned in OpenAPI) | – | **Not built.** Push only. |

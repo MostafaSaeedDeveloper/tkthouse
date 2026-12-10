@@ -159,14 +159,16 @@
     @endif
 
     <x-admin.card title="What happens to the data" subtitle="Applied on completion. Retention periods follow the law and the company's records policy.">
-        <x-admin.table stack caption="Data handling">
-            <thead><tr><th scope="col">Data</th><th scope="col">Action</th><th scope="col">Why</th></tr></thead>
-            <tbody>@foreach($matrix as $row)<tr>
-                <td data-label="Data"><strong>{{ $row['data'] }}</strong><div class="a-table__sub">{{ $row['where'] }}</div></td>
-                <td data-label="Action"><x-admin.badge :variant="str_starts_with($row['action'], 'retain') ? 'info' : (str_starts_with($row['action'], 'delete') ? 'danger' : 'warning')">{{ $row['action'] }}</x-admin.badge></td>
-                <td data-label="Why">{{ $row['why'] }}</td>
-            </tr>@endforeach</tbody>
-        </x-admin.table>
+        <ul style="list-style:none;margin:0;padding:0;display:grid;gap:12px">
+            @foreach($matrix as $row)
+                <li style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding-bottom:12px;border-bottom:1px solid var(--a-line)">
+                    <strong style="min-width:0">{{ $row['data'] }}</strong>
+                    <x-admin.badge :variant="str_starts_with($row['action'], 'retain') ? 'info' : (str_starts_with($row['action'], 'delete') ? 'danger' : 'warning')">{{ $row['action'] }}</x-admin.badge>
+                    <span class="a-table__sub" style="grid-column:1/-1">{{ $row['where'] }}</span>
+                    <span style="grid-column:1/-1">{{ $row['why'] }}</span>
+                </li>
+            @endforeach
+        </ul>
     </x-admin.card>
 
     <x-admin.card title="History" subtitle="Every action on this request. Newest first.">

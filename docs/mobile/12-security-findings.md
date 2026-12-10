@@ -69,22 +69,15 @@ Requests come from two places, through the same code path (`AccountDeletionServi
   - Codes are kept in a separate store and **cannot sign anyone in**.
   - Unknown and staff e-mails get the same answer as real ones, and no e-mail is sent.
 
-Each request:
+Each request records one open `account_deletion_requests` row (repeats are not duplicated), signs the account out everywhere (app tokens, push devices, web sessions, remember-me), stops push, freezes the API's e-mail and password changes, e-mails the customer that it was **received, not yet deleted**, and alerts staff in the admin bell.
 
-- records an `account_deletion_requests` row (`pending`);
-- ends every app sign-in and push device;
-- logs a notice.
+Staff review it in **Customers → Deletion requests** (permissions `account-deletions.view` / `.process`): Pending → In review → Completed, or on hold / closed for a documented reason. Completion erases or anonymises personal data in one locked transaction and keeps orders, payments and invoices without it; it is refused while tickets for upcoming events, unpaid orders or refunds in flight exist. Full description, data matrix, admin procedure and open policy decisions: **`14-account-deletion.md`**.
 
-Nothing is erased automatically. Staff process the request: they delete the sign-in data and anonymise personal details on orders and tickets. Order, payment and invoice records are kept for as long as tax and accounting law requires.
-
-**Still needed:**
-
-- **No admin screen or notification exists for new requests.** Staff must watch the table or the log (`Account deletion requested.`), or a small admin list must be built.
-- The owner must confirm the retention wording on the page and in the privacy policy, and commit to a processing time.
+**Still needed:** the policy decisions in `14` §8 (handling period, public timeframe, retention periods, legal review of the texts) and a staging run with a queue worker and the scheduler.
 
 ## 5. Regression evidence (this branch, local, isolated SQLite)
 
-- Laravel full suite on this branch: 912 tests (with the account-deletion page), 60 failing (6 errors, 54 failures).
+- Laravel full suite on this branch: 929 tests (with the account-deletion system), 60 failing.
 - The same suite on `main`, run the same day: 793 tests, the **same 60 test IDs** failing.
 - Result: **0 new failures.** The 60 are pre-existing and date-dependent (fixtures with past or future event dates).
-- API suite: 108/108. New tests: Account 7, Push 13, Ticket switches 5, Account-deletion page 6.
+- API suite: 108/108. New tests: Account 7, Push 13, Ticket switches 5, Account-deletion page 8, Account-deletion workflow 15.
