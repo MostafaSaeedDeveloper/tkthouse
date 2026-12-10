@@ -753,4 +753,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewOrder => 'View order';
+
+  @override
+  String get continueBooking => 'Continue Booking';
+
+  @override
+  String get eventEnded => 'Event Ended';
+
+  @override
+  String get eventEndedNote => 'This event has ended. Booking is closed.';
+
+  @override
+  String get ticketsSubtotal => 'Tickets subtotal';
+
+  @override
+  String get subtotalHint => 'Fees and discounts are confirmed at checkout';
+
+  @override
+  String get selectTicketsToContinue => 'Select tickets to continue';
+
+  @override
+  String get limitedOffer => 'Limited offer';
+
+  @override
+  String offerEnds(String date) {
+    return 'Offer ends $date';
+  }
+
+  @override
+  String soldOutTickets(int count) {
+    return 'Sold-out tickets ($count)';
+  }
+
+  @override
+  String get readMore => 'Read more';
+
+  @override
+  String get showLess => 'Show less';
+
+  @override
+  String get chooseTickets => 'Choose tickets';
 }

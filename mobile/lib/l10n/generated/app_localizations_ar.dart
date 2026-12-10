@@ -750,4 +750,44 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get viewOrder => 'عرض الطلب';
+
+  @override
+  String get continueBooking => 'متابعة الحجز';
+
+  @override
+  String get eventEnded => 'انتهت الفعالية';
+
+  @override
+  String get eventEndedNote => 'انتهت هذه الفعالية. الحجز مغلق.';
+
+  @override
+  String get ticketsSubtotal => 'إجمالي التذاكر';
+
+  @override
+  String get subtotalHint => 'يتم تأكيد الرسوم والخصومات عند إتمام الحجز';
+
+  @override
+  String get selectTicketsToContinue => 'اختر التذاكر للمتابعة';
+
+  @override
+  String get limitedOffer => 'عرض لفترة محدودة';
+
+  @override
+  String offerEnds(String date) {
+    return 'ينتهي العرض $date';
+  }
+
+  @override
+  String soldOutTickets(int count) {
+    return 'تذاكر نفدت ($count)';
+  }
+
+  @override
+  String get readMore => 'اقرأ المزيد';
+
+  @override
+  String get showLess => 'عرض أقل';
+
+  @override
+  String get chooseTickets => 'اختر التذاكر';
 }

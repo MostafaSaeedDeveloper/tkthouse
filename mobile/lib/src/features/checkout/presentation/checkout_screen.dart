@@ -7,14 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../core/format/formatters.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/tkt_tokens.dart';
 import '../../../ui/buttons.dart';
 import '../../../ui/inputs.dart';
-import '../../../ui/price_text.dart';
-import '../../../ui/quantity_stepper.dart';
 import '../../../ui/states.dart';
 import '../../../ui/status_badge.dart';
 import '../../auth/application/auth_controller.dart';
@@ -24,26 +21,69 @@ import '../../../demo/demo_notice.dart';
 import '../application/checkout_controller.dart';
 import '../data/checkout_models.dart';
 
-/// The booking flow: tickets → your details (→ e-mail code for guests) → ticket holders → review & pay.
+/// The booking flow after tickets were chosen on the event page: your details (→ e-mail code for guests) → ticket holders → review & pay.
 /// Every price on these screens is the server's quote; the app never adds anything up.
-class CheckoutScreen extends ConsumerWidget {
+class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key, required this.slug});
 
   final String slug;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+  bool _leaving = false;
+
+  String get slug => widget.slug;
+
+  /// Tickets are chosen on the event page only. Whenever the flow is at the ticket step (back from "your details",
+  /// "Edit" on the review, a restored draft or a /checkout link) this screen hands over to the event page, which shows
+  /// the same selection — there is no second ticket picker.
+  void _toEventPage() {
+    if (_leaving) return;
+    _leaving = true;
+    void leave() {
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(Routes.event(slug));
+      }
+    }
+
+    // Wait for this page's own entry transition: replacing it mid-animation would build the tab shell twice.
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => leave());
+    } else {
+      void onStatus(AnimationStatus status) {
+        if (status != AnimationStatus.completed) return;
+        animation.removeStatusListener(onStatus);
+        WidgetsBinding.instance.addPostFrameCallback((_) => leave());
+      }
+      animation.addStatusListener(onStatus);
+    }
+  }
+
+  void _back(CheckoutController ctrl, bool disabled) {
+    if (disabled || !ctrl.back()) _toEventPage();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(checkoutControllerProvider(slug));
     final ctrl = ref.read(checkoutControllerProvider(slug).notifier);
     final event = ref.watch(eventDetailsProvider(slug));
 
     final disabled = state.quoteError is ApiException && (state.quoteError as ApiException).code == 'checkout_disabled';
+    if (state.ready && state.step == CheckoutStep.tickets && !disabled) _toEventPage();
 
     return PopScope(
-      canPop: state.step == CheckoutStep.tickets || disabled,
+      canPop: _leaving,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) ctrl.back();
+        if (!didPop) _back(ctrl, disabled);
       },
       child: Scaffold(
         appBar: AppBar(
@@ -51,12 +91,10 @@ class CheckoutScreen extends ConsumerWidget {
           leading: IconButton(
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             icon: const BackButtonIcon(),
-            onPressed: () {
-              if (disabled || !ctrl.back()) context.canPop() ? context.pop() : context.go(Routes.event(slug));
-            },
+            onPressed: () => _back(ctrl, disabled),
           ),
         ),
-        body: !state.ready
+        body: !state.ready || (state.step == CheckoutStep.tickets && !disabled)
             ? const Center(child: CircularProgressIndicator())
             : event.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
@@ -70,7 +108,7 @@ class CheckoutScreen extends ConsumerWidget {
                           if (state.notice != null) _NoticeBanner(notice: state.notice!, onClose: ctrl.dismissNotice),
                           Expanded(
                             child: switch (state.step) {
-                              CheckoutStep.tickets => _TicketsStep(slug: slug, event: details),
+                              CheckoutStep.tickets => const SizedBox.shrink(),
                               CheckoutStep.buyer => _BuyerStep(slug: slug),
                               CheckoutStep.verify => _VerifyStep(slug: slug),
                               CheckoutStep.attendees => _AttendeesStep(slug: slug),
@@ -283,129 +321,6 @@ class _QuoteSummary extends StatelessWidget {
               style: theme.textTheme.titleMedium?.copyWith(color: TktColors.text, fontWeight: FontWeight.w700),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/* =================================================================== 1. tickets */
-
-class _TicketsStep extends ConsumerWidget {
-  const _TicketsStep({required this.slug, required this.event});
-
-  final String slug;
-  final EventDetails event;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final lang = Localizations.localeOf(context).languageCode;
-    final state = ref.watch(checkoutControllerProvider(slug));
-    final ctrl = ref.read(checkoutControllerProvider(slug).notifier);
-    final s = event.summary;
-
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(TktSpace.page, 0, TktSpace.page, TktSpace.lg),
-            children: [
-              Text(s.name, style: theme.textTheme.titleLarge),
-              const SizedBox(height: TktSpace.xxs),
-              Text(
-                [
-                  if (s.startsOn != null) Dates.day(s.startsOn!, lang),
-                  if (s.startTime != null) s.startTime!,
-                  if (s.location.isNotEmpty) s.location,
-                ].join(' · '),
-                style: theme.textTheme.bodySmall,
-              ),
-              if (event.requiresApproval) ...[const SizedBox(height: TktSpace.sm), _InfoNote(text: l10n.eventApprovalNote)],
-              const SizedBox(height: TktSpace.md),
-              if (event.ticketTypes.where((t) => t.isAvailable).isEmpty)
-                EmptyState(icon: Icons.event_busy_rounded, title: l10n.soldOut, message: l10n.checkoutNoTicketsAvailable),
-              for (final t in event.ticketTypes) ...[
-                _TicketRow(ticket: t, quantity: state.quantities[t.id] ?? 0, onChanged: (q) => ctrl.setQuantity(t.id, q)),
-                const SizedBox(height: TktSpace.sm),
-              ],
-              if (state.quoteError != null && !state.quoting) ...[
-                const SizedBox(height: TktSpace.xs),
-                Text(errorMessage(context, state.quoteError!), style: theme.textTheme.bodyMedium?.copyWith(color: TktColors.danger)),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(onPressed: ctrl.requote, icon: const Icon(Icons.refresh_rounded), label: Text(l10n.retry)),
-                ),
-              ],
-              if (event.hasFees) Text(l10n.eventFees, style: theme.textTheme.bodySmall),
-            ],
-          ),
-        ),
-        _BottomBar(
-          summary: _QuoteSummary(state: state),
-          child: TktPrimaryButton(label: l10n.checkoutContinue, onPressed: state.quoteCurrent ? ctrl.continueFromTickets : null),
-        ),
-      ],
-    );
-  }
-}
-
-class _TicketRow extends StatelessWidget {
-  const _TicketRow({required this.ticket, required this.quantity, required this.onChanged});
-
-  final TicketType ticket;
-  final int quantity;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final selected = quantity > 0;
-
-    return Opacity(
-      opacity: ticket.isAvailable ? 1 : 0.55,
-      child: Container(
-        padding: const EdgeInsets.all(TktSpace.md),
-        decoration: BoxDecoration(
-          color: TktColors.surface,
-          borderRadius: BorderRadius.circular(TktRadius.lg),
-          border: Border.all(color: selected ? TktColors.primary : TktColors.line, width: selected ? 1.5 : 1),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: TktSpace.xs,
-                    runSpacing: TktSpace.xxs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(ticket.name, style: theme.textTheme.titleMedium),
-                      if (ticket.discountLabel != null && ticket.isAvailable) StatusBadge(label: ticket.discountLabel!, variant: BadgeVariant.accent),
-                      if (ticket.isSoldOut) StatusBadge(label: l10n.soldOut, variant: BadgeVariant.danger),
-                    ],
-                  ),
-                  const SizedBox(height: TktSpace.xxs),
-                  if (ticket.currentPrice != null) PriceText(price: ticket.currentPrice!, original: ticket.price, freeLabel: l10n.free),
-                  Text(ticket.isCouple ? l10n.quantityCoupleHint : l10n.ticketMaxPerOrder(ticket.maxQuantity), style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-            const SizedBox(width: TktSpace.xs),
-            QuantityStepper(
-              value: quantity,
-              max: ticket.isCouple ? 2 : ticket.maxQuantity,
-              step: ticket.isCouple ? 2 : 1,
-              enabled: ticket.isAvailable,
-              onChanged: onChanged,
-              increaseLabel: l10n.quantityIncrease(ticket.name),
-              decreaseLabel: l10n.quantityDecrease(ticket.name),
-            ),
-          ],
-        ),
       ),
     );
   }

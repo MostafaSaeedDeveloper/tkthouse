@@ -1390,6 +1390,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View order'**
   String get viewOrder;
+
+  /// No description provided for @continueBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Booking'**
+  String get continueBooking;
+
+  /// No description provided for @eventEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Event Ended'**
+  String get eventEnded;
+
+  /// No description provided for @eventEndedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This event has ended. Booking is closed.'**
+  String get eventEndedNote;
+
+  /// No description provided for @ticketsSubtotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tickets subtotal'**
+  String get ticketsSubtotal;
+
+  /// No description provided for @subtotalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fees and discounts are confirmed at checkout'**
+  String get subtotalHint;
+
+  /// No description provided for @selectTicketsToContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Select tickets to continue'**
+  String get selectTicketsToContinue;
+
+  /// No description provided for @limitedOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited offer'**
+  String get limitedOffer;
+
+  /// No description provided for @offerEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer ends {date}'**
+  String offerEnds(String date);
+
+  /// No description provided for @soldOutTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Sold-out tickets ({count})'**
+  String soldOutTickets(int count);
+
+  /// No description provided for @readMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Read more'**
+  String get readMore;
+
+  /// No description provided for @showLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get showLess;
+
+  /// No description provided for @chooseTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose tickets'**
+  String get chooseTickets;
 }
 
 class _AppLocalizationsDelegate

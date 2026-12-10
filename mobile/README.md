@@ -23,7 +23,7 @@ test status in `../docs/mobile/10-native-builds-and-staging.md`.
 | File | API |
 |---|---|
 | `config/development.json` | `http://10.0.2.2:8000/api/v1` (Laravel on your machine, seen from the Android emulator; use `127.0.0.1` for the iOS simulator, your LAN address for a phone) |
-| `config/demo.json` | none — recorded synthetic data inside the app (`lib/src/demo`), simulated payment, DEMO ribbon |
+| `config/demo.json` | none — a frozen snapshot of three public TKT House events (`tool/demo_fixtures`) with demo-only IDs and a synthetic account; simulated payment, DEMO ribbon |
 | `config/staging.json` | **empty until a staging URL is supplied** (builds refuse; see `config/staging.example.json`) |
 | `config/production.json` | `https://tkthouse.com/api/v1` |
 

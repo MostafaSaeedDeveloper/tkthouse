@@ -16,10 +16,32 @@ FakeApiAdapter checkoutApi({bool approval = false}) {
   return api;
 }
 
+/// Tickets are chosen on the event page; "Continue Booking" opens checkout at the buyer step.
 Future<void> openCheckout(WidgetTester tester, dynamic container) async {
   container.read(routerProvider).go(Routes.event(slug));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Book tickets'));
+}
+
+final pageScroll = find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first;
+
+Future<void> scrollTo(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 200, scrollable: pageScroll);
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+}
+
+Future<void> addTicket(WidgetTester tester, String tooltip, {int times = 1}) async {
+  for (var i = 0; i < times; i++) {
+    await scrollTo(tester, find.byTooltip(tooltip));
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pump();
+  }
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pumpAndSettle();
+}
+
+Future<void> continueBooking(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('continue-booking')));
   await tester.pumpAndSettle();
 }
 
@@ -34,16 +56,11 @@ void main() {
     final container = await pumpTktApp(tester, api: api, browser: browser, draftStore: store, size: const Size(390, 1700));
     await openCheckout(tester, container);
 
-    // 1. Tickets: the price shown is the server's quote.
-    await tester.tap(find.byTooltip('Add one General ticket'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Add one General ticket'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    expect(find.text('Total  EGP 1,600'), findsOneWidget);
-    expect(find.text('2 tickets'), findsOneWidget);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    // 1. Tickets, on the event page: the subtotal shown is the server's quote (fees come later, at review).
+    await addTicket(tester, 'Add one General ticket', times: 2);
+    expect(tester.widget<Text>(find.byKey(const Key('booking-subtotal'))).data, 'EGP 1,500');
+    expect(tester.widget<Text>(find.byKey(const Key('booking-count'))).data, startsWith('2 tickets'));
+    await continueBooking(tester);
 
     // 2. Details (guest, no password).
     expect(find.text("Who's booking?"), findsOneWidget);
@@ -117,10 +134,8 @@ void main() {
     final container = await pumpTktApp(tester, api: api);
     await openCheckout(tester, container);
 
-    await tester.tap(find.byTooltip('Add one Couple ticket'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    expect(find.text('2 tickets'), findsOneWidget);
+    await addTicket(tester, 'Add one Couple ticket');
+    expect(tester.widget<Text>(find.byKey(const Key('booking-count'))).data, startsWith('2 tickets'));
     expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_rounded).at(1)).onPressed, isNull, reason: 'a couple is exactly 2');
     final quote = api.calls('POST checkout/quote').last.data as Map;
     expect(quote['items'], [{'ticket_type_id': 2, 'quantity': 2}]);
@@ -130,17 +145,17 @@ void main() {
     final api = checkoutApi();
     FakeCheckoutServer(api);
     final container = await pumpTktApp(tester, api: api, locale: const Locale('ar'), size: const Size(320, 640));
+    // A /checkout link with nothing chosen lands on the event page (the only ticket picker).
     container.read(routerProvider).go(Routes.checkout(slug));
     await tester.pumpAndSettle();
 
-    expect(find.text('اختر تذاكرك'), findsOneWidget);
-    expect(Directionality.of(tester.element(find.text('اختر تذاكرك'))), TextDirection.rtl);
-    await tester.tap(find.byTooltip('أضف تذكرة General'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('اختر التذاكر'));
+    expect(find.text('اختر التذاكر'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('اختر التذاكر'))), TextDirection.rtl);
+    expect(tester.widget<FilledButton>(find.descendant(of: find.byKey(const Key('continue-booking')), matching: find.byType(FilledButton))).onPressed, isNull);
+    await addTicket(tester, 'أضف تذكرة General');
     expect(find.textContaining('ج.م'), findsWidgets);
-    await tester.tap(find.text('متابعة'));
-    await tester.pumpAndSettle();
+    await continueBooking(tester);
     expect(find.text('من يحجز؟'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -150,9 +165,7 @@ void main() {
     api.on('POST checkout/quote', {'message': 'Booking in the app is not available yet.', 'code': 'checkout_disabled'}, status: 503);
     final container = await pumpTktApp(tester, api: api);
     await openCheckout(tester, container);
-    await tester.tap(find.byTooltip('Add one General ticket'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
+    await addTicket(tester, 'Add one General ticket');
 
     expect(find.text('Book on the website'), findsOneWidget);
     expect(api.calls('POST checkout/orders'), isEmpty);
@@ -164,11 +177,8 @@ void main() {
     api.on('POST checkout/buyer', {'message': 'Invalid', 'code': 'validation_failed', 'errors': {'email': ['Please use a real email address.']}}, status: 422);
     final container = await pumpTktApp(tester, api: api);
     await openCheckout(tester, container);
-    await tester.tap(find.byTooltip('Add one General ticket'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await addTicket(tester, 'Add one General ticket');
+    await continueBooking(tester);
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

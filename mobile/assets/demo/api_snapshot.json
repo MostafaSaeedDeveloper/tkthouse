@@ -1,1 +1,2405 @@
-{"GET events?when=upcoming&page=1&per_page=12":{"data":[{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","timezone":"Africa/Cairo","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg","banner_image_url":null,"price_from":{"amount":"850.00","currency":"EGP"}},{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","timezone":"Africa/Cairo","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg","banner_image_url":null,"price_from":{"amount":"1200.00","currency":"EGP"}},{"id":3,"slug":"neon-garden-live","name":"Neon Garden Live","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-01-18","start_time":"21:00","ends_on":null,"date_label":"18, January 2027","timezone":"Africa/Cairo","location":"Demo Gardens, Zamalek","cover_image_url":"demo-asset:poster3.jpg","banner_image_url":null,"price_from":{"amount":"500.00","currency":"EGP"}},{"id":4,"slug":"rooftop-lab-vol-3","name":"Rooftop Lab Vol. 3","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-02-02","start_time":"21:00","ends_on":null,"date_label":"2, February 2027","timezone":"Africa/Cairo","location":"Sample Rooftop, Downtown","cover_image_url":"demo-asset:poster4.jpg","banner_image_url":null,"price_from":{"amount":"400.00","currency":"EGP"}}],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":1,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":4,"total":4}},"GET events?when=previous&page=1&per_page=12":{"data":[{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","is_bookable":false,"is_sold_out":false,"starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","timezone":"Africa/Cairo","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg","banner_image_url":null,"price_from":null}],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":1,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":1,"total":1}},"GET events/featured":{"data":[{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","timezone":"Africa/Cairo","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg","banner_image_url":null,"price_from":{"amount":"850.00","currency":"EGP"}},{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","timezone":"Africa/Cairo","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg","banner_image_url":null,"price_from":{"amount":"1200.00","currency":"EGP"}},{"id":3,"slug":"neon-garden-live","name":"Neon Garden Live","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-01-18","start_time":"21:00","ends_on":null,"date_label":"18, January 2027","timezone":"Africa/Cairo","location":"Demo Gardens, Zamalek","cover_image_url":"demo-asset:poster3.jpg","banner_image_url":null,"price_from":{"amount":"500.00","currency":"EGP"}}]},"GET events/autumn-warehouse-past":{"data":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","is_bookable":false,"is_sold_out":false,"starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","timezone":"Africa/Cairo","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg","banner_image_url":null,"price_from":null,"description_html":"<p>Past synthetic event.</p>","description_text":"Past synthetic event.","house_rules":[],"map_url":null,"venue_map_url":null,"requires_booking_approval":false,"gallery":[],"lineup":[],"ticket_types":[{"id":10,"name":"Entry","label":null,"description":null,"color":"#0d6efd","status":"sold_out","is_available":false,"price":{"amount":"300.00","currency":"EGP"},"current_price":{"amount":"300.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":4,"step":1}}],"fees":[],"share_url":null}},"GET events/desert-sunrise-sessions":{"data":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","timezone":"Africa/Cairo","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg","banner_image_url":null,"price_from":{"amount":"1200.00","currency":"EGP"},"description_html":"<p>A synthetic demo event used only for local app screenshots. No real performers, prices or venues.</p>","description_text":"A synthetic demo event used only for local app screenshots. No real performers, prices or venues.","house_rules":["21+ only","Valid ID required at the door","No re-entry"],"map_url":null,"venue_map_url":null,"requires_booking_approval":false,"gallery":[],"lineup":[{"id":4,"artist_name":"DJ Placeholder","image_url":null,"instagram":null,"performance_date":null,"performance_time":"22:00"},{"id":5,"artist_name":"Sample Collective","image_url":null,"instagram":null,"performance_date":null,"performance_time":"23:00"},{"id":6,"artist_name":"Test Pattern","image_url":null,"instagram":null,"performance_date":null,"performance_time":"24:00"}],"ticket_types":[{"id":5,"name":"Day Pass","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"1200.00","currency":"EGP"},"current_price":{"amount":"1200.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}},{"id":6,"name":"Camping Pass","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"2500.00","currency":"EGP"},"current_price":{"amount":"2500.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}}],"fees":[{"name":"Service fee","type":"percentage","value":5,"description":null}],"share_url":null}},"GET events/midnight-frequencies":{"data":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","timezone":"Africa/Cairo","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg","banner_image_url":null,"price_from":{"amount":"850.00","currency":"EGP"},"description_html":"<p>A synthetic demo event used only for local app screenshots. No real performers, prices or venues.</p>","description_text":"A synthetic demo event used only for local app screenshots. No real performers, prices or venues.","house_rules":["21+ only","Valid ID required at the door","No re-entry"],"map_url":null,"venue_map_url":null,"requires_booking_approval":false,"gallery":[],"lineup":[{"id":1,"artist_name":"DJ Placeholder","image_url":null,"instagram":null,"performance_date":null,"performance_time":"22:00"},{"id":2,"artist_name":"Sample Collective","image_url":null,"instagram":null,"performance_date":null,"performance_time":"23:00"},{"id":3,"artist_name":"Test Pattern","image_url":null,"instagram":null,"performance_date":null,"performance_time":"24:00"}],"ticket_types":[{"id":2,"name":"General Admission","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"850.00","currency":"EGP"},"current_price":{"amount":"850.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}},{"id":4,"name":"Couple Pass","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"1500.00","currency":"EGP"},"current_price":{"amount":"1500.00","currency":"EGP"},"discount":null,"is_couple":true,"gender":null,"quantity":{"min":2,"max":2,"step":2}},{"id":3,"name":"VIP","label":null,"description":"Fast-track entry and lounge access (demo).","color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"1800.00","currency":"EGP"},"current_price":{"amount":"1800.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}},{"id":1,"name":"Early Bird","label":null,"description":null,"color":"#0d6efd","status":"sold_out","is_available":false,"price":{"amount":"650.00","currency":"EGP"},"current_price":{"amount":"650.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}}],"fees":[{"name":"Service fee","type":"percentage","value":5,"description":null}],"share_url":null}},"GET events/neon-garden-live":{"data":{"id":3,"slug":"neon-garden-live","name":"Neon Garden Live","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-01-18","start_time":"21:00","ends_on":null,"date_label":"18, January 2027","timezone":"Africa/Cairo","location":"Demo Gardens, Zamalek","cover_image_url":"demo-asset:poster3.jpg","banner_image_url":null,"price_from":{"amount":"500.00","currency":"EGP"},"description_html":"<p>A synthetic demo event used only for local app screenshots. No real performers, prices or venues.</p>","description_text":"A synthetic demo event used only for local app screenshots. No real performers, prices or venues.","house_rules":["21+ only","Valid ID required at the door","No re-entry"],"map_url":null,"venue_map_url":null,"requires_booking_approval":false,"gallery":[],"lineup":[{"id":7,"artist_name":"DJ Placeholder","image_url":null,"instagram":null,"performance_date":null,"performance_time":"22:00"},{"id":8,"artist_name":"Sample Collective","image_url":null,"instagram":null,"performance_date":null,"performance_time":"23:00"},{"id":9,"artist_name":"Test Pattern","image_url":null,"instagram":null,"performance_date":null,"performance_time":"24:00"}],"ticket_types":[{"id":7,"name":"Standing","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"500.00","currency":"EGP"},"current_price":{"amount":"500.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}},{"id":8,"name":"Backstage","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"2200.00","currency":"EGP"},"current_price":{"amount":"2200.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}}],"fees":[{"name":"Service fee","type":"percentage","value":5,"description":null}],"share_url":null}},"GET events/rooftop-lab-vol-3":{"data":{"id":4,"slug":"rooftop-lab-vol-3","name":"Rooftop Lab Vol. 3","status":"upcoming","is_bookable":true,"is_sold_out":false,"starts_on":"2027-02-02","start_time":"21:00","ends_on":null,"date_label":"2, February 2027","timezone":"Africa/Cairo","location":"Sample Rooftop, Downtown","cover_image_url":"demo-asset:poster4.jpg","banner_image_url":null,"price_from":{"amount":"400.00","currency":"EGP"},"description_html":"<p>A synthetic demo event used only for local app screenshots. No real performers, prices or venues.</p>","description_text":"A synthetic demo event used only for local app screenshots. No real performers, prices or venues.","house_rules":["21+ only","Valid ID required at the door","No re-entry"],"map_url":null,"venue_map_url":null,"requires_booking_approval":false,"gallery":[],"lineup":[{"id":10,"artist_name":"DJ Placeholder","image_url":null,"instagram":null,"performance_date":null,"performance_time":"22:00"},{"id":11,"artist_name":"Sample Collective","image_url":null,"instagram":null,"performance_date":null,"performance_time":"23:00"},{"id":12,"artist_name":"Test Pattern","image_url":null,"instagram":null,"performance_date":null,"performance_time":"24:00"}],"ticket_types":[{"id":9,"name":"Entry","label":null,"description":null,"color":"#0d6efd","status":"available","is_available":true,"price":{"amount":"400.00","currency":"EGP"},"current_price":{"amount":"400.00","currency":"EGP"},"discount":null,"is_couple":false,"gender":null,"quantity":{"min":1,"max":6,"step":1}}],"fees":[{"name":"Service fee","type":"percentage","value":5,"description":null}],"share_url":null}},"GET me":{"data":{"id":1,"name":"Demo Customer","email":"demo.customer@example.test","phone":"+201000000001","email_verified":false,"has_password":true,"avatar_url":null,"created_at":"2026-12-09T05:55:52+02:00","stats":{"orders":4,"tickets":4}}},"GET me/orders?status=all&page=1":{"data":[{"order_number":"1852301635","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:57+02:00","paid_at":"2026-12-09T05:55:57+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"tickets_count":1,"people_count":1,"total":{"amount":"315.00","currency":"EGP"}},{"order_number":"7511662908","status":"canceled","status_label":"Canceled","status_variant":"danger","payment_status":{"label":"Not paid","variant":"default"},"placed_at":"2026-12-09T05:55:57+02:00","paid_at":null,"payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":3,"slug":"neon-garden-live","name":"Neon Garden Live","status":"upcoming","starts_on":"2027-01-18","start_time":"21:00","ends_on":null,"date_label":"18, January 2027","location":"Demo Gardens, Zamalek","cover_image_url":"demo-asset:poster3.jpg"},"tickets_count":0,"people_count":3,"total":{"amount":"1575.00","currency":"EGP"}},{"order_number":"1096342590","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:55+02:00","paid_at":"2026-12-09T05:55:55+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"tickets_count":1,"people_count":1,"total":{"amount":"1008.00","currency":"EGP"}},{"order_number":"6917910333","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:52+02:00","paid_at":"2026-12-09T05:55:52+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"tickets_count":2,"people_count":2,"total":{"amount":"3780.00","currency":"EGP"}}],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":1,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":4,"total":4}},"GET me/orders?status=paid&page=1":{"data":[{"order_number":"1852301635","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:57+02:00","paid_at":"2026-12-09T05:55:57+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"tickets_count":1,"people_count":1,"total":{"amount":"315.00","currency":"EGP"}},{"order_number":"1096342590","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:55+02:00","paid_at":"2026-12-09T05:55:55+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"tickets_count":1,"people_count":1,"total":{"amount":"1008.00","currency":"EGP"}},{"order_number":"6917910333","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:52+02:00","paid_at":"2026-12-09T05:55:52+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"tickets_count":2,"people_count":2,"total":{"amount":"3780.00","currency":"EGP"}}],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":1,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":3,"total":3}},"GET me/orders?status=pending&page=1":{"data":[],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":null,"total":0}},"GET me/orders?status=failed&page=1":{"data":[],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":null,"total":0}},"GET me/orders?status=canceled&page=1":{"data":[{"order_number":"7511662908","status":"canceled","status_label":"Canceled","status_variant":"danger","payment_status":{"label":"Not paid","variant":"default"},"placed_at":"2026-12-09T05:55:57+02:00","paid_at":null,"payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":3,"slug":"neon-garden-live","name":"Neon Garden Live","status":"upcoming","starts_on":"2027-01-18","start_time":"21:00","ends_on":null,"date_label":"18, January 2027","location":"Demo Gardens, Zamalek","cover_image_url":"demo-asset:poster3.jpg"},"tickets_count":0,"people_count":3,"total":{"amount":"1575.00","currency":"EGP"}}],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":1,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":1,"total":1}},"GET me/orders?status=refunded&page=1":{"data":[],"links":{"first":null,"last":null,"prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","page":null,"active":false},{"url":null,"label":"1","page":1,"active":true},{"url":null,"label":"Next &raquo;","page":null,"active":false}],"path":null,"per_page":12,"to":null,"total":0}},"GET me/orders/1852301635":{"data":{"order_number":"1852301635","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:57+02:00","paid_at":"2026-12-09T05:55:57+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"tickets_count":1,"people_count":1,"total":{"amount":"315.00","currency":"EGP"},"pricing":{"subtotal":{"amount":"300.00","currency":"EGP"},"discount":null,"promo_code":null,"fees":[{"name":"Fees","amount":{"amount":"15.00","currency":"EGP"},"derived":true}],"total":{"amount":"315.00","currency":"EGP"}},"payment_method":"Card (test simulator)","items":[{"ticket_type":"Entry","quantity":1,"unit_price":{"amount":"300.00","currency":"EGP"},"line_total":{"amount":"300.00","currency":"EGP"},"holder":{"name":"Demo Customer","email":"demo.customer@example.test","phone":"+201000000002"}}],"tickets":[{"id":"b1dda46c-ecd2-48ca-9082-a9353f5a4131","ticket_type":"Entry","holder_name":"Demo Customer","status":"event_ended","checked_in_at":null,"relationship":["buyer"],"order_number":"1852301635","price":{"amount":"300.00","currency":"EGP"},"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:57+02:00"}],"invoice_available":true}},"GET me/orders/7511662908":{"data":{"order_number":"7511662908","status":"canceled","status_label":"Canceled","status_variant":"danger","payment_status":{"label":"Not paid","variant":"default"},"placed_at":"2026-12-09T05:55:57+02:00","paid_at":null,"payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":3,"slug":"neon-garden-live","name":"Neon Garden Live","status":"upcoming","starts_on":"2027-01-18","start_time":"21:00","ends_on":null,"date_label":"18, January 2027","location":"Demo Gardens, Zamalek","cover_image_url":"demo-asset:poster3.jpg"},"tickets_count":0,"people_count":3,"total":{"amount":"1575.00","currency":"EGP"},"pricing":{"subtotal":{"amount":"1500.00","currency":"EGP"},"discount":null,"promo_code":null,"fees":[{"name":"Fees","amount":{"amount":"75.00","currency":"EGP"},"derived":true}],"total":{"amount":"1575.00","currency":"EGP"}},"payment_method":"Card (test simulator)","items":[{"ticket_type":"Standing","quantity":1,"unit_price":{"amount":"500.00","currency":"EGP"},"line_total":{"amount":"500.00","currency":"EGP"},"holder":{"name":"Demo Customer","email":"demo.customer@example.test","phone":"+201000000002"}},{"ticket_type":"Standing","quantity":1,"unit_price":{"amount":"500.00","currency":"EGP"},"line_total":{"amount":"500.00","currency":"EGP"},"holder":{"name":"Sample Friend","email":"guest1@example.test","phone":"+201000000003"}},{"ticket_type":"Standing","quantity":1,"unit_price":{"amount":"500.00","currency":"EGP"},"line_total":{"amount":"500.00","currency":"EGP"},"holder":{"name":"Test Guest","email":"guest2@example.test","phone":"+201000000004"}}],"tickets":[],"invoice_available":false}},"GET me/orders/1096342590":{"data":{"order_number":"1096342590","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:55+02:00","paid_at":"2026-12-09T05:55:55+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"tickets_count":1,"people_count":1,"total":{"amount":"1008.00","currency":"EGP"},"pricing":{"subtotal":{"amount":"960.00","currency":"EGP"},"discount":null,"promo_code":null,"fees":[{"name":"Fees","amount":{"amount":"48.00","currency":"EGP"},"derived":true}],"total":{"amount":"1008.00","currency":"EGP"}},"payment_method":"Card (test simulator)","items":[{"ticket_type":"Day Pass","quantity":1,"unit_price":{"amount":"960.00","currency":"EGP"},"line_total":{"amount":"960.00","currency":"EGP"},"holder":{"name":"Demo Customer","email":"demo.customer@example.test","phone":"+201000000002"}}],"tickets":[{"id":"776b9258-913c-480a-bcf1-95f94676f501","ticket_type":"Day Pass","holder_name":"Demo Customer","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"1096342590","price":{"amount":"960.00","currency":"EGP"},"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:55+02:00"}],"invoice_available":true}},"GET me/orders/6917910333":{"data":{"order_number":"6917910333","status":"paid","status_label":"Paid","status_variant":"success","payment_status":{"label":"Paid","variant":"success"},"placed_at":"2026-12-09T05:55:52+02:00","paid_at":"2026-12-09T05:55:52+02:00","payment_deadline_at":null,"payment_overdue":false,"can_pay":false,"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"tickets_count":2,"people_count":2,"total":{"amount":"3780.00","currency":"EGP"},"pricing":{"subtotal":{"amount":"3600.00","currency":"EGP"},"discount":null,"promo_code":null,"fees":[{"name":"Fees","amount":{"amount":"180.00","currency":"EGP"},"derived":true}],"total":{"amount":"3780.00","currency":"EGP"}},"payment_method":"Card (test simulator)","items":[{"ticket_type":"VIP","quantity":1,"unit_price":{"amount":"1800.00","currency":"EGP"},"line_total":{"amount":"1800.00","currency":"EGP"},"holder":{"name":"Demo Customer","email":"demo.customer@example.test","phone":"+201000000002"}},{"ticket_type":"VIP","quantity":1,"unit_price":{"amount":"1800.00","currency":"EGP"},"line_total":{"amount":"1800.00","currency":"EGP"},"holder":{"name":"Sample Friend","email":"guest1@example.test","phone":"+201000000003"}}],"tickets":[{"id":"842b5ea8-75e5-4570-a2d7-824c82674c8d","ticket_type":"VIP","holder_name":"Demo Customer","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:52+02:00"},{"id":"25ad77ed-403b-4ae7-b7bf-91101e8fdfe4","ticket_type":"VIP","holder_name":"Sample Friend","status":"used","checked_in_at":"2026-12-09T05:55:58+02:00","relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"unavailable","reason":"used","available_at":null},"issued_at":"2026-12-09T05:55:52+02:00"}],"invoice_available":true}},"GET me/tickets?when=upcoming":{"data":[{"id":"776b9258-913c-480a-bcf1-95f94676f501","ticket_type":"Day Pass","holder_name":"Demo Customer","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"1096342590","price":{"amount":"960.00","currency":"EGP"},"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:55+02:00"},{"id":"25ad77ed-403b-4ae7-b7bf-91101e8fdfe4","ticket_type":"VIP","holder_name":"Sample Friend","status":"used","checked_in_at":"2026-12-09T05:55:58+02:00","relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"unavailable","reason":"used","available_at":null},"issued_at":"2026-12-09T05:55:52+02:00"},{"id":"842b5ea8-75e5-4570-a2d7-824c82674c8d","ticket_type":"VIP","holder_name":"Demo Customer","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:52+02:00"}],"meta":{"total":3,"when":"upcoming"}},"GET me/tickets?when=past":{"data":[{"id":"b1dda46c-ecd2-48ca-9082-a9353f5a4131","ticket_type":"Entry","holder_name":"Demo Customer","status":"event_ended","checked_in_at":null,"relationship":["buyer"],"order_number":"1852301635","price":{"amount":"300.00","currency":"EGP"},"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:57+02:00"}],"meta":{"total":1,"when":"past"}},"GET me/tickets?when=all":{"data":[{"id":"b1dda46c-ecd2-48ca-9082-a9353f5a4131","ticket_type":"Entry","holder_name":"Demo Customer","status":"event_ended","checked_in_at":null,"relationship":["buyer"],"order_number":"1852301635","price":{"amount":"300.00","currency":"EGP"},"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:57+02:00"},{"id":"776b9258-913c-480a-bcf1-95f94676f501","ticket_type":"Day Pass","holder_name":"Demo Customer","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"1096342590","price":{"amount":"960.00","currency":"EGP"},"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:55+02:00"},{"id":"25ad77ed-403b-4ae7-b7bf-91101e8fdfe4","ticket_type":"VIP","holder_name":"Sample Friend","status":"used","checked_in_at":"2026-12-09T05:55:58+02:00","relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"unavailable","reason":"used","available_at":null},"issued_at":"2026-12-09T05:55:52+02:00"},{"id":"842b5ea8-75e5-4570-a2d7-824c82674c8d","ticket_type":"VIP","holder_name":"Demo Customer","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"visible","reason":null,"available_at":null},"issued_at":"2026-12-09T05:55:52+02:00"}],"meta":{"total":4,"when":"all"}},"GET me/tickets/b1dda46c-ecd2-48ca-9082-a9353f5a4131":{"data":{"id":"b1dda46c-ecd2-48ca-9082-a9353f5a4131","ticket_type":"Entry","holder_name":"Demo Customer","holder_email":"demo.customer@example.test","status":"event_ended","checked_in_at":null,"relationship":["buyer"],"order_number":"1852301635","price":{"amount":"300.00","currency":"EGP"},"event":{"id":5,"slug":"autumn-warehouse-past","name":"Autumn Warehouse (Past)","status":"ended","starts_on":"2026-11-09","start_time":"22:00","ends_on":null,"date_label":"9, November 2026","location":"Old Depot, Giza","cover_image_url":"demo-asset:poster5.jpg"},"qr":{"state":"visible","reason":null,"available_at":null,"payload":"DEMO-NOT-VALID-0001","format":"qr_code"},"issued_at":"2026-12-09T05:55:57+02:00"}},"GET me/tickets/776b9258-913c-480a-bcf1-95f94676f501":{"data":{"id":"776b9258-913c-480a-bcf1-95f94676f501","ticket_type":"Day Pass","holder_name":"Demo Customer","holder_email":"demo.customer@example.test","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"1096342590","price":{"amount":"960.00","currency":"EGP"},"event":{"id":2,"slug":"desert-sunrise-sessions","name":"Desert Sunrise Sessions","status":"upcoming","starts_on":"2027-01-04","start_time":"21:00","ends_on":null,"date_label":"4, January 2027","location":"Test Dunes Camp, Sokhna","cover_image_url":"demo-asset:poster2.jpg"},"qr":{"state":"visible","reason":null,"available_at":null,"payload":"DEMO-NOT-VALID-0002","format":"qr_code"},"issued_at":"2026-12-09T05:55:55+02:00"}},"GET me/tickets/25ad77ed-403b-4ae7-b7bf-91101e8fdfe4":{"data":{"id":"25ad77ed-403b-4ae7-b7bf-91101e8fdfe4","ticket_type":"VIP","holder_name":"Sample Friend","holder_email":"guest1@example.test","status":"used","checked_in_at":"2026-12-09T05:55:58+02:00","relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"unavailable","reason":"used","available_at":null,"payload":null,"format":"qr_code"},"issued_at":"2026-12-09T05:55:52+02:00"}},"GET me/tickets/842b5ea8-75e5-4570-a2d7-824c82674c8d":{"data":{"id":"842b5ea8-75e5-4570-a2d7-824c82674c8d","ticket_type":"VIP","holder_name":"Demo Customer","holder_email":"demo.customer@example.test","status":"valid","checked_in_at":null,"relationship":["buyer"],"order_number":"6917910333","price":{"amount":"1800.00","currency":"EGP"},"event":{"id":1,"slug":"midnight-frequencies","name":"Midnight Frequencies","status":"upcoming","starts_on":"2026-12-21","start_time":"21:00","ends_on":null,"date_label":"21, December 2026","location":"Synthetic Arena, New Cairo","cover_image_url":"demo-asset:poster1.jpg"},"qr":{"state":"visible","reason":null,"available_at":null,"payload":"DEMO-NOT-VALID-0003","format":"qr_code"},"issued_at":"2026-12-09T05:55:52+02:00"}}}
+{
+ "GET events/demo-other-land-a-fracture-festival": {
+  "data": {
+   "id": 900001,
+   "slug": "demo-other-land-a-fracture-festival",
+   "name": "OTHER LAND — A FRACTURE FESTIVAL",
+   "status": "upcoming",
+   "is_bookable": true,
+   "is_sold_out": false,
+   "starts_on": "2026-12-31",
+   "start_time": "20:00",
+   "ends_on": "2027-01-01",
+   "date_label": "31 December 2026 - 1 January 2027",
+   "timezone": "Africa/Cairo",
+   "location": "Le Lac Du Caire, Cairo, Egypt",
+   "cover_image_url": "demo-asset:other-land.jpg",
+   "banner_image_url": null,
+   "price_from": {
+    "amount": "1700.00",
+    "currency": "EGP"
+   },
+   "description_html": "<p>OTHER LAND — A FRACTURE FESTIVAL</p><p>Two Days. One Destination. Another World.</p><p>This New Year’s weekend, FRACTURE invites you to escape reality and enter OTHER LAND — an extraordinary two-day electronic music festival where music, art, and imagination collide.</p><p>Set against the stunning waterfront of Le Lac Du Caire, OTHER LAND brings together powerful electronic sounds, immersive stage designs, breathtaking visuals, and next-level production to create an experience beyond the ordinary.</p><p>As we say goodbye to 2026 and welcome 2027, prepare for two unforgettable days of music, energy, and connection in a world built to take you somewhere else.</p><p>This isn’t just another festival. It’s a journey into another dimension.</p><p>December 31, 2026 – January 1, 2027</p><p>Le Lac Du Caire, Cairo, Egypt</p><p>FRACTURE PRESENTS: OTHER LAND</p><p>Leave reality behind. Enter OTHER LAND.</p>",
+   "description_text": "OTHER LAND — A FRACTURE FESTIVAL\nTwo Days. One Destination. Another World.\nThis New Year’s weekend, FRACTURE invites you to escape reality and enter OTHER LAND — an extraordinary two-day electronic music festival where music, art, and imagination collide.\nSet against the stunning waterfront of Le Lac Du Caire, OTHER LAND brings together powerful electronic sounds, immersive stage designs, breathtaking visuals, and next-level production to create an experience beyond the ordinary.\nAs we say goodbye to 2026 and welcome 2027, prepare for two unforgettable days of music, energy, and connection in a world built to take you somewhere else.\nThis isn’t just another festival. It’s a journey into another dimension.\nDecember 31, 2026 – January 1, 2027\nLe Lac Du Caire, Cairo, Egypt\nFRACTURE PRESENTS: OTHER LAND\nLeave reality behind. Enter OTHER LAND.",
+   "house_rules": [
+    "TICKET CATEGORIES: Entry is permitted for individual female guests, individual male guests, and couples according to their purchased ticket category.",
+    "COUPLES TICKETS: Couples tickets are valid for two attendees and require both guests to enter together.",
+    "VALID ID REQUIRED: All attendees must present a valid original national ID or passport.",
+    "TICKET VALIDITY: Day 01 Pass is valid for December 31, Day 02 Pass for January 1, and 2 Days Pass for both days.",
+    "NO REFUNDS OR TRANSFERS: All ticket purchases are final and non-transferable.",
+    "NO OUTSIDE FOOD OR DRINKS: Outside food and beverages are not permitted.",
+    "PROHIBITED ITEMS: Weapons, illegal substances, fireworks, and dangerous items are strictly prohibited.",
+    "RESPECT EVERYONE: Harassment, violence, discrimination, and aggressive behavior will not be tolerated.",
+    "SECURITY CHECKS: All guests are subject to security screening.",
+    "BACKSTAGE ACCESS: Backstage areas are exclusively for valid Backstage Pass holders.",
+    "PERSONAL BELONGINGS: Guests are responsible for their belongings.",
+    "PHOTO & VIDEO: Event photography and videography will take place throughout the festival.",
+    "FOLLOW STAFF INSTRUCTIONS: All guests must comply with security and event management instructions."
+   ],
+   "map_url": null,
+   "venue_map_url": null,
+   "requires_booking_approval": false,
+   "gallery": [],
+   "lineup": [
+    {
+     "id": 9000011,
+     "artist_name": "S.A.B.R.I",
+     "image_url": null,
+     "instagram": "sabrimusic_org",
+     "performance_date": null,
+     "performance_time": null
+    },
+    {
+     "id": 9000012,
+     "artist_name": "RIKAYA",
+     "image_url": null,
+     "instagram": "rikayamusic",
+     "performance_date": null,
+     "performance_time": null
+    },
+    {
+     "id": 9000013,
+     "artist_name": "Space Motion",
+     "image_url": null,
+     "instagram": "spacemotionmusic",
+     "performance_date": null,
+     "performance_time": null
+    },
+    {
+     "id": 9000014,
+     "artist_name": "Woo York",
+     "image_url": null,
+     "instagram": "wooyorkmusic",
+     "performance_date": null,
+     "performance_time": null
+    },
+    {
+     "id": 9000015,
+     "artist_name": "Rafael Cerato",
+     "image_url": null,
+     "instagram": "rafaelcerato_ofc",
+     "performance_date": null,
+     "performance_time": null
+    }
+   ],
+   "ticket_types": [
+    {
+     "id": 910101,
+     "name": "Party animals  - 2 Days Pass",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910102,
+     "name": "VIP - 2 Days Pass",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910103,
+     "name": "Artist zone - 2 Days Pass",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "5000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "5000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910104,
+     "name": "Party animals - Day 01 Pass - 31 December",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910105,
+     "name": "VIP - Day 01 Pass - 31 December",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910106,
+     "name": "Artist zone - Day 01 Pass - 31 December",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "4500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "4500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910107,
+     "name": "Party animals - Day 02 Pass - 01 January",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910108,
+     "name": "VIP - Day 02 Pass - 01 January",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910109,
+     "name": "Artist zone - Day 02 Pass - 01 January",
+     "label": null,
+     "description": null,
+     "color": "#0d6efd",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910110,
+     "name": "CYBER MONDAY - Party animals - 2 Days Pass",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910111,
+     "name": "CYBER MONDAY - VIP - 2 Days Pass",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910112,
+     "name": "CYBER MONDAY - Artist zone - 2 Days Pass",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "5000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "4500.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910113,
+     "name": "CYBER MONDAY - Party animals - Day 01 Pass - 31 December",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2200.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910114,
+     "name": "CYBER MONDAY - VIP - Day 01 Pass - 31 December",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3200.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910115,
+     "name": "CYBER MONDAY - Artist zone - Day 01 Pass - 31 December",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "4500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "4200.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910116,
+     "name": "CYBER MONDAY - Party animals - Day 02 Pass - 01 January",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "1700.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910117,
+     "name": "CYBER MONDAY - VIP - Day 02 Pass - 01 January",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2700.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910118,
+     "name": "CYBER MONDAY - Artist zone - Day 02 Pass - 01 January",
+     "label": "CYBER MONDAY",
+     "description": null,
+     "color": "#ffc107",
+     "status": "available",
+     "is_available": true,
+     "price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3700.00",
+      "currency": "EGP"
+     },
+     "discount": {
+      "type": "fixed",
+      "label": null,
+      "ends_at": "2026-12-11T23:59:00+02:00"
+     },
+     "is_couple": false,
+     "gender": null,
+     "quantity": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+     }
+    },
+    {
+     "id": 910119,
+     "name": "Regular Female — Day 01 Pass — 31 December",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910120,
+     "name": "Regular Male — Day 01 Pass — 31 December",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "male",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910121,
+     "name": "Regular Couples — Day 01 Pass — 31 December",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910122,
+     "name": "Backstage Female — Day 01 Pass — 31 December",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910123,
+     "name": "Backstage Couples — Day 01 Pass — 31 December",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910124,
+     "name": "Regular Female — Day 02 Pass — 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910125,
+     "name": "Regular Male — Day 02 Pass — 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "male",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910126,
+     "name": "Regular Couples — Day 02 Pass — 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "1500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910127,
+     "name": "Backstage Female — Day 02 Pass — 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910128,
+     "name": "Backstage Couples — Day 02 Pass — 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910129,
+     "name": "Regular Female — 2 Days Pass — 31 December + 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910130,
+     "name": "Regular Couples — 2 Days Pass — 31 December 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910131,
+     "name": "Regular Male — 2 Days Pass — 31 December + 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "male",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910132,
+     "name": "Backstage Female — 2 Days Pass — 31 December + 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910133,
+     "name": "Backstage Couples — 2 Days Pass — 31 December 01 January",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910134,
+     "name": "Regular Female — Day 01 Pass — 31 December — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910135,
+     "name": "Regular Male — Day 01 Pass — 31 December — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "male",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910136,
+     "name": "Regular Couples — Day 01 Pass — 31 December — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910137,
+     "name": "Backstage Female — Day 01 Pass — 31 December — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910138,
+     "name": "Backstage Couples — Day 01 Pass — 31 December — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910139,
+     "name": "Regular Female — Day 02 Pass — 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910140,
+     "name": "Regular Male — Day 02 Pass — 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "male",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910141,
+     "name": "Regular Couples — Day 02 Pass — 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910142,
+     "name": "Backstage Female — Day 02 Pass — 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910143,
+     "name": "Backstage Couples — Day 02 Pass — 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3000.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910144,
+     "name": "Regular Female — 2 Days Pass — 31 December + 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910145,
+     "name": "Regular Couples — 2 Days Pass — 31 December 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    },
+    {
+     "id": 910146,
+     "name": "Regular Male — 2 Days Pass — 31 December + 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "male",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910147,
+     "name": "Backstage Female — 2 Days Pass — 31 December + 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": false,
+     "gender": "female",
+     "quantity": {
+      "min": 1,
+      "max": 0,
+      "step": 1
+     }
+    },
+    {
+     "id": 910148,
+     "name": "Backstage Couples — 2 Days Pass — 31 December 01 January — Wave 2",
+     "label": null,
+     "description": null,
+     "color": "#6c757d",
+     "status": "sold_out",
+     "is_available": false,
+     "price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "current_price": {
+      "amount": "3500.00",
+      "currency": "EGP"
+     },
+     "discount": null,
+     "is_couple": true,
+     "gender": null,
+     "quantity": {
+      "min": 2,
+      "max": 0,
+      "step": 2
+     }
+    }
+   ],
+   "fees": [],
+   "share_url": null
+  }
+ },
+ "GET events/demo-fracture-presents-goom-gum": {
+  "data": {
+   "id": 900002,
+   "slug": "demo-fracture-presents-goom-gum",
+   "name": "Fracture Presents: Goom Gum",
+   "status": "ended",
+   "is_bookable": false,
+   "is_sold_out": false,
+   "starts_on": "2026-11-19",
+   "start_time": "21:00",
+   "ends_on": null,
+   "date_label": "19, November 2026",
+   "timezone": "Africa/Cairo",
+   "location": "The Village, Cairo",
+   "cover_image_url": "demo-asset:goom-gum.jpg",
+   "banner_image_url": null,
+   "price_from": null,
+   "description_html": "<p>FRACTURE PRESENTS GOOM GUM — NOVEMBER 19 🔴</p><p>Cairo, get ready for another unforgettable Fracture experience.</p><p>GOOM GUM</p><p>S.A.B.R.I</p><p>RIKAYA</p><p>On November 19, Fracture takes over The Village for a night of powerful music, immersive visuals, electrifying sound, and next-level production.</p><p>Expect an atmosphere designed to pull you into the music, with stunning lights, captivating visuals, and an experience that goes beyond the ordinary.</p><p>A new night.</p><p>A new energy.</p><p>The Fracture experience.</p><p>📍 The Village, Cairo, Egypt</p><p>📅 Thursday, November 19, 2026</p><p>🎟️ Tickets via Tkthouse</p><p>Presented by FRACTURE.</p>",
+   "description_text": "FRACTURE PRESENTS GOOM GUM — NOVEMBER 19 🔴\nCairo, get ready for another unforgettable Fracture experience.\nGOOM GUM\nS.A.B.R.I\nRIKAYA\nOn November 19, Fracture takes over The Village for a night of powerful music, immersive visuals, electrifying sound, and next-level production.\nExpect an atmosphere designed to pull you into the music, with stunning lights, captivating visuals, and an experience that goes beyond the ordinary.\nA new night.\nA new energy.\nThe Fracture experience.\n📍 The Village, Cairo, Egypt\n📅 Thursday, November 19, 2026\n🎟️ Tickets via Tkthouse\nPresented by FRACTURE.",
+   "house_rules": [
+    "Entry is subject to door selection and event management approval.",
+    "Tickets are non-refundable.",
+    "Original ID is required at the door.",
+    "No entry for guests under 21.",
+    "No outside food or drinks allowed.",
+    "No weapons, illegal substances, or dangerous items allowed.",
+    "Respect the venue, staff, artists, and other guests.",
+    "Harassment, violence, or inappropriate behavior will not be tolerated.",
+    "Event management reserves the right to refuse entry or remove anyone violating the rules.",
+    "Photos and videos may be taken during the event for promotional use.",
+    "Wristbands must be worn at all times.",
+    "Lost or damaged wristbands will not be replaced.",
+    "Re-entry is not guaranteed unless approved by event management."
+   ],
+   "map_url": null,
+   "venue_map_url": null,
+   "requires_booking_approval": false,
+   "gallery": [],
+   "lineup": [],
+   "ticket_types": [],
+   "fees": [],
+   "share_url": null
+  }
+ },
+ "GET events/demo-fracture-agents-of-time": {
+  "data": {
+   "id": 900003,
+   "slug": "demo-fracture-agents-of-time",
+   "name": "Fracture : Agents of Time, S.A.B.R.I B2B RIKAYA, GALAL, NEBS JACK, DE FUNK, GENMO",
+   "status": "ended",
+   "is_bookable": false,
+   "is_sold_out": false,
+   "starts_on": "2026-10-31",
+   "start_time": "21:00",
+   "ends_on": null,
+   "date_label": "31, October 2026",
+   "timezone": "Africa/Cairo",
+   "location": "The Village, Cairo",
+   "cover_image_url": "demo-asset:agents-of-time.jpg",
+   "banner_image_url": null,
+   "price_from": null,
+   "description_html": "<p>Venue Update: The Village, Cairo</p><p>FRACTURE HALLOWEEN — OCTOBER 31 🎃</p><p>This Halloween, Fracture transforms Cairo into another world.</p><p>AGENTS OF TIME</p><p>S.A.B.R.I B2B RIKAYA</p><p>NEBS JACK</p><p>DE FUNK</p><p>GENMO</p><p>GALAL</p><p>This time, expect more than music.</p><p>A fully immersive stage built exclusively for Halloween, surrounded by next-level production, powerful sound, lights, visuals and special effects designed to make you feel inside the show — not in front of it.</p><p>A completely new setup.</p><p>A completely new Fracture experience.</p><p>Our biggest transformation yet.</p><p>Sponsored by Ain El Hayat Resort</p><p>📍The Village, Cairo</p><p>📅 OCTOBER 31</p>",
+   "description_text": "Venue Update: The Village, Cairo\nFRACTURE HALLOWEEN — OCTOBER 31 🎃\nThis Halloween, Fracture transforms Cairo into another world.\nAGENTS OF TIME\nS.A.B.R.I B2B RIKAYA\nNEBS JACK\nDE FUNK\nGENMO\nGALAL\nThis time, expect more than music.\nA fully immersive stage built exclusively for Halloween, surrounded by next-level production, powerful sound, lights, visuals and special effects designed to make you feel inside the show — not in front of it.\nA completely new setup.\nA completely new Fracture experience.\nOur biggest transformation yet.\nSponsored by Ain El Hayat Resort\n📍The Village, Cairo\n📅 OCTOBER 31",
+   "house_rules": [
+    "Entry is subject to door selection and event management approval.",
+    "Tickets are non-refundable.",
+    "Original ID is required at the door.",
+    "No entry for guests under 21.",
+    "No outside food or drinks allowed.",
+    "No weapons, illegal substances, or dangerous items allowed.",
+    "Respect the venue, staff, artists, and other guests.",
+    "Harassment, violence, or inappropriate behavior will not be tolerated.",
+    "Event management reserves the right to refuse entry or remove anyone violating the rules.",
+    "Photos and videos may be taken during the event for promotional use.",
+    "Wristbands must be worn at all times.",
+    "Lost or damaged wristbands will not be replaced.",
+    "Re-entry is not guaranteed unless approved by event management."
+   ],
+   "map_url": null,
+   "venue_map_url": null,
+   "requires_booking_approval": false,
+   "gallery": [],
+   "lineup": [],
+   "ticket_types": [],
+   "fees": [],
+   "share_url": null
+  }
+ },
+ "GET events?when=upcoming&page=1&per_page=12": {
+  "data": [
+   {
+    "id": 900001,
+    "slug": "demo-other-land-a-fracture-festival",
+    "name": "OTHER LAND — A FRACTURE FESTIVAL",
+    "status": "upcoming",
+    "is_bookable": true,
+    "is_sold_out": false,
+    "starts_on": "2026-12-31",
+    "start_time": "20:00",
+    "ends_on": "2027-01-01",
+    "date_label": "31 December 2026 - 1 January 2027",
+    "timezone": "Africa/Cairo",
+    "location": "Le Lac Du Caire, Cairo, Egypt",
+    "cover_image_url": "demo-asset:other-land.jpg",
+    "banner_image_url": null,
+    "price_from": {
+     "amount": "1700.00",
+     "currency": "EGP"
+    }
+   }
+  ],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": 1,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": 1,
+   "total": 1
+  }
+ },
+ "GET events?when=previous&page=1&per_page=12": {
+  "data": [
+   {
+    "id": 900002,
+    "slug": "demo-fracture-presents-goom-gum",
+    "name": "Fracture Presents: Goom Gum",
+    "status": "ended",
+    "is_bookable": false,
+    "is_sold_out": false,
+    "starts_on": "2026-11-19",
+    "start_time": "21:00",
+    "ends_on": null,
+    "date_label": "19, November 2026",
+    "timezone": "Africa/Cairo",
+    "location": "The Village, Cairo",
+    "cover_image_url": "demo-asset:goom-gum.jpg",
+    "banner_image_url": null,
+    "price_from": null
+   },
+   {
+    "id": 900003,
+    "slug": "demo-fracture-agents-of-time",
+    "name": "Fracture : Agents of Time, S.A.B.R.I B2B RIKAYA, GALAL, NEBS JACK, DE FUNK, GENMO",
+    "status": "ended",
+    "is_bookable": false,
+    "is_sold_out": false,
+    "starts_on": "2026-10-31",
+    "start_time": "21:00",
+    "ends_on": null,
+    "date_label": "31, October 2026",
+    "timezone": "Africa/Cairo",
+    "location": "The Village, Cairo",
+    "cover_image_url": "demo-asset:agents-of-time.jpg",
+    "banner_image_url": null,
+    "price_from": null
+   }
+  ],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": 1,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": 2,
+   "total": 2
+  }
+ },
+ "GET events/featured": {
+  "data": [
+   {
+    "id": 900001,
+    "slug": "demo-other-land-a-fracture-festival",
+    "name": "OTHER LAND — A FRACTURE FESTIVAL",
+    "status": "upcoming",
+    "is_bookable": true,
+    "is_sold_out": false,
+    "starts_on": "2026-12-31",
+    "start_time": "20:00",
+    "ends_on": "2027-01-01",
+    "date_label": "31 December 2026 - 1 January 2027",
+    "timezone": "Africa/Cairo",
+    "location": "Le Lac Du Caire, Cairo, Egypt",
+    "cover_image_url": "demo-asset:other-land.jpg",
+    "banner_image_url": null,
+    "price_from": {
+     "amount": "1700.00",
+     "currency": "EGP"
+    }
+   }
+  ]
+ },
+ "GET me/orders?status=all&page=1": {
+  "data": [
+   {
+    "order_number": "9100000001",
+    "status": "paid",
+    "status_label": "Paid",
+    "status_variant": "success",
+    "payment_status": {
+     "label": "Paid",
+     "variant": "success"
+    },
+    "placed_at": "2026-12-01T19:30:00+02:00",
+    "paid_at": "2026-12-01T19:30:00+02:00",
+    "payment_deadline_at": null,
+    "payment_overdue": false,
+    "can_pay": false,
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "tickets_count": 2,
+    "people_count": 2,
+    "total": {
+     "amount": "8000.00",
+     "currency": "EGP"
+    }
+   },
+   {
+    "order_number": "9100000002",
+    "status": "canceled",
+    "status_label": "Canceled",
+    "status_variant": "danger",
+    "payment_status": {
+     "label": "Not paid",
+     "variant": "default"
+    },
+    "placed_at": "2026-12-01T19:30:00+02:00",
+    "paid_at": null,
+    "payment_deadline_at": null,
+    "payment_overdue": false,
+    "can_pay": false,
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "tickets_count": 1,
+    "people_count": 1,
+    "total": {
+     "amount": "2500.00",
+     "currency": "EGP"
+    }
+   }
+  ],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": 1,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": 2,
+   "total": 2
+  }
+ },
+ "GET me/orders?status=paid&page=1": {
+  "data": [
+   {
+    "order_number": "9100000001",
+    "status": "paid",
+    "status_label": "Paid",
+    "status_variant": "success",
+    "payment_status": {
+     "label": "Paid",
+     "variant": "success"
+    },
+    "placed_at": "2026-12-01T19:30:00+02:00",
+    "paid_at": "2026-12-01T19:30:00+02:00",
+    "payment_deadline_at": null,
+    "payment_overdue": false,
+    "can_pay": false,
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "tickets_count": 2,
+    "people_count": 2,
+    "total": {
+     "amount": "8000.00",
+     "currency": "EGP"
+    }
+   }
+  ],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": 1,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": 1,
+   "total": 1
+  }
+ },
+ "GET me/orders?status=pending&page=1": {
+  "data": [],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": null,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": null,
+   "total": 0
+  }
+ },
+ "GET me/orders?status=failed&page=1": {
+  "data": [],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": null,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": null,
+   "total": 0
+  }
+ },
+ "GET me/orders?status=canceled&page=1": {
+  "data": [
+   {
+    "order_number": "9100000002",
+    "status": "canceled",
+    "status_label": "Canceled",
+    "status_variant": "danger",
+    "payment_status": {
+     "label": "Not paid",
+     "variant": "default"
+    },
+    "placed_at": "2026-12-01T19:30:00+02:00",
+    "paid_at": null,
+    "payment_deadline_at": null,
+    "payment_overdue": false,
+    "can_pay": false,
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "tickets_count": 1,
+    "people_count": 1,
+    "total": {
+     "amount": "2500.00",
+     "currency": "EGP"
+    }
+   }
+  ],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": 1,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": 1,
+   "total": 1
+  }
+ },
+ "GET me/orders?status=refunded&page=1": {
+  "data": [],
+  "links": {
+   "first": null,
+   "last": null,
+   "prev": null,
+   "next": null
+  },
+  "meta": {
+   "current_page": 1,
+   "from": null,
+   "last_page": 1,
+   "links": [
+    {
+     "url": null,
+     "label": "&laquo; Previous",
+     "page": null,
+     "active": false
+    },
+    {
+     "url": null,
+     "label": "1",
+     "page": 1,
+     "active": true
+    },
+    {
+     "url": null,
+     "label": "Next &raquo;",
+     "page": null,
+     "active": false
+    }
+   ],
+   "path": null,
+   "per_page": 12,
+   "to": null,
+   "total": 0
+  }
+ },
+ "GET me/orders/9100000001": {
+  "data": {
+   "order_number": "9100000001",
+   "status": "paid",
+   "status_label": "Paid",
+   "status_variant": "success",
+   "payment_status": {
+    "label": "Paid",
+    "variant": "success"
+   },
+   "placed_at": "2026-12-01T19:30:00+02:00",
+   "paid_at": "2026-12-01T19:30:00+02:00",
+   "payment_deadline_at": null,
+   "payment_overdue": false,
+   "can_pay": false,
+   "event": {
+    "id": 900001,
+    "slug": "demo-other-land-a-fracture-festival",
+    "name": "OTHER LAND — A FRACTURE FESTIVAL",
+    "status": "upcoming",
+    "starts_on": "2026-12-31",
+    "start_time": "20:00",
+    "ends_on": "2027-01-01",
+    "date_label": "31 December 2026 - 1 January 2027",
+    "location": "Le Lac Du Caire, Cairo, Egypt",
+    "cover_image_url": "demo-asset:other-land.jpg"
+   },
+   "tickets_count": 2,
+   "people_count": 2,
+   "total": {
+    "amount": "8000.00",
+    "currency": "EGP"
+   },
+   "pricing": {
+    "subtotal": {
+     "amount": "8000.00",
+     "currency": "EGP"
+    },
+    "discount": null,
+    "promo_code": null,
+    "fees": [],
+    "total": {
+     "amount": "8000.00",
+     "currency": "EGP"
+    }
+   },
+   "payment_method": "Card (demo simulator — no real payment)",
+   "items": [
+    {
+     "ticket_type": "VIP - 2 Days Pass",
+     "quantity": 1,
+     "unit_price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "line_total": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "holder": {
+      "name": "Demo Customer",
+      "email": "demo.customer@example.test",
+      "phone": "+201000000001"
+     }
+    },
+    {
+     "ticket_type": "VIP - 2 Days Pass",
+     "quantity": 1,
+     "unit_price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "line_total": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "holder": {
+      "name": "Sample Friend",
+      "email": "guest1@example.test",
+      "phone": "+201000000003"
+     }
+    }
+   ],
+   "tickets": [
+    {
+     "id": "de300000-0000-4000-8000-000000000001",
+     "ticket_type": "VIP - 2 Days Pass",
+     "holder_name": "Demo Customer",
+     "status": "valid",
+     "checked_in_at": null,
+     "relationship": [
+      "buyer"
+     ],
+     "order_number": "9100000001",
+     "price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "event": {
+      "id": 900001,
+      "slug": "demo-other-land-a-fracture-festival",
+      "name": "OTHER LAND — A FRACTURE FESTIVAL",
+      "status": "upcoming",
+      "starts_on": "2026-12-31",
+      "start_time": "20:00",
+      "ends_on": "2027-01-01",
+      "date_label": "31 December 2026 - 1 January 2027",
+      "location": "Le Lac Du Caire, Cairo, Egypt",
+      "cover_image_url": "demo-asset:other-land.jpg"
+     },
+     "qr": {
+      "state": "visible",
+      "reason": null,
+      "available_at": null
+     },
+     "issued_at": "2026-12-01T19:30:00+02:00"
+    },
+    {
+     "id": "de300000-0000-4000-8000-000000000002",
+     "ticket_type": "VIP - 2 Days Pass",
+     "holder_name": "Sample Friend",
+     "status": "valid",
+     "checked_in_at": null,
+     "relationship": [
+      "buyer"
+     ],
+     "order_number": "9100000001",
+     "price": {
+      "amount": "4000.00",
+      "currency": "EGP"
+     },
+     "event": {
+      "id": 900001,
+      "slug": "demo-other-land-a-fracture-festival",
+      "name": "OTHER LAND — A FRACTURE FESTIVAL",
+      "status": "upcoming",
+      "starts_on": "2026-12-31",
+      "start_time": "20:00",
+      "ends_on": "2027-01-01",
+      "date_label": "31 December 2026 - 1 January 2027",
+      "location": "Le Lac Du Caire, Cairo, Egypt",
+      "cover_image_url": "demo-asset:other-land.jpg"
+     },
+     "qr": {
+      "state": "visible",
+      "reason": null,
+      "available_at": null
+     },
+     "issued_at": "2026-12-01T19:30:00+02:00"
+    }
+   ],
+   "invoice_available": true
+  }
+ },
+ "GET me/orders/9100000002": {
+  "data": {
+   "order_number": "9100000002",
+   "status": "canceled",
+   "status_label": "Canceled",
+   "status_variant": "danger",
+   "payment_status": {
+    "label": "Not paid",
+    "variant": "default"
+   },
+   "placed_at": "2026-12-01T19:30:00+02:00",
+   "paid_at": null,
+   "payment_deadline_at": null,
+   "payment_overdue": false,
+   "can_pay": false,
+   "event": {
+    "id": 900001,
+    "slug": "demo-other-land-a-fracture-festival",
+    "name": "OTHER LAND — A FRACTURE FESTIVAL",
+    "status": "upcoming",
+    "starts_on": "2026-12-31",
+    "start_time": "20:00",
+    "ends_on": "2027-01-01",
+    "date_label": "31 December 2026 - 1 January 2027",
+    "location": "Le Lac Du Caire, Cairo, Egypt",
+    "cover_image_url": "demo-asset:other-land.jpg"
+   },
+   "tickets_count": 1,
+   "people_count": 1,
+   "total": {
+    "amount": "2500.00",
+    "currency": "EGP"
+   },
+   "pricing": {
+    "subtotal": {
+     "amount": "2500.00",
+     "currency": "EGP"
+    },
+    "discount": null,
+    "promo_code": null,
+    "fees": [],
+    "total": {
+     "amount": "2500.00",
+     "currency": "EGP"
+    }
+   },
+   "payment_method": "Card (demo simulator — no real payment)",
+   "items": [
+    {
+     "ticket_type": "Party animals - Day 01 Pass - 31 December",
+     "quantity": 1,
+     "unit_price": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "line_total": {
+      "amount": "2500.00",
+      "currency": "EGP"
+     },
+     "holder": {
+      "name": "Demo Customer",
+      "email": "demo.customer@example.test",
+      "phone": "+201000000001"
+     }
+    }
+   ],
+   "tickets": [],
+   "invoice_available": false
+  }
+ },
+ "GET me/tickets?when=upcoming": {
+  "data": [
+   {
+    "id": "de300000-0000-4000-8000-000000000001",
+    "ticket_type": "VIP - 2 Days Pass",
+    "holder_name": "Demo Customer",
+    "status": "valid",
+    "checked_in_at": null,
+    "relationship": [
+     "buyer"
+    ],
+    "order_number": "9100000001",
+    "price": {
+     "amount": "4000.00",
+     "currency": "EGP"
+    },
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "qr": {
+     "state": "visible",
+     "reason": null,
+     "available_at": null
+    },
+    "issued_at": "2026-12-01T19:30:00+02:00"
+   },
+   {
+    "id": "de300000-0000-4000-8000-000000000002",
+    "ticket_type": "VIP - 2 Days Pass",
+    "holder_name": "Sample Friend",
+    "status": "valid",
+    "checked_in_at": null,
+    "relationship": [
+     "buyer"
+    ],
+    "order_number": "9100000001",
+    "price": {
+     "amount": "4000.00",
+     "currency": "EGP"
+    },
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "qr": {
+     "state": "visible",
+     "reason": null,
+     "available_at": null
+    },
+    "issued_at": "2026-12-01T19:30:00+02:00"
+   }
+  ],
+  "meta": {
+   "total": 2,
+   "when": "upcoming"
+  }
+ },
+ "GET me/tickets?when=past": {
+  "data": [],
+  "meta": {
+   "total": 0,
+   "when": "past"
+  }
+ },
+ "GET me/tickets?when=all": {
+  "data": [
+   {
+    "id": "de300000-0000-4000-8000-000000000001",
+    "ticket_type": "VIP - 2 Days Pass",
+    "holder_name": "Demo Customer",
+    "status": "valid",
+    "checked_in_at": null,
+    "relationship": [
+     "buyer"
+    ],
+    "order_number": "9100000001",
+    "price": {
+     "amount": "4000.00",
+     "currency": "EGP"
+    },
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "qr": {
+     "state": "visible",
+     "reason": null,
+     "available_at": null
+    },
+    "issued_at": "2026-12-01T19:30:00+02:00"
+   },
+   {
+    "id": "de300000-0000-4000-8000-000000000002",
+    "ticket_type": "VIP - 2 Days Pass",
+    "holder_name": "Sample Friend",
+    "status": "valid",
+    "checked_in_at": null,
+    "relationship": [
+     "buyer"
+    ],
+    "order_number": "9100000001",
+    "price": {
+     "amount": "4000.00",
+     "currency": "EGP"
+    },
+    "event": {
+     "id": 900001,
+     "slug": "demo-other-land-a-fracture-festival",
+     "name": "OTHER LAND — A FRACTURE FESTIVAL",
+     "status": "upcoming",
+     "starts_on": "2026-12-31",
+     "start_time": "20:00",
+     "ends_on": "2027-01-01",
+     "date_label": "31 December 2026 - 1 January 2027",
+     "location": "Le Lac Du Caire, Cairo, Egypt",
+     "cover_image_url": "demo-asset:other-land.jpg"
+    },
+    "qr": {
+     "state": "visible",
+     "reason": null,
+     "available_at": null
+    },
+    "issued_at": "2026-12-01T19:30:00+02:00"
+   }
+  ],
+  "meta": {
+   "total": 2,
+   "when": "all"
+  }
+ },
+ "GET me/tickets/de300000-0000-4000-8000-000000000001": {
+  "data": {
+   "id": "de300000-0000-4000-8000-000000000001",
+   "ticket_type": "VIP - 2 Days Pass",
+   "holder_name": "Demo Customer",
+   "status": "valid",
+   "checked_in_at": null,
+   "relationship": [
+    "buyer"
+   ],
+   "order_number": "9100000001",
+   "price": {
+    "amount": "4000.00",
+    "currency": "EGP"
+   },
+   "event": {
+    "id": 900001,
+    "slug": "demo-other-land-a-fracture-festival",
+    "name": "OTHER LAND — A FRACTURE FESTIVAL",
+    "status": "upcoming",
+    "starts_on": "2026-12-31",
+    "start_time": "20:00",
+    "ends_on": "2027-01-01",
+    "date_label": "31 December 2026 - 1 January 2027",
+    "location": "Le Lac Du Caire, Cairo, Egypt",
+    "cover_image_url": "demo-asset:other-land.jpg"
+   },
+   "qr": {
+    "state": "visible",
+    "reason": null,
+    "available_at": null,
+    "payload": "DEMO-NOT-VALID-0001",
+    "format": "qr_code"
+   },
+   "issued_at": "2026-12-01T19:30:00+02:00",
+   "holder_email": "demo.customer@example.test"
+  }
+ },
+ "GET me/tickets/de300000-0000-4000-8000-000000000002": {
+  "data": {
+   "id": "de300000-0000-4000-8000-000000000002",
+   "ticket_type": "VIP - 2 Days Pass",
+   "holder_name": "Sample Friend",
+   "status": "valid",
+   "checked_in_at": null,
+   "relationship": [
+    "buyer"
+   ],
+   "order_number": "9100000001",
+   "price": {
+    "amount": "4000.00",
+    "currency": "EGP"
+   },
+   "event": {
+    "id": 900001,
+    "slug": "demo-other-land-a-fracture-festival",
+    "name": "OTHER LAND — A FRACTURE FESTIVAL",
+    "status": "upcoming",
+    "starts_on": "2026-12-31",
+    "start_time": "20:00",
+    "ends_on": "2027-01-01",
+    "date_label": "31 December 2026 - 1 January 2027",
+    "location": "Le Lac Du Caire, Cairo, Egypt",
+    "cover_image_url": "demo-asset:other-land.jpg"
+   },
+   "qr": {
+    "state": "visible",
+    "reason": null,
+    "available_at": null,
+    "payload": "DEMO-NOT-VALID-0002",
+    "format": "qr_code"
+   },
+   "issued_at": "2026-12-01T19:30:00+02:00",
+   "holder_email": "guest1@example.test"
+  }
+ },
+ "GET me": {
+  "data": {
+   "id": 1,
+   "name": "Demo Customer",
+   "email": "demo.customer@example.test",
+   "phone": "+201000000001",
+   "email_verified": false,
+   "has_password": true,
+   "avatar_url": null,
+   "created_at": "2026-11-01T12:00:00+02:00",
+   "stats": {
+    "orders": 2,
+    "tickets": 2
+   }
+  }
+ }
+}

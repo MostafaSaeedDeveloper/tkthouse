@@ -5,7 +5,7 @@ import '../core/providers.dart';
 import '../core/theme/tkt_tokens.dart';
 
 /// What a demo notice is about.
-enum DemoNoticeKind { payment, ticket, booking }
+enum DemoNoticeKind { payment, ticket, booking, snapshot }
 
 /// Shown only in the offline demo build (`APP_ENV=demo`): says plainly that what is on screen is simulated.
 /// Renders nothing in every other build.
@@ -28,6 +28,9 @@ class DemoNotice extends ConsumerWidget {
       DemoNoticeKind.booking => ar
           ? 'حجز تجريبي (DEMO) — لا يتم إنشاء أي طلب حقيقي.'
           : 'DEMO booking — simulated. No real order is created.',
+      DemoNoticeKind.snapshot => ar
+          ? 'بيانات تجريبية (DEMO) — خيارات التذاكر كما ظهرت على موقع TKT House في 10 ديسمبر 2026. الأسعار ثابتة والشراء محاكاة فقط.'
+          : 'DEMO snapshot — ticket options as listed on the TKT House website on 10 Dec 2026. Prices are frozen and any purchase is simulated.',
     };
     return Semantics(
       container: true,

@@ -382,5 +382,31 @@
   "confirmationBody": "Payment confirmed. Your tickets are ready.",
   "confirmationTicketsPending": "Payment confirmed. Your tickets are being issued and will appear in My Tickets shortly.",
   "viewMyTickets": "View my tickets",
-  "viewOrder": "View order"
+  "viewOrder": "View order",
+  "continueBooking": "Continue Booking",
+  "eventEnded": "Event Ended",
+  "eventEndedNote": "This event has ended. Booking is closed.",
+  "ticketsSubtotal": "Tickets subtotal",
+  "subtotalHint": "Fees and discounts are confirmed at checkout",
+  "selectTicketsToContinue": "Select tickets to continue",
+  "limitedOffer": "Limited offer",
+  "offerEnds": "Offer ends {date}",
+  "@offerEnds": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutTickets": "Sold-out tickets ({count})",
+  "@soldOutTickets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readMore": "Read more",
+  "showLess": "Show less",
+  "chooseTickets": "Choose tickets"
 }

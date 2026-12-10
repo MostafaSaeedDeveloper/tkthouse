@@ -215,5 +215,17 @@
   "confirmationBody": "تم تأكيد الدفع. تذاكرك جاهزة.",
   "confirmationTicketsPending": "تم تأكيد الدفع. يجري إصدار تذاكرك وستظهر في تذاكري قريباً.",
   "viewMyTickets": "عرض تذاكري",
-  "viewOrder": "عرض الطلب"
+  "viewOrder": "عرض الطلب",
+  "continueBooking": "متابعة الحجز",
+  "eventEnded": "انتهت الفعالية",
+  "eventEndedNote": "انتهت هذه الفعالية. الحجز مغلق.",
+  "ticketsSubtotal": "إجمالي التذاكر",
+  "subtotalHint": "يتم تأكيد الرسوم والخصومات عند إتمام الحجز",
+  "selectTicketsToContinue": "اختر التذاكر للمتابعة",
+  "limitedOffer": "عرض لفترة محدودة",
+  "offerEnds": "ينتهي العرض {date}",
+  "soldOutTickets": "تذاكر نفدت ({count})",
+  "readMore": "اقرأ المزيد",
+  "showLess": "عرض أقل",
+  "chooseTickets": "اختر التذاكر"
 }
