@@ -184,7 +184,24 @@ Tests: `TicketSecuritySwitchesTest` 5/5 passed on 2026-12-10 (local, and in the 
    - The iOS simulator build/launch and the demo tour are separate jobs.
    - A new **Laravel API regression** workflow covers the mobile API, deletion, the frozen account, ticket security and issuance.
 
-**Results for the final commit:** see §9 (filled from the actual runs, not predicted).
+**Results for the final commit:**
+
+Commit `4b91162`, one run per workflow (no duplicates), first attempt, no reruns:
+
+| Required result | Job | Run | Result |
+|---|---|---|---|
+| Flutter analyze and tests | Mobile (Android) › Analyze and test | [48663216646](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48663216646) | ✅ |
+| Android build | Mobile (Android) › Build Android | same | ✅ |
+| Android emulator demo tour | Mobile (Android) › Install, launch and tour | same | ✅ |
+| Android real-API journey | Mobile (Android) › Real API | same | ✅ |
+| iOS simulator build | Mobile (iOS) › build, install, launch, Appetize ZIP | [48663216659](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48663216659) | ✅ |
+| iOS simulator demo tour | Mobile (iOS) › demo tour | same | ✅ |
+| iOS real-API journey | Mobile (iOS) › real API journey | same | ✅ |
+| iOS release compile | Mobile (iOS) › release build (no code signing) | same | ✅ |
+| Laravel API regression | Laravel API regression | [48663216750](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48663216750) | ✅ |
+| Signed IPA → TestFlight | Mobile (iOS) › testflight | same | skipped (manual; no secrets) |
+
+One green run does not prove the flake is gone. What closes it is the reproduction test plus the clamp. On the previous commit `9b418f6`, one iOS job was again "not acquired by runner" (macOS capacity, no test ran). That is GitHub-hosted capacity and can recur; it is not a test failure.
 
 ## 9. Test results (2026-12-10)
 
@@ -196,7 +213,7 @@ See the PR description for the run links of the final commit. The numbers below 
 | Laravel: deletion + frozen + API + ticket security (targeted) | 181 passed / 0 failed locally. `PaymentSecurityTest::test_the_retry_job_finishes_issuance_when_no_callback_ever_repeats` fails on **`main` too** (pre-existing), so it is excluded from the CI job and listed in the full-suite comparison. |
 | Flutter analyze | No issues |
 | Flutter tests | 92 passed, 9 skipped (the `test/real_api` suite skips without a server; it runs in the CI `real-api` jobs), 0 failed |
-| CI jobs (final commit) | RESULT_CI |
+| CI jobs (final commit `4b91162`) | 9/9 required results ✅ (§8); TestFlight skipped |
 | Gateway sandbox (Paymob/Fawaterak) | **Not run: BLOCKED (B2).** The fake-gateway passes above are not sandbox results. |
 | Staging | **BLOCKED (B2)** |
 | Physical devices | **Not run (B5)** |
