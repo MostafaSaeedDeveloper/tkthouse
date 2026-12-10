@@ -83,3 +83,38 @@ Encryption in transit: yes (HTTPS only; ATS on; cleartext is allowed only in the
 8. Device test on at least one physical Android phone and one iPhone. **None has been done.**
 9. Store listings, screenshots, Data safety and privacy forms (owner).
 10. Approval to merge into `main`, run the additive migrations and deploy with every flag **off**.
+
+## 7. CI results for this pass (commit 124690d)
+
+| Workflow run | Job | Result |
+|---|---|---|
+| [Mobile (Android) 48471962945](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48471962945) | Analyze and test (`flutter analyze`, `flutter test` 85) | ✅ |
+| | Build Android (demo, dev, staging-check, prod AAB path) | ✅ |
+| | Install, launch and demo tour on an Android emulator | ✅ |
+| | **Real API**: `test/real_api` 9/9 against this commit's Laravel, then the booking journey through the real UI on the emulator | ✅ |
+| [Mobile (iOS) 48471962944](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48471962944) | iOS Simulator: build, install, launch, demo tour, Appetize ZIP | ✅ |
+| | **iOS Simulator real API journey** (same test, this commit's Laravel on the runner) | ✅ |
+| | iOS release build (no code signing) | ✅ |
+| | Signed IPA → TestFlight | skipped (manual; no Apple secrets) |
+
+Each real-API journey covers:
+
+- sign-in as the synthetic QA customer;
+- the event, then adding a General Admission ticket at the server's price (EGP 850);
+- buyer, then holder;
+- promo `STAGING10` applied by the server;
+- paying through the website's **fake** gateway page;
+- "You're going!" with the server's total, EGP 807.50 (850 − 10% + 5% fee on the undiscounted subtotal);
+- My tickets, then the ticket with QR and PDF button.
+
+Screenshots: `docs/mobile/screenshots/real-api/android/` and `docs/mobile/screenshots/real-api/ios/` (9 each).
+
+**Scope of this evidence.** It shows that the app and this branch's Laravel work together on both platforms, using the fake gateway, a throwaway SQLite DB and synthetic data. It is **not** a Paymob or Fawaterak sandbox test, a staging test or a physical-device test.
+
+An earlier red run (44f3a00) was a bug in the test helper (`expect()` called while the UI test was pumping). The app was not at fault. It was fixed in 124690d.
+
+**Appetize.** These are offline demo builds from CI runs 48465896120 and 48465896142 (commit 44f3a00), where the emulator and simulator demo tours passed. The app code is identical in 124690d; only test files changed. They were uploaded as new versions of the same links:
+
+- Android: https://appetize.io/app/tflxzywoqwi7cyjq6zcnnhpioy (version 3).
+- iPhone: https://appetize.io/app/eyr6llrtjv37w37beq3htmx3ia (version 2).
+- Both were checked streaming to the Home screen with the DEMO ribbon.
