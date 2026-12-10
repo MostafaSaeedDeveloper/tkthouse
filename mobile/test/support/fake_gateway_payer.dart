@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
 
 /// Completes a fake-gateway payment like a customer in the browser: follows the app's payment link through the
 /// website hand-off (cookies kept), then submits the simulator form with [outcome].
@@ -36,14 +35,18 @@ Future<void> payInBrowser(Uri paymentUrl, String outcome) async {
       continue;
     }
     page = await res.transform(utf8.decoder).join();
-    expect(res.statusCode, 200, reason: 'payment page at $url: ${page.length > 300 ? page.substring(0, 300) : page}');
+    _check(res.statusCode == 200, 'payment page at $url returned ${res.statusCode}: ${page.length > 300 ? page.substring(0, 300) : page}');
     break;
   }
-  expect(url.path, startsWith('/payments/fake/'), reason: 'the hand-off must land on the fake gateway, not a real one');
+  _check(url.path.startsWith('/payments/fake/'), 'the hand-off must land on the fake gateway, not a real one (landed on $url)');
   final token = RegExp(r'name="_token"\s+value="([^"]+)"').firstMatch(page!)?.group(1);
-  expect(token, isNotNull, reason: 'CSRF field on the fake gateway page at $url');
+  _check(token != null, 'no CSRF field on the fake gateway page at $url');
   final res = await send('POST', url, form: 'outcome=$outcome&_token=${Uri.encodeQueryComponent(token!)}');
-  expect(res.statusCode, anyOf(302, 303), reason: 'simulator accepted the outcome (POST $url → ${res.statusCode})');
+  _check(res.statusCode == 302 || res.statusCode == 303, 'simulator did not accept the outcome (POST $url → ${res.statusCode})');
   await res.drain<void>();
   client.close();
+}
+
+void _check(bool ok, String message) {
+  if (!ok) throw StateError(message);
 }
