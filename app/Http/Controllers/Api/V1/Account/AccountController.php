@@ -5,15 +5,13 @@ namespace App\Http\Controllers\Api\V1\Account;
 use App\Http\Controllers\Api\V1\Auth\AuthResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
-use App\Models\AccountDeletionRequest;
-use App\Models\MobileDevice;
+use App\Services\Account\AccountDeletionService;
 use App\Services\Auth\EmailChangeService;
 use App\Services\Checkout\CheckoutIdentity;
 use App\Services\Mobile\MobileTokenIssuer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rules\Password;
 
 /**
@@ -96,22 +94,14 @@ class AccountController extends Controller
     }
 
     /**
-     * Account deletion REQUEST (store requirement). The website has no self-service deletion and orders/tickets are
+     * Account deletion REQUEST (store requirement; the public web page /account/delete records the same). Orders/tickets are
      * financial records, so the request is recorded for the team to process under the retention policy; the app is
      * signed out everywhere at once and push stops. Nothing is erased automatically.
      */
-    public function requestDeletion(Request $request): JsonResponse
+    public function requestDeletion(Request $request, AccountDeletionService $deletions): JsonResponse
     {
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500'], 'confirm' => ['accepted']]);
-        $user = $request->user();
-
-        $deletion = AccountDeletionRequest::query()->firstOrCreate(
-            ['user_id' => $user->id, 'status' => 'pending'],
-            ['email' => $user->email, 'reason' => $data['reason'] ?? null, 'source' => 'app'],
-        );
-        MobileDevice::query()->where('user_id', $user->id)->whereNull('invalidated_at')->update(['invalidated_at' => now()]);
-        $user->tokens()->where('name', 'like', MobileTokenIssuer::NAME_PREFIX.'%')->delete();
-        Log::notice('Account deletion requested from the app.', ['user_id' => $user->id, 'request_id' => $deletion->id]);
+        $deletion = $deletions->request($request->user(), 'app', $data['reason'] ?? null);
 
         return response()->json([
             'message' => 'Your deletion request was received. We will confirm by email once it is processed. You have been signed out.',

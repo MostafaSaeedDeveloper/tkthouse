@@ -8,7 +8,7 @@
 |---|---|---|
 | Google Play: new apps and updates must target **Android 16 (API 36)** (since 31 Aug 2026) | [Play Console Help: target API level](https://support.google.com/googleplay/android-developer/answer/11926878) | **Met.** `targetSdk` and `compileSdk` = 36 (Flutter 3.50 defaults); built in CI. |
 | Google Play: Android App Bundle (AAB) | Play policy | `flutter build appbundle --flavor prod` works; **upload key not created** |
-| Google Play: in-app account deletion **and a web link** to request deletion, declared in the Data safety form | [Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | In-app request: **done** (`POST /me/deletion-request`). **Web page: missing.** A public page on tkthouse.com that accepts deletion requests without the app is a launch blocker. |
+| Google Play: in-app account deletion **and a web link** to request deletion, declared in the Data safety form | [Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | **Built, not deployed.** In-app request (Profile) and the public page `https://tkthouse.com/account/delete` (no app or sign-in needed; e-mail code). Put that URL in the Data safety form once it is live. |
 | Google Play: Data safety form, privacy policy URL | Play policy | Policy exists (`/privacy-policy`). The form must be filled by the owner; see §4 for the data inventory. |
 | App Store: build with **Xcode 26 / iOS 26 SDK** (since 28 Apr 2026) | [Apple: SDK minimum requirements](https://developer.apple.com/news/upcoming-requirements/?id=04282026a) | **Met in CI.** `macos-latest` + `latest-stable` Xcode built for the iOS 26.5 simulator. The deployment target stays iOS 15.0. |
 | App Store: account deletion inside the app (guideline 5.1.1(v)) | App Review Guidelines | **Done.** Deletion request from Profile. |
@@ -78,7 +78,7 @@ Encryption in transit: yes (HTTPS only; ATS on; cleartext is allowed only in the
 3. **S2** (and S1/S3) rollout decisions (`12` §1). S2 is a live vulnerability.
 4. Firebase projects (staging, production), the APNs key and one real push to a synthetic device.
 5. Android upload key / Play App Signing; Apple certificates, profile and App Store Connect key.
-6. Web account-deletion page (Google Play).
+6. Deploy the web account-deletion page (`/account/delete`, built and tested) and give staff a way to see new requests.
 7. `.well-known` files deployed, if universal links are wanted at launch.
 8. Device test on at least one physical Android phone and one iPhone. **None has been done.**
 9. Store listings, screenshots, Data safety and privacy forms (owner).

@@ -61,11 +61,30 @@ PUSH_REMINDER_HOURS=24
 
 ## 4. Account deletion: operations
 
-The app records an `account_deletion_requests` row, revokes the user's tokens and logs a notice. Staff then process the request. Orders, tickets and invoices are kept where the law requires; personal data is anonymised. This is the same manual process the website would need. No admin screen is built for it yet. **Launch requirement:** a public web page for deletion requests (Google Play; see `13`).
+Requests come from two places, through the same code path (`AccountDeletionService`):
+
+- **The app:** Profile → Delete account (`POST /me/deletion-request`, source `app`).
+- **The public web page:** `https://tkthouse.com/account/delete` (source `web`). This is the link Google Play asks for. It works without the app and without signing in. The customer enters their e-mail, gets a 6-digit code (`AccountDeletionCodeMail`), then enters it and ticks a confirmation box.
+  - The code has the same limits as the website sign-in codes: 10 minutes, single use, stored hashed, bound to the browser session, 5 wrong tries, 30 s cooldown, 5 sends per hour per e-mail and 30 per hour per IP.
+  - Codes are kept in a separate store and **cannot sign anyone in**.
+  - Unknown and staff e-mails get the same answer as real ones, and no e-mail is sent.
+
+Each request:
+
+- records an `account_deletion_requests` row (`pending`);
+- ends every app sign-in and push device;
+- logs a notice.
+
+Nothing is erased automatically. Staff process the request: they delete the sign-in data and anonymise personal details on orders and tickets. Order, payment and invoice records are kept for as long as tax and accounting law requires.
+
+**Still needed:**
+
+- **No admin screen or notification exists for new requests.** Staff must watch the table or the log (`Account deletion requested.`), or a small admin list must be built.
+- The owner must confirm the retention wording on the page and in the privacy policy, and commit to a processing time.
 
 ## 5. Regression evidence (this branch, local, isolated SQLite)
 
-- Laravel full suite on this branch: 906 tests, 60 failing (6 errors, 54 failures).
+- Laravel full suite on this branch: 912 tests (with the account-deletion page), 60 failing (6 errors, 54 failures).
 - The same suite on `main`, run the same day: 793 tests, the **same 60 test IDs** failing.
 - Result: **0 new failures.** The 60 are pre-existing and date-dependent (fixtures with past or future event dates).
-- API suite: 108/108. New tests: Account 7, Push 13, Ticket switches 5.
+- API suite: 108/108. New tests: Account 7, Push 13, Ticket switches 5, Account-deletion page 6.
