@@ -1562,7 +1562,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountBody.
   ///
   /// In en, this message translates to:
-  /// **'We will delete your account after checking it. Paid orders and tickets are kept as long as the law requires, and are not deleted from the app. You will be signed out on every device.'**
+  /// **'This sends a deletion request. Your account is not deleted straight away: our team reviews it and emails you once your account has been deleted. If you have tickets for an upcoming event, an unpaid order or a refund in progress, we finish those first so your tickets keep working. Orders, payments and invoices are kept without your personal details, as the law requires. You will be signed out on every device and app notifications stop.'**
   String get deleteAccountBody;
 
   /// No description provided for @deleteReason.
@@ -1577,11 +1577,41 @@ abstract class AppLocalizations {
   /// **'Request deletion'**
   String get deleteAccountConfirm;
 
+  /// No description provided for @deleteAccountUnderstand.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand that once my account is deleted I can\'t sign in or see my orders and tickets.'**
+  String get deleteAccountUnderstand;
+
+  /// No description provided for @deletionRequestedAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an open deletion request ({reference}). We\'ll email you once your account has been deleted.'**
+  String deletionRequestedAgain(String reference);
+
+  /// No description provided for @deletionStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion requested'**
+  String get deletionStatusTitle;
+
+  /// No description provided for @deletionStatusBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Request {reference}, sent {date}. Our team is reviewing it. We\'ll email you once your account has been deleted. Until then you can still see your tickets.'**
+  String deletionStatusBody(String reference, String date);
+
+  /// No description provided for @deletionStatusOnHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Request {reference}: your account can\'t be deleted yet (for example because of tickets for an upcoming event). We emailed you the reason and will complete it afterwards.'**
+  String deletionStatusOnHold(String reference);
+
   /// No description provided for @deletionRequested.
   ///
   /// In en, this message translates to:
-  /// **'Your deletion request was received. We\'ll confirm by email.'**
-  String get deletionRequested;
+  /// **'Request {reference} received. Your account is not deleted yet. We\'ll email you once it is.'**
+  String deletionRequested(String reference);
 
   /// No description provided for @helpSupport.
   ///

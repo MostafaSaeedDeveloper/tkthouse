@@ -69,19 +69,41 @@ void main() {
   });
 
   testWidgets('account deletion request signs the customer out', (tester) async {
-    final api = FakeApiAdapter()..on('POST me/deletion-request', {'message': 'received', 'data': {'status': 'pending'}}, status: 202);
+    final api = FakeApiAdapter()
+      ..on('GET me/deletion-request', {'data': null})
+      ..on('POST me/deletion-request', {'message': 'received', 'data': {'status': 'pending', 'reference': 'DEL-000042', 'open': true}}, status: 202);
     await _signedInAt(tester, api, Routes.profile);
 
     await tester.ensureVisible(find.byKey(const Key('delete-account')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-account')));
     await tester.pumpAndSettle();
+    // An explicit confirmation is needed before anything is sent.
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(api.calls('POST me/deletion-request'), isEmpty);
+    expect(find.textContaining('is not deleted straight away'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('delete-understand')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-delete')));
     await tester.pumpAndSettle();
 
-    expect((api.calls('POST me/deletion-request').single.data as Map)['confirm'], true);
-    expect(find.text("Your deletion request was received. We'll confirm by email."), findsOneWidget);
+    final sent = api.calls('POST me/deletion-request').single.data as Map;
+    expect(sent['confirm'], true);
+    expect(sent['locale'], 'en');
+    expect(find.text("Request DEL-000042 received. Your account is not deleted yet. We'll email you once it is."), findsOneWidget);
     expect(find.byKey(const Key('open-profile')), findsNothing); // signed-out account tab
+  });
+
+  testWidgets('an open deletion request is shown instead of the delete button', (tester) async {
+    final api = FakeApiAdapter()
+      ..on('GET me/deletion-request', {'data': {'reference': 'DEL-000007', 'status': 'in_review', 'open': true, 'on_hold': true, 'requested_at': '2026-12-01T10:00:00Z'}});
+    await _signedInAt(tester, api, Routes.profile);
+
+    await tester.ensureVisible(find.byKey(const Key('deletion-status')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('delete-account')), findsNothing);
+    expect(find.textContaining("Request DEL-000007: your account can't be deleted yet"), findsOneWidget);
   });
 
   testWidgets('notification preferences are loaded and saved per switch', (tester) async {

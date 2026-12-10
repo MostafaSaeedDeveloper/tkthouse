@@ -847,7 +847,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'We will delete your account after checking it. Paid orders and tickets are kept as long as the law requires, and are not deleted from the app. You will be signed out on every device.';
+      'This sends a deletion request. Your account is not deleted straight away: our team reviews it and emails you once your account has been deleted. If you have tickets for an upcoming event, an unpaid order or a refund in progress, we finish those first so your tickets keep working. Orders, payments and invoices are kept without your personal details, as the law requires. You will be signed out on every device and app notifications stop.';
 
   @override
   String get deleteReason => 'Reason (optional)';
@@ -856,8 +856,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteAccountConfirm => 'Request deletion';
 
   @override
-  String get deletionRequested =>
-      'Your deletion request was received. We\'ll confirm by email.';
+  String get deleteAccountUnderstand =>
+      'I understand that once my account is deleted I can\'t sign in or see my orders and tickets.';
+
+  @override
+  String deletionRequestedAgain(String reference) {
+    return 'You already have an open deletion request ($reference). We\'ll email you once your account has been deleted.';
+  }
+
+  @override
+  String get deletionStatusTitle => 'Deletion requested';
+
+  @override
+  String deletionStatusBody(String reference, String date) {
+    return 'Request $reference, sent $date. Our team is reviewing it. We\'ll email you once your account has been deleted. Until then you can still see your tickets.';
+  }
+
+  @override
+  String deletionStatusOnHold(String reference) {
+    return 'Request $reference: your account can\'t be deleted yet (for example because of tickets for an upcoming event). We emailed you the reason and will complete it afterwards.';
+  }
+
+  @override
+  String deletionRequested(String reference) {
+    return 'Request $reference received. Your account is not deleted yet. We\'ll email you once it is.';
+  }
 
   @override
   String get helpSupport => 'Help & support';

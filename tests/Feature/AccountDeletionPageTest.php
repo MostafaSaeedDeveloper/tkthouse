@@ -140,4 +140,38 @@ class AccountDeletionPageTest extends TestCase
         $this->post('/account/delete/confirm', ['code' => '123456', 'confirm' => '1'])->assertRedirect('/account/delete');
         $this->assertSame(0, AccountDeletionRequest::query()->count());
     }
+
+    public function test_page_explains_the_process_and_makes_no_timeframe_promise_unless_configured(): void
+    {
+        config(['account_deletion.public_timeframe_days' => null]);
+        $this->get('/account/delete')->assertOk()
+            ->assertSee('does not delete your account immediately')
+            ->assertSee('Tickets and orders in progress')
+            ->assertSee('We do not cancel tickets or refunds')
+            ->assertDontSee('We aim to complete requests within')
+            ->assertDontSee('stop working once your account is deleted');
+
+        config(['account_deletion.public_timeframe_days' => 30]);
+        $this->get('/account/delete')->assertSee('We aim to complete requests within 30 days.');
+    }
+
+    public function test_arabic_page_and_request_locale(): void
+    {
+        $user = $this->customer(['email' => 'arabic@example.test']);
+        $this->get('/account/delete?lang=ar')->assertOk()->assertSee('حذف حسابك في TKT House')->assertSee('dir="rtl"', false)->assertSee('English');
+
+        $this->post('/account/delete', ['email' => 'arabic@example.test', 'lang' => 'ar'])->assertRedirect('/account/delete?lang=ar');
+        $code = null;
+        Mail::assertSent(AccountDeletionCodeMail::class, function (AccountDeletionCodeMail $mail) use (&$code) {
+            $code = $mail->otpCode;
+
+            return true;
+        });
+        $this->post('/account/delete/confirm', ['code' => $code, 'confirm' => '1'])->assertRedirect('/account/delete?lang=ar');
+        $this->get('/account/delete?lang=ar')->assertSee('استلمنا طلبك')->assertSee('DEL-');
+
+        $request = AccountDeletionRequest::query()->sole();
+        $this->assertSame(['ar', 'web', 'email_code'], [$request->locale, $request->platform, $request->verification]);
+        Mail::assertQueued(\App\Mail\AccountDeletionMail::class, fn ($m) => $m->kind === 'received' && $m->locale === 'ar' && $m->hasTo($user->email));
+    }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,7 @@ import '../../../ui/sheets.dart';
 import '../../../ui/states.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/data/auth_models.dart';
+import '../data/account_repository.dart';
 
 /// Profile: name and phone; e-mail change with a code; first password for code-only accounts; deletion request.
 /// The server applies the website's rules (who may change what, and when); the app only collects the input.
@@ -67,12 +69,7 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: TktSpace.xxl),
-          TextButton.icon(
-            key: const Key('delete-account'),
-            onPressed: () => showTktSheet<void>(context: context, title: l10n.deleteAccount, child: const _DeleteAccountForm()),
-            icon: const Icon(Icons.delete_outline_rounded, color: TktColors.danger),
-            label: Text(l10n.deleteAccount, style: const TextStyle(color: TktColors.danger)),
-          ),
+          const _DeletionSection(),
         ],
       ),
     );
@@ -321,6 +318,44 @@ class _SetPasswordFormState extends ConsumerState<_SetPasswordForm> {
   }
 }
 
+/// The account's open deletion request (if the customer signed in again while it is reviewed), else the delete button.
+final _deletionStatusProvider = FutureProvider.autoDispose<DeletionRequest?>((ref) async {
+  try {
+    return await ref.watch(accountRepositoryProvider).deletionStatus();
+  } on ApiException {
+    return null; // older API or offline: just offer the request button
+  }
+});
+
+class _DeletionSection extends ConsumerWidget {
+  const _DeletionSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final request = ref.watch(_deletionStatusProvider).value;
+    if (request != null && request.open) {
+      final date = request.requestedAt == null ? '' : MaterialLocalizations.of(context).formatMediumDate(request.requestedAt!.toLocal());
+      return Container(
+        key: const Key('deletion-status'),
+        padding: const EdgeInsets.all(TktSpace.md),
+        decoration: BoxDecoration(border: Border.all(color: TktColors.danger.withValues(alpha: 0.4)), borderRadius: BorderRadius.circular(TktRadius.md)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l10n.deletionStatusTitle, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: TktSpace.xs),
+          Text(request.onHold ? l10n.deletionStatusOnHold(request.reference) : l10n.deletionStatusBody(request.reference, date)),
+        ]),
+      );
+    }
+    return TextButton.icon(
+      key: const Key('delete-account'),
+      onPressed: () => showTktSheet<void>(context: context, title: l10n.deleteAccount, child: const _DeleteAccountForm()),
+      icon: const Icon(Icons.delete_outline_rounded, color: TktColors.danger),
+      label: Text(l10n.deleteAccount, style: const TextStyle(color: TktColors.danger)),
+    );
+  }
+}
+
 class _DeleteAccountForm extends ConsumerStatefulWidget {
   const _DeleteAccountForm();
 
@@ -331,6 +366,7 @@ class _DeleteAccountForm extends ConsumerStatefulWidget {
 class _DeleteAccountFormState extends ConsumerState<_DeleteAccountForm> {
   final _reason = TextEditingController();
   bool _busy = false;
+  bool _understood = false;
   String? _error;
 
   @override
@@ -346,7 +382,9 @@ class _DeleteAccountFormState extends ConsumerState<_DeleteAccountForm> {
       _error = null;
     });
     try {
-      await ref.read(accountRepositoryProvider).requestDeletion(reason: _reason.text);
+      final platform = switch (defaultTargetPlatform) { TargetPlatform.iOS => 'ios', TargetPlatform.android => 'android', _ => null };
+      final locale = Localizations.localeOf(context).languageCode == 'ar' ? 'ar' : 'en';
+      final request = await ref.read(accountRepositoryProvider).requestDeletion(reason: _reason.text, platform: platform, locale: locale);
       // The server has revoked every app token; finish the sign-out locally.
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -354,7 +392,10 @@ class _DeleteAccountFormState extends ConsumerState<_DeleteAccountForm> {
       Navigator.pop(context);
       await ref.read(authControllerProvider.notifier).endLocalSession();
       router.go(Routes.account);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.deletionRequested)));
+      messenger.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(request.status == 'pending' || request.reference.isEmpty ? l10n.deletionRequested(request.reference) : l10n.deletionRequestedAgain(request.reference)),
+      ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = errorMessage(context, e));
     } finally {
@@ -371,12 +412,20 @@ class _DeleteAccountFormState extends ConsumerState<_DeleteAccountForm> {
         Text(l10n.deleteAccountBody, style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: TktSpace.md),
         TktTextField(label: l10n.deleteReason, controller: _reason, maxLength: 500),
+        CheckboxListTile(
+          key: const Key('delete-understand'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _understood,
+          onChanged: _busy ? null : (v) => setState(() => _understood = v ?? false),
+          title: Text(l10n.deleteAccountUnderstand, style: Theme.of(context).textTheme.bodyMedium),
+        ),
         if (_error != null) ...[const SizedBox(height: TktSpace.sm), Text(_error!, style: const TextStyle(color: TktColors.danger))],
         const SizedBox(height: TktSpace.md),
         FilledButton(
           key: const Key('confirm-delete'),
           style: FilledButton.styleFrom(backgroundColor: TktColors.danger, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)),
-          onPressed: _busy ? null : _submit,
+          onPressed: _busy || !_understood ? null : _submit,
           child: _busy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(l10n.deleteAccountConfirm),
         ),
       ],

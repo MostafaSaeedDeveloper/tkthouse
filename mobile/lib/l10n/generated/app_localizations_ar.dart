@@ -844,7 +844,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'سنحذف حسابك بعد مراجعته. تُحفظ الطلبات والتذاكر المدفوعة للمدة التي يتطلبها القانون، ولا تُحذف من التطبيق. سيتم تسجيل خروجك من كل الأجهزة.';
+      'سيُرسل هذا طلب حذف. لن يُحذف حسابك فورًا: يراجع فريقنا الطلب ويرسل إليك بريدًا عند حذف حسابك. إذا كانت لديك تذاكر لفعالية قادمة أو طلب غير مدفوع أو استرداد قيد التنفيذ، ننهيها أولًا حتى تظل تذاكرك صالحة. تُحفظ الطلبات والمدفوعات والفواتير بدون بياناتك الشخصية كما يفرض القانون. سيتم تسجيل خروجك من كل الأجهزة وتتوقف إشعارات التطبيق.';
 
   @override
   String get deleteReason => 'السبب (اختياري)';
@@ -853,8 +853,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteAccountConfirm => 'طلب الحذف';
 
   @override
-  String get deletionRequested =>
-      'تم استلام طلب الحذف. سنؤكد لك عبر البريد الإلكتروني.';
+  String get deleteAccountUnderstand =>
+      'أفهم أنه بعد حذف حسابي لن أتمكن من تسجيل الدخول أو رؤية طلباتي وتذاكري.';
+
+  @override
+  String deletionRequestedAgain(String reference) {
+    return 'لديك طلب حذف مفتوح بالفعل ($reference). سنرسل إليك بريدًا عند حذف حسابك.';
+  }
+
+  @override
+  String get deletionStatusTitle => 'تم طلب الحذف';
+
+  @override
+  String deletionStatusBody(String reference, String date) {
+    return 'الطلب $reference، أُرسل في $date. يراجعه فريقنا الآن، وسنرسل إليك بريدًا عند حذف حسابك. حتى ذلك الحين يمكنك رؤية تذاكرك.';
+  }
+
+  @override
+  String deletionStatusOnHold(String reference) {
+    return 'الطلب $reference: لا يمكن حذف حسابك بعد (مثلًا بسبب تذاكر لفعالية قادمة). أرسلنا إليك السبب بالبريد وسنكمل الحذف بعد ذلك.';
+  }
+
+  @override
+  String deletionRequested(String reference) {
+    return 'تم استلام الطلب $reference. لم يُحذف حسابك بعد، وسنرسل إليك بريدًا عند حذفه.';
+  }
 
   @override
   String get helpSupport => 'المساعدة والدعم';

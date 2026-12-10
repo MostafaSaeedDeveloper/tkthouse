@@ -22,9 +22,15 @@ class AccountDeletionPageController extends Controller
     {
         $pending = $request->session()->get(self::SESSION);
 
+        $locale = $this->locale($request);
+        app()->setLocale($locale);
+
         return view('front.account-deletion.show', [
             'step' => session('account_deletion_done') ? 'done' : (is_array($pending) ? 'code' : 'email'),
             'email' => is_array($pending) ? $pending['email'] : ($request->user()?->email ?? ''),
+            'reference' => session('account_deletion_reference'),
+            'locale' => $locale,
+            'timeframeDays' => config('account_deletion.public_timeframe_days'),
         ]);
     }
 
@@ -37,47 +43,61 @@ class AccountDeletionPageController extends Controller
 
         $result = $codes->send($data['email'], $request->session()->getId(), $request->ip());
         if ($result === 'limited') {
-            return back()->withInput()->withErrors(['email' => 'Too many requests. Please try again in an hour.']);
+            return back()->withInput()->withErrors(['email' => __('account_deletion.page.msg_limited', [], $this->locale($request))]);
         }
 
-        $request->session()->put(self::SESSION, ['email' => mb_strtolower(trim($data['email'])), 'reason' => $data['reason'] ?? null]);
+        $request->session()->put(self::SESSION, ['email' => mb_strtolower(trim($data['email'])), 'reason' => $data['reason'] ?? null, 'locale' => $this->locale($request)]);
 
-        return redirect()->route('account.deletion.show')->with('status', $result === 'cooldown'
-            ? 'A code was sent a moment ago. Check your inbox (and spam), or wait 30 seconds and start again.'
-            : 'If this email belongs to a TKT House account, a 6-digit code is on its way. It expires in 10 minutes.');
+        return redirect($this->page($request))->with('status', __($result === 'cooldown' ? 'account_deletion.page.msg_cooldown' : 'account_deletion.page.msg_sent', [], $this->locale($request)));
     }
 
     public function confirm(Request $request, AccountDeletionCodeService $codes, AccountDeletionService $deletions): RedirectResponse
     {
         $pending = $request->session()->get(self::SESSION);
         if (! is_array($pending)) {
-            return redirect()->route('account.deletion.show');
+            return redirect($this->page($request));
         }
         $data = $request->validate([
             'code' => ['required', 'string', 'max:10'],
             'confirm' => ['accepted'],
-        ], ['confirm.accepted' => 'Tick the box to confirm you want your account deleted.']);
+        ], ['confirm.accepted' => __('account_deletion.page.msg_tick', [], $this->locale($request))]);
 
         $user = $codes->verify($pending['email'], trim($data['code']), $request->session()->getId());
         if (! $user) {
-            return back()->withErrors(['code' => 'That code is not valid or has expired.']);
+            return back()->withErrors(['code' => __('account_deletion.page.msg_invalid', [], $this->locale($request))]);
         }
 
-        $deletions->request($user, 'web', $pending['reason'] ?? null, null, $this->locale($request), $request->ip());
+        [$deletion] = $deletions->request($user, 'web', $pending['reason'] ?? null, null, $this->locale($request), $request->ip());
         $request->session()->forget(self::SESSION);
 
-        return redirect()->route('account.deletion.show')->with('account_deletion_done', true);
+        return redirect($this->page($request))->with('account_deletion_done', true)->with('account_deletion_reference', $deletion->reference());
     }
 
+    /** English unless ?lang=ar / a lang=ar form field / the site is in Arabic. */
     private function locale(Request $request): string
     {
-        return $request->query('lang') === 'ar' || $request->input('lang') === 'ar' || app()->getLocale() === 'ar' ? 'ar' : 'en';
+        $pending = $request->session()->get(self::SESSION);
+        $asked = $request->input('lang', $request->query('lang'));
+        if (in_array($asked, ['en', 'ar'], true)) {
+            return $asked;
+        }
+        if (is_array($pending) && in_array($pending['locale'] ?? null, ['en', 'ar'], true)) {
+            return $pending['locale'];
+        }
+
+        return app()->getLocale() === 'ar' ? 'ar' : 'en';
+    }
+
+    private function page(Request $request): string
+    {
+        return route('account.deletion.show', $this->locale($request) === 'ar' ? ['lang' => 'ar'] : []);
     }
 
     public function restart(Request $request): RedirectResponse
     {
+        $page = $this->page($request);
         $request->session()->forget(self::SESSION);
 
-        return redirect()->route('account.deletion.show');
+        return redirect($page);
     }
 }

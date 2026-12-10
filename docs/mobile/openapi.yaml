@@ -331,21 +331,48 @@ paths:
         '403': { description: '`reauth_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: '`password_exists`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /me/deletion-request:
+    get:
+      tags: [account]
+      summary: The caller's latest account-deletion request (or null). No staff notes or personal data.
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 'Latest request, or data = null'
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { oneOf: [{ $ref: '#/components/schemas/DeletionRequest' }, { type: 'null' }] } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
     post:
       tags: [account]
-      summary: Request account deletion. Recorded for the team (orders/tickets are financial records and are not erased automatically); every app token is revoked and push stops.
+      summary: >-
+        Request account deletion. A REQUEST, reviewed by staff (nothing is deleted immediately); on completion personal data is
+        erased or anonymised and orders/payments are kept without it. Every app token, push device and web session is revoked
+        and push stops. While a request is open, POST /me/email, /me/email/confirm and /me/password answer 409 `deletion_pending`.
+        Repeating it returns the open request with 200 (no duplicate, no new e-mail).
       security: [{ bearer: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [confirm], properties: { confirm: { type: boolean, const: true }, reason: { type: string, maxLength: 500 } } }
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: boolean, const: true }
+                reason: { type: string, maxLength: 500 }
+                platform: { type: string, enum: [android, ios] }
+                locale: { type: string, enum: [en, ar], description: Language of the customer e-mails }
       responses:
         '202':
-          description: Received
+          description: Created
           content:
             application/json:
-              schema: { type: object, properties: { message: { type: string }, data: { type: object, properties: { id: { type: integer }, status: { type: string }, requested_at: { type: string, format: date-time } } } } }
+              schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/DeletionRequest' } } }
+        '200':
+          description: An open request already existed; it is returned
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/DeletionRequest' } } }
         '422': { $ref: '#/components/responses/ValidationError' }
   /me/orders:
     get:
@@ -754,6 +781,16 @@ components:
       headers: { Retry-After: { schema: { type: integer } } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    DeletionRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        reference: { type: string, example: DEL-000123 }
+        status: { type: string, enum: [pending, in_review, completed, rejected] }
+        open: { type: boolean }
+        on_hold: { type: boolean, description: 'Cannot be completed yet (e.g. tickets for an upcoming event); the customer was e-mailed why' }
+        requested_at: { type: string, format: date-time }
+        processed_at: { type: string, format: date-time, nullable: true }
     Error:
       type: object
       required: [message, code]

@@ -124,6 +124,7 @@ class DemoBackend implements HttpClientAdapter {
       }
       return (200, {'data': {..._prefs, 'push_available': false}});
     }
+    if (method == 'GET' && path == 'me/deletion-request') return (200, {'data': null});
     if (path == 'me/devices') return (200, {'message': 'Demo: no device is registered.'});
     if (path.startsWith('me/email') || path == 'me/password' || path == 'me/deletion-request' || path.endsWith('/pdf') || path.endsWith('/invoice')) {
       return (409, {'message': 'Not available in the offline demo. Nothing was changed.', 'code': 'demo_unavailable'});

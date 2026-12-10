@@ -51,8 +51,23 @@ class AccountRepository {
 
   Future<void> setPassword(String password) => _api.post('me/password', body: {'password': password, 'password_confirmation': password});
 
-  Future<void> requestDeletion({String? reason}) =>
-      _api.post('me/deletion-request', body: {'confirm': true, if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()});
+  /// Records a deletion REQUEST (staff review it; nothing is deleted immediately). Repeating it returns the open request.
+  Future<DeletionRequest> requestDeletion({String? reason, String? platform, String? locale}) async {
+    final json = await _api.post('me/deletion-request', body: {
+      'confirm': true,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      'platform': ?platform,
+      'locale': ?locale,
+    });
+    return DeletionRequest.fromJson(((json['data'] as Map?) ?? const {}).cast());
+  }
+
+  /// The latest deletion request of this account, or null if there is none.
+  Future<DeletionRequest?> deletionStatus() async {
+    final json = await _api.get('me/deletion-request');
+    final data = json['data'];
+    return data is Map ? DeletionRequest.fromJson(data.cast()) : null;
+  }
 
   // ------------------------------------------------------------------ documents
 
@@ -78,4 +93,23 @@ class AccountRepository {
 
   Future<void> registerDevice({required String token, required String platform, String? locale, String? appVersion}) =>
       _api.post('me/devices', body: {'token': token, 'platform': platform, 'locale': ?locale, 'app_version': ?appVersion});
+}
+
+/// Status of an account-deletion request, as GET/POST me/deletion-request report it (no staff notes, no personal data).
+class DeletionRequest {
+  const DeletionRequest({required this.reference, required this.status, required this.open, required this.onHold, this.requestedAt});
+
+  factory DeletionRequest.fromJson(Map<String, dynamic> json) => DeletionRequest(
+        reference: '${json['reference'] ?? ''}',
+        status: '${json['status'] ?? 'pending'}',
+        open: json['open'] != false,
+        onHold: json['on_hold'] == true,
+        requestedAt: DateTime.tryParse('${json['requested_at'] ?? ''}'),
+      );
+
+  final String reference;
+  final String status;
+  final bool open;
+  final bool onHold;
+  final DateTime? requestedAt;
 }
