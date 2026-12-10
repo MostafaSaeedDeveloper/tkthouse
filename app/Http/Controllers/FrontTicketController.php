@@ -4,21 +4,27 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\IssuedTicket;
-use App\Models\Ticket;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class FrontTicketController extends Controller
 {
+    /** A ticket page or file is personal and admits someone to an event: never cache or forward it. */
+    private const NO_STORE = [
+        'Cache-Control' => 'no-store, private, max-age=0',
+        'Pragma' => 'no-cache',
+        'Referrer-Policy' => 'no-referrer',
+    ];
+
     public function show(Request $request, IssuedTicket $ticket)
     {
         $this->authorizeTicket($request, $ticket);
 
         $ticket->load(['order', 'dashboardTicket', 'orderItem.event']);
 
-        return view('front.tickets.show', ['ticket' => $ticket, 'event' => $ticket->orderItem?->event]);
+        return response()->view('front.tickets.show', ['ticket' => $ticket, 'event' => $ticket->orderItem?->event])
+            ->withHeaders(self::NO_STORE);
     }
 
     public function download(Request $request, IssuedTicket $ticket)
@@ -31,7 +37,7 @@ class FrontTicketController extends Controller
 
         $pdf = Pdf::loadView('front.tickets.pdf', compact('ticket', 'event', 'qrDataUri'));
 
-        return $pdf->download('ticket-'.$ticket->ticket_number.'.pdf');
+        return $pdf->download('ticket-'.$ticket->ticket_number.'.pdf')->withHeaders(self::NO_STORE);
     }
 
     /** Apple Wallet pass (.pkpass) for one of the signed-in customer's own, still-valid tickets. */
@@ -48,37 +54,7 @@ class FrontTicketController extends Controller
 
         return response()->download($path, 'ticket-'.$ticket->ticket_number.'.pkpass', [
             'Content-Type' => 'application/vnd.apple.pkpass',
-        ])->deleteFileAfterSend(true);
-    }
-
-    public function shortDownload(Request $request, string $ticketNumber)
-    {
-        // S2: "legacy" keeps today's behaviour; "verify" needs the keyed ?k= tag; "disabled" turns the link off.
-        $mode = (string) config('tickets.short_link_mode', 'legacy');
-        abort_if($mode === 'disabled', 404);
-        abort_if($mode === 'verify' && ! \App\Support\TicketLinks::shortLinkTagValid($ticketNumber, $request->query('k')), 404);
-
-        $signedUrl = URL::temporarySignedRoute(
-            'front.tickets.public-download',
-            now()->addDays(7),
-            ['ticketNumber' => $ticketNumber]
-        );
-
-        return redirect($signedUrl);
-    }
-
-    public function publicDownloadByNumber(Request $request, string $ticketNumber)
-    {
-        abort_unless($request->hasValidSignature(), 403);
-
-        $ticket = Ticket::query()->where('ticket_number', $ticketNumber)->firstOrFail();
-        abort_if($ticket->isRefundCanceled(), 410, 'This ticket was canceled after a refund.');
-        $event = $this->resolveEvent($ticket->name ?? '');
-        $qrDataUri = \App\Support\QrImage::src((string) ($ticket->qr_payload ?: $ticket->ticket_number));
-
-        $pdf = Pdf::loadView('admin.tickets.pdf', compact('ticket', 'event', 'qrDataUri'));
-
-        return $pdf->download('ticket-'.$ticket->ticket_number.'.pdf');
+        ] + self::NO_STORE)->deleteFileAfterSend(true);
     }
 
     /** Only the account that owns the paid order (or the verified holder of a gifted ticket) may open a ticket. */

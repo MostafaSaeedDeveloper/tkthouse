@@ -4,7 +4,7 @@ namespace App\Support;
 
 use Illuminate\Support\Str;
 
-/** S1/S2 helpers: unguessable QR payloads and tagged short download links (see config/tickets.php). */
+/** S1 helpers: unguessable QR payloads (see config/tickets.php). */
 class TicketLinks
 {
     public const SECURE_PREFIX = 'TKH-';
@@ -26,14 +26,16 @@ class TicketLinks
         return is_string($payload) && Str::startsWith($payload, self::SECURE_PREFIX) && strlen($payload) === strlen(self::SECURE_PREFIX) + 26;
     }
 
-    /** Keyed tag for /t/{number}?k=…; cannot be computed without the app key. */
-    public static function shortLinkTag(string $ticketNumber): string
+    /** A secure payload no other ticket (including soft-deleted ones) already carries. */
+    public static function newUniqueSecurePayload(): string
     {
-        return substr(hash_hmac('sha256', 'ticket-short-link|'.$ticketNumber, (string) config('app.key')), 0, 20);
-    }
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $payload = self::newSecurePayload();
+            if (! \App\Models\Ticket::withTrashed()->where('qr_payload', $payload)->exists()) {
+                return $payload;
+            }
+        }
 
-    public static function shortLinkTagValid(string $ticketNumber, ?string $tag): bool
-    {
-        return is_string($tag) && hash_equals(self::shortLinkTag($ticketNumber), $tag);
+        throw new \RuntimeException('Could not generate a unique ticket QR payload.'); // ~2^-122 per attempt: never expected
     }
 }

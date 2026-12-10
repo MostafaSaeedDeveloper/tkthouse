@@ -7,7 +7,6 @@ use App\Models\Order;
 use App\Models\Ticket;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -47,13 +46,10 @@ class UltramsgWhatsappService
             'Ticket Number: '.$ticket->ticket_number,
         ]);
 
-        $shortLink = $this->shortDownloadLink((string) $ticket->ticket_number);
-
         $this->sendDocumentWithFallbacks(
             phone: $phone,
-            ticketNumber: (string) $ticket->ticket_number,
+            ticket: $ticket,
             caption: $caption,
-            fallbackText: $caption."\nDownload Link: ".$shortLink,
             context: [
                 'ticket_id' => $ticket->id,
                 'ticket_number' => $ticket->ticket_number,
@@ -93,6 +89,11 @@ class UltramsgWhatsappService
         ]));
 
         foreach ($order->issuedTickets as $ticket) {
+            $dashboardTicket = $ticket->dashboardTicket;
+            if (! $dashboardTicket || $dashboardTicket->status === 'canceled') {
+                continue; // nothing to deliver for a missing or canceled ticket
+            }
+
             $holderName = trim((string) ($ticket->holder_name ?: 'Ticket Holder'));
             $ticketType = $this->ticketTypeFromName((string) $ticket->ticket_name);
             $caption = implode("\n", [
@@ -102,13 +103,10 @@ class UltramsgWhatsappService
                 'Ticket Number: '.$ticket->ticket_number,
             ]);
 
-            $shortLink = $this->shortDownloadLink((string) $ticket->ticket_number);
-
             $this->sendDocumentWithFallbacks(
                 phone: $phone,
-                ticketNumber: (string) $ticket->ticket_number,
+                ticket: $dashboardTicket,
                 caption: $caption,
-                fallbackText: $caption."\nDownload Link: ".$shortLink,
                 context: [
                     'order_id' => $order->id,
                     'ticket_number' => $ticket->ticket_number,
@@ -153,25 +151,29 @@ class UltramsgWhatsappService
         $this->assertSent((array) $response->json(), $response->body());
     }
 
-    private function sendDocumentWithFallbacks(string $phone, string $ticketNumber, string $caption, string $fallbackText, array $context = []): void
+    /**
+     * S2: UltraMsg fetches the PDF from a short-lived grant (2 hours, 3 fetches) or receives it inline; the text fallback
+     * carries a grant for the customer that expires after the event. No link is ever derived from the ticket number.
+     */
+    private function sendDocumentWithFallbacks(string $phone, Ticket $ticket, string $caption, array $context = []): void
     {
+        $access = app(\App\Services\Tickets\TicketAccess::class);
+        $ticketNumber = (string) $ticket->ticket_number;
         $filename = $this->ticketFilename($ticketNumber);
         $attempts = [
-            ['type' => 'signed_url', 'document' => $this->signedPdfDownloadLink($ticketNumber)],
-            ['type' => 'short_url', 'document' => $this->shortDownloadLink($ticketNumber)],
+            ['type' => 'grant_url', 'document' => $access->url($ticket, 'whatsapp_fetch')],
         ];
 
         try {
-            $pdfBinary = $this->fetchPdfBinary($ticketNumber);
-            $pdfBase64 = base64_encode($pdfBinary);
+            $pdfBase64 = base64_encode($this->renderPdfBinary($ticket));
 
             $attempts[] = ['type' => 'base64_data_uri', 'document' => 'data:application/pdf;base64,'.$pdfBase64];
             $attempts[] = ['type' => 'base64_raw', 'document' => $pdfBase64];
         } catch (Throwable $exception) {
-            Log::warning('UltraMsg PDF prefetch failed.', [
+            Log::warning('UltraMsg PDF render failed.', [
                 ...$context,
                 'ticket_number' => $ticketNumber,
-                'error' => $exception->getMessage(),
+                'error' => self::redact($exception->getMessage()),
             ]);
         }
 
@@ -190,20 +192,26 @@ class UltramsgWhatsappService
                     ...$context,
                     'attempt' => $index + 1,
                     'attempt_type' => $attempt['type'],
-                    'error' => $exception->getMessage(),
+                    'error' => self::redact($exception->getMessage()),
                 ]);
             }
         }
 
-        $this->sendTextMessage($phone, $fallbackText);
+        $this->sendTextMessage($phone, $caption."\nDownload Link: ".$access->url($ticket, 'whatsapp'));
     }
 
-    private function fetchPdfBinary(string $ticketNumber): string
+    private function renderPdfBinary(Ticket $ticket): string
     {
-        $response = Http::timeout(30)->get($this->signedPdfDownloadLink($ticketNumber));
-        $response->throw();
+        return app(\App\Services\Tickets\TicketPdfRenderer::class)->binary($ticket);
+    }
 
-        return $response->body();
+    /** Never write a download grant (or inline PDF) into the logs, even when a provider echoes it back in an error. */
+    private static function redact(string $message): string
+    {
+        $message = (string) preg_replace('#/tickets/download/[A-Za-z0-9_-]+#', '/tickets/download/[redacted]', $message);
+        $message = (string) preg_replace('#[A-Za-z0-9+/=]{200,}#', '[base64 redacted]', $message);
+
+        return Str::limit($message, 500);
     }
 
     private function assertSent(array $payload, string $rawBody): void
@@ -238,20 +246,6 @@ class UltramsgWhatsappService
         }
 
         return $token;
-    }
-
-    private function signedPdfDownloadLink(string $ticketNumber): string
-    {
-        return URL::temporarySignedRoute(
-            'front.tickets.public-download',
-            now()->addDays(7),
-            ['ticketNumber' => $ticketNumber]
-        );
-    }
-
-    private function shortDownloadLink(string $ticketNumber): string
-    {
-        return route('front.tickets.short-download', ['ticketNumber' => $ticketNumber, 'k' => \App\Support\TicketLinks::shortLinkTag($ticketNumber)]);
     }
 
     private function ticketFilename(string $ticketNumber): string

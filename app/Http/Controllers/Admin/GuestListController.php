@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GuestListController extends Controller
@@ -307,22 +306,7 @@ class GuestListController extends Controller
 
     private function qrDataUri(Ticket $ticket): string
     {
-        $payload = $ticket->qr_payload ?: $ticket->ticket_number;
-        if (\App\Support\QrImage::local()) {
-            return \App\Support\QrImage::pngDataUri((string) $payload);
-        }
-        $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $payload);
-
-        try {
-            $response = Http::timeout(15)->get($url);
-            if ($response->successful()) {
-                return 'data:image/png;base64,'.base64_encode($response->body());
-            }
-        } catch (\Throwable) {
-            // Ignore and fallback to URL
-        }
-
-        return $url;
+        return \App\Support\QrImage::pngDataUri((string) ($ticket->qr_payload ?: $ticket->ticket_number)); // S3: drawn here, never by a third party
     }
 
     private function generateTicketNumber(): string

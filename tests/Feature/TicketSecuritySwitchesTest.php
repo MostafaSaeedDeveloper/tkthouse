@@ -15,8 +15,8 @@ use Tests\Support\BuildsMobileApiFixtures;
 use Tests\TestCase;
 
 /**
- * S1–S3 switches (config/tickets.php). The first group proves the DEFAULTS change nothing for the live website,
- * existing tickets or the scanner; the rest prove each switch does what it says once turned on.
+ * S1 switches (config/tickets.php). The first test proves the DEFAULTS change nothing for existing tickets or the
+ * scanner; the rest prove each switch does what it says once turned on.
  */
 class TicketSecuritySwitchesTest extends TestCase
 {
@@ -26,7 +26,7 @@ class TicketSecuritySwitchesTest extends TestCase
     {
         parent::setUp();
         Mail::fake();
-        Http::fake(['api.qrserver.com/*' => Http::response('png', 200)]);
+        Http::preventStrayRequests();
     }
 
     private function scanner(): User
@@ -46,57 +46,20 @@ class TicketSecuritySwitchesTest extends TestCase
         return $order->fresh()->issuedTickets()->firstOrFail();
     }
 
-    /* ------------------------------------------------------------ defaults = today's behaviour */
+    /* ------------------------------------------------------------ S1 defaults = today's behaviour */
 
-    public function test_defaults_keep_the_qr_payload_image_url_and_short_link_unchanged(): void
+    public function test_defaults_keep_the_qr_payload_and_scanner_unchanged(): void
     {
         $issued = $this->issue();
         $number = $issued->ticket_number;
 
         $this->assertMatchesRegularExpression('/^\d{11}$/', $number, 'ticket number format unchanged');
         $this->assertSame($number, Ticket::query()->where('ticket_number', $number)->value('qr_payload'), 'QR payload = ticket number, as before');
-        $this->assertSame('https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.$number, $issued->qrUrl(), 'same image URL as before');
-
-        $this->get('/t/'.$number)->assertRedirect(); // legacy untagged link still works
+        $this->assertSame($number, $issued->qrPayload());
         $this->actingAs($this->scanner())->postJson(route('admin.tickets.scanner.lookup'), ['code' => $number])->assertOk()->assertJson(['ok' => true]);
     }
 
-    /* ------------------------------------------------------------ S3 */
-
-    public function test_local_renderer_draws_the_same_payload_without_calling_the_external_service(): void
-    {
-        config(['tickets.qr_renderer' => 'local']);
-        $issued = $this->issue();
-        Http::assertNothingSent();
-
-        $this->assertStringStartsWith('data:image/png;base64,', $issued->qrUrl());
-        $this->assertStringNotContainsString('qrserver', $issued->qrUrl());
-    }
-
-    /* ------------------------------------------------------------ S2 */
-
-    public function test_short_links_in_verify_mode_need_the_keyed_tag(): void
-    {
-        $number = $this->issue()->ticket_number;
-        config(['tickets.short_link_mode' => 'verify']);
-
-        $this->get('/t/'.$number)->assertNotFound();
-        $this->get('/t/'.$number.'?k=0000000000')->assertNotFound();
-        $this->get('/t/'.($number + 1).'?k='.TicketLinks::shortLinkTag($number))->assertNotFound(); // a tag is bound to its number
-        $this->get('/t/'.$number.'?k='.TicketLinks::shortLinkTag($number))->assertRedirect();
-
-        config(['tickets.short_link_mode' => 'disabled']);
-        $this->get('/t/'.$number.'?k='.TicketLinks::shortLinkTag($number))->assertNotFound();
-    }
-
-    public function test_new_whatsapp_links_carry_the_tag_and_still_work_in_legacy_mode(): void
-    {
-        $number = $this->issue()->ticket_number;
-        $link = (fn ($n) => $this->shortDownloadLink($n))->call(app(\App\Services\UltramsgWhatsappService::class), $number);
-
-        $this->assertStringContainsString('k='.TicketLinks::shortLinkTag($number), $link);
-        $this->get($link)->assertRedirect();
-    }
+    // S2 (download grants) and S3 (local QR rendering) are no longer switches: see TicketAccessSecurityTest.
 
     /* ------------------------------------------------------------ S1 */
 

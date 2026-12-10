@@ -123,7 +123,7 @@ class TicketIssuanceService
                         'holder_email' => $item->holder_email,
                         'holder_phone' => $item->holder_phone,
                         // S1: unguessable payload for NEW tickets once enabled; the number stays the human reference.
-                        'qr_payload' => config('tickets.secure_qr_payload') ? \App\Support\TicketLinks::newSecurePayload() : $issuedTicket->ticket_number,
+                        'qr_payload' => config('tickets.secure_qr_payload') ? \App\Support\TicketLinks::newUniqueSecurePayload() : $issuedTicket->ticket_number,
                         'issued_at' => now(),
                     ]
                 );
