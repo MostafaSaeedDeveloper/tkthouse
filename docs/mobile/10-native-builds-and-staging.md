@@ -387,3 +387,21 @@ on sale, and two ended events, Fracture Presents: Goom Gum and Fracture : Agents
   one canceled order.
 - **Still simulated.** Payment, tickets and QR codes are simulated as before. QR payloads are `DEMO-NOT-VALID-*`, no
   network request is made, and DEMO labels appear throughout.
+
+**Results (commit `68c0d2f`)**
+- **Flutter:** analyze is clean; 78/78 tests pass.
+- **Laravel:** API tests pass, 88/88. No backend file changed in this round.
+- **CI run [48454219419](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48454219419):** all three jobs are
+  green, including the emulator job (Android 14).
+  - The APK installed and launched with no crash.
+  - The on-device tour passed: event details, an ended event, selection on the event page, buyer, holders, promo,
+    failed payment, retry, paid and ticket. Its 16 screenshots are in the `tkthouse-demo-device-evidence` artifact.
+  - The demo APK (`tkthouse-demo-apk`) has sha256 `96b58d9e4fe6d6961f608f97d4ac6ff12a8403a831e494aabc12c025f260d40f`.
+- **Appetize:** that APK replaced the build on the **existing** app (`POST /v1/apps/tflxzywoqwi7cyjq6zcnnhpioy`), so the
+  link is unchanged; Appetize reports `versionCode` 2. On Pixel 7 / Android 14 I checked, by clicking through the stream:
+  - the home screen shows OTHER LAND;
+  - event details shows the ticket list and the offers;
+  - choosing two tickets updates the bar to "2 tickets · EGP 7,000";
+  - Continue Booking opens "Who's booking?" with the total kept.
+- **Limitation:** offer end times are shown in the device's time zone. The Appetize device runs on UTC, so the CYBER
+  MONDAY end (23:59 Cairo) shows as 9:59 PM there.
