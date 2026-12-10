@@ -20,6 +20,7 @@ import '../../events/presentation/events_providers.dart';
 import '../../../demo/demo_notice.dart';
 import '../application/checkout_controller.dart';
 import '../data/checkout_models.dart';
+import '../../../ui/bottom_safe_area.dart';
 
 /// The booking flow after tickets were chosen on the event page: your details (→ e-mail code for guests) → ticket holders → review & pay.
 /// Every price on these screens is the server's quote; the app never adds anything up.
@@ -268,8 +269,7 @@ class _BottomBar extends StatelessWidget {
   final Widget? summary;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
+  Widget build(BuildContext context) => BottomSafeArea(
     child: Container(
       padding: const EdgeInsets.fromLTRB(TktSpace.page, TktSpace.sm, TktSpace.page, TktSpace.sm),
       decoration: const BoxDecoration(

@@ -20,6 +20,7 @@ import '../../../ui/tkt_image.dart';
 import '../../checkout/application/checkout_controller.dart';
 import '../data/event_models.dart';
 import 'events_providers.dart';
+import '../../../ui/bottom_safe_area.dart';
 
 /// Event page with ticket selection built in: the customer picks quantities here and "Continue Booking" opens checkout
 /// at the buyer step. Quantities live in the one [CheckoutController] for this event (the same state checkout uses),
@@ -334,8 +335,7 @@ class _BookingBar extends ConsumerWidget {
       // Booking in the app is switched off on the server: send the customer to the event's page on the website.
       final url = event.shareUrl == null ? null : Uri.tryParse(event.shareUrl!);
       final web = url != null && (url.scheme == 'https' || url.scheme == 'http');
-      return SafeArea(
-        top: false,
+      return BottomSafeArea(
         child: Container(
           key: const Key('booking-on-website'),
           padding: const EdgeInsets.fromLTRB(TktSpace.page, TktSpace.sm, TktSpace.page, TktSpace.sm),
@@ -381,8 +381,7 @@ class _BookingBar extends ConsumerWidget {
       ]);
     }
 
-    return SafeArea(
-      top: false,
+    return BottomSafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(TktSpace.page, TktSpace.sm, TktSpace.page, TktSpace.sm),
         decoration: const BoxDecoration(color: TktColors.surface, border: Border(top: BorderSide(color: TktColors.line))),
@@ -421,8 +420,7 @@ class _ClosedBar extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        top: false,
+  Widget build(BuildContext context) => BottomSafeArea(
         child: Container(
           key: const Key('booking-closed'),
           padding: const EdgeInsets.symmetric(horizontal: TktSpace.page, vertical: TktSpace.md),

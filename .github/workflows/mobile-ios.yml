@@ -14,9 +14,6 @@
 name: Mobile (iOS)
 
 on:
-  push:
-    branches: [claude/adoring-allen-ypn81a]
-    paths: ['mobile/**', '.github/workflows/mobile-ios.yml', 'app/**', 'routes/**', 'database/**', 'config/**', 'resources/views/**', 'composer.lock']
   pull_request:
     paths: ['mobile/**', '.github/workflows/mobile-ios.yml', 'app/**', 'routes/**', 'database/**', 'config/**', 'resources/views/**', 'composer.lock']
   workflow_dispatch:
@@ -34,9 +31,12 @@ on:
 permissions:
   contents: read
 
+# One run per commit: only pull_request (and manual dispatch) trigger this workflow; a branch push no longer starts a
+# second, identical run that competed for the same macOS/emulator capacity. A newer commit on the same PR supersedes an
+# older run (cancelled); manual runs are never cancelled by anything.
 concurrency:
-  group: mobile-ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: mobile-ios-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FLUTTER_VERSION: '3.50.2'
@@ -47,9 +47,9 @@ defaults:
 
 jobs:
   simulator:
-    name: iOS Simulator — build, launch, demo tour, Appetize ZIP
+    name: iOS Simulator — build, install, launch, Appetize ZIP
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -82,12 +82,6 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent build/ios/iphonesimulator/Runner.app build/appetize/tkthouse-demo-ios-simulator.zip
           ls -la build/appetize
 
-      - name: Demo tour on the simulator (integration_test)
-        run: |
-          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" com.tkthouse.app || true
-          flutter drive -d "${{ steps.sim.outputs.udid }}" --dart-define-from-file=config/demo.json \
-            --driver=test_driver/integration_test.dart --target=integration_test/demo_tour_test.dart
-
       - name: Simulator app ZIP (Appetize-compatible, 30 days)
         uses: actions/upload-artifact@v4
         with:
@@ -96,16 +90,52 @@ jobs:
           if-no-files-found: error
           path: mobile/build/appetize/tkthouse-demo-ios-simulator.zip
 
-      - name: Simulator evidence (screenshots, launch log)
+      - name: Launch evidence (screenshot, launch log)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tkthouse-ios-simulator-evidence
           retention-days: 30
           if-no-files-found: warn
-          path: |
-            mobile/build/ios_smoke/
-            mobile/build/device_screenshots/
+          path: mobile/build/ios_smoke/
+
+  demo-tour:
+    name: iOS Simulator — demo tour (integration_test)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter --version && xcodebuild -version
+      - run: flutter pub get
+
+      - name: Boot an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(tool/ios_simulator.sh boot)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices booted
+
+      - name: Demo tour on a freshly booted simulator (no app installed before)
+        run: |
+          flutter drive -d "${{ steps.sim.outputs.udid }}" --dart-define-from-file=config/demo.json \
+            --driver=test_driver/integration_test.dart --target=integration_test/demo_tour_test.dart
+
+      - name: Tour evidence (screenshots)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tkthouse-ios-demo-tour-evidence
+          retention-days: 30
+          if-no-files-found: warn
+          path: mobile/build/device_screenshots/
 
   release:
     name: iOS release build (no code signing)

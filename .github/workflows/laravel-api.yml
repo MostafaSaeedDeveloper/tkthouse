@@ -1,0 +1,53 @@
+# Laravel regression tests for everything the mobile app depends on: the /api/v1 surface, account deletion (workflow,
+# public page, frozen account), ticket-security switches and ticket issuance. Synthetic data, SQLite in memory,
+# fake mail/notifications/gateways (phpunit.xml): nothing leaves the runner.
+#
+# The full website suite has failures that also fail on `main` (pre-existing; see
+# docs/store-compliance/FINAL_RELEASE_READINESS.md), so it is not run here; this job must stay green on its own.
+name: Laravel API regression
+
+on:
+  pull_request:
+    paths: ['app/**', 'routes/**', 'database/**', 'config/**', 'resources/views/**', 'lang/**', 'tests/**', 'composer.lock', 'phpunit.xml', '.github/workflows/laravel-api.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laravel-api-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  api:
+    name: Laravel API regression tests (mobile API, deletion, ticket security)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, gd, intl, zip, bcmath, mbstring
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Test environment (throwaway key, never a real one)
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Run the suites
+        run: |
+          php artisan test --log-junit build/laravel-api-junit.xml \
+            tests/Feature/Api \
+            tests/Feature/AccountDeletionPageTest.php \
+            tests/Feature/AccountDeletionWorkflowTest.php \
+            tests/Feature/AccountFreezeTest.php \
+            tests/Feature/TicketSecuritySwitchesTest.php \
+            tests/Feature/TicketIssuanceServiceTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laravel-api-junit
+          retention-days: 30
+          if-no-files-found: warn
+          path: build/laravel-api-junit.xml

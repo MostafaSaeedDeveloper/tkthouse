@@ -2,8 +2,8 @@
 # iOS Simulator helpers for CI (macOS only).
 #   tool/ios_simulator.sh boot                          → boots the newest available iPhone simulator, prints its UDID
 #   tool/ios_simulator.sh smoke <udid> <Runner.app> <out_dir>
-#                                                      → installs + launches the app, checks it is still running after
-#                                                        25 s, saves a screenshot and the app's log lines.
+#                                                      → installs + launches the app, waits for it to run, then checks it
+#                                                        stays up for 15 s, saves a screenshot and the app's log lines.
 set -euo pipefail
 
 case "${1:-}" in
@@ -40,13 +40,26 @@ print(best[1])
     LOGPID=$!
     LAUNCH=$(xcrun simctl launch "$UDID" "$BUNDLE")
     echo "LAUNCH $LAUNCH" | tee -a "$OUT/result.txt"
-    sleep 25
     PID=${LAUNCH##*: }
-    # Read the whole list (no `grep -q`): with pipefail, an early grep exit SIGPIPEs launchctl and fails the check.
-    if xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:$BUNDLE" >/dev/null; then
-      echo "RUNNING after 25 s (pid $PID), no crash" | tee -a "$OUT/result.txt"
+    # Condition-based (no fixed sleep): the launched process must appear, then stay the same process for a 15 s
+    # stability window (a crash removes it; a relaunch changes the pid). `ps -p` reads one pid: no pipe, no SIGPIPE.
+    up=""
+    for _ in $(seq 1 60); do
+      if xcrun simctl spawn "$UDID" launchctl list > "$OUT/launchctl.txt" 2>/dev/null && grep "UIKitApplication:$BUNDLE" "$OUT/launchctl.txt" >/dev/null; then up=yes; break; fi
+      sleep 1
+    done
+    stable=""
+    if [ -n "$up" ]; then
+      stable=yes
+      for _ in $(seq 1 15); do
+        if ! ps -p "$PID" >/dev/null 2>&1; then stable=""; break; fi
+        sleep 1
+      done
+    fi
+    if [ -n "$stable" ]; then
+      echo "RUNNING: same process (pid $PID) alive through a 15 s stability window, no crash" | tee -a "$OUT/result.txt"
     else
-      echo "NOT RUNNING after 25 s" | tee -a "$OUT/result.txt"; kill $LOGPID || true; exit 1
+      echo "NOT RUNNING (never appeared within 60 s, or exited during the stability window)" | tee -a "$OUT/result.txt"; kill $LOGPID || true; exit 1
     fi
     xcrun simctl io "$UDID" screenshot "$OUT/launch.png"
     xcrun simctl getenv "$UDID" SIMULATOR_RUNTIME_VERSION > "$OUT/runtime.txt" 2>/dev/null || true

@@ -13,11 +13,24 @@ adb install -r "$apk" | tee "$out/install.txt"
 adb shell pm list packages | grep "^package:$pkg$" >/dev/null && echo "INSTALLED $pkg" | tee -a "$out/result.txt"
 adb logcat -c
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 25
-adb exec-out screencap -p > "$out/launch.png"
+
+# Condition-based waits (no fixed sleep): first frame drawn ("Displayed <pkg>/..."), up to 90 s on a slow emulator ...
+displayed=""
+for _ in $(seq 1 90); do
+  if adb logcat -d -s ActivityTaskManager:I ActivityManager:I 2>/dev/null | grep -E "Displayed $pkg/" >/dev/null; then displayed=yes; break; fi
+  sleep 1
+done
+[ -n "$displayed" ] || { adb logcat -d > "$out/logcat.txt" || true; echo "NO FIRST FRAME within 90 s" | tee -a "$out/result.txt"; exit 1; }
+# ... then a stability window: the same process must stay alive for 15 consecutive checks (a crash restarts or ends it).
 pid="$(adb shell pidof "$pkg" | tr -d '\r' || true)"
+for _ in $(seq 1 15); do
+  now="$(adb shell pidof "$pkg" | tr -d '\r' || true)"
+  if [ -z "$now" ] || [ "$now" != "$pid" ]; then pid=""; break; fi
+  sleep 1
+done
+adb exec-out screencap -p > "$out/launch.png"
 adb logcat -d > "$out/logcat.txt" || true
-if [ -z "$pid" ]; then echo "NOT RUNNING after launch" | tee -a "$out/result.txt"; exit 1; fi
+if [ -z "$pid" ]; then echo "NOT RUNNING (or restarted) during the 15 s stability window" | tee -a "$out/result.txt"; exit 1; fi
 if grep -qE "FATAL EXCEPTION|Force finishing activity $pkg" "$out/logcat.txt"; then
   echo "CRASH in logcat" | tee -a "$out/result.txt"; exit 1
 fi
