@@ -42,7 +42,8 @@ print(best[1])
     echo "LAUNCH $LAUNCH" | tee -a "$OUT/result.txt"
     sleep 25
     PID=${LAUNCH##*: }
-    if xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BUNDLE"; then
+    # Read the whole list (no `grep -q`): with pipefail, an early grep exit SIGPIPEs launchctl and fails the check.
+    if xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:$BUNDLE" >/dev/null; then
       echo "RUNNING after 25 s (pid $PID), no crash" | tee -a "$OUT/result.txt"
     else
       echo "NOT RUNNING after 25 s" | tee -a "$OUT/result.txt"; kill $LOGPID || true; exit 1
