@@ -18,6 +18,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(\App\Settings\SettingsService::class);
+        $this->app->bind(\App\Services\Mobile\Push\PushClient::class, \App\Services\Mobile\Push\FcmPushClient::class);
     }
 
     /**
@@ -27,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
         Order::observe(OrderObserver::class);
+        \App\Models\Event::observe(\App\Observers\MobileEventObserver::class);
         \App\Models\PaymentRefund::created(fn (\App\Models\PaymentRefund $r) => app(\App\Services\Notifications\AdminNotifier::class)->refundRequested($r));
 
         $this->applyManagedMailSettings();

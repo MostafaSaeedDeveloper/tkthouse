@@ -71,6 +71,6 @@ class OtpLoginController extends Controller
         GuestOrderAccess::releaseFor($user);
         $user->forceFill(['last_login_at' => now(), 'last_login_ip' => $request->ip()])->save();
 
-        return $this->tokenResponse($tokens->issue($user, $request->validated('device_name')));
+        return $this->tokenResponse($tokens->issue($user, $request->validated('device_name'), viaEmailCode: true));
     }
 }

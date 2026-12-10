@@ -33,7 +33,7 @@ class RegisterController extends Controller
         $result = $registration->complete((string) $request->validated('challenge_id'), trim((string) $request->validated('code')));
 
         return match ($result['status']) {
-            'created' => $this->tokenResponse($tokens->issue($result['user'], $request->validated('device_name')), 201),
+            'created' => $this->tokenResponse($tokens->issue($result['user'], $request->validated('device_name'), viaEmailCode: true), 201),
             'taken' => $this->error('email_taken', 'This email is already registered. Please sign in.', 409),
             'invalid' => $this->error('invalid_code', 'Invalid code.', 422, ['errors' => ['code' => ['Invalid code.']]]),
             default => $this->error('registration_expired', 'Registration expired. Please register again.', 410),

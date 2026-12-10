@@ -15,7 +15,10 @@ class TokenController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
+        // This install stops receiving the account's push notifications as soon as it signs out.
+        \App\Models\MobileDevice::query()->where('personal_access_token_id', $token->id)->delete();
+        $token->delete();
 
         return response()->json(['message' => 'Signed out.'])->header('Cache-Control', 'no-store');
     }
@@ -23,6 +26,7 @@ class TokenController extends Controller
     public function logoutAll(Request $request): JsonResponse
     {
         $count = $this->appTokens($request)->delete();
+        \App\Models\MobileDevice::query()->where('user_id', $request->user()->id)->delete();
 
         return response()->json(['message' => 'Signed out on all devices.', 'data' => ['revoked' => $count]])->header('Cache-Control', 'no-store');
     }
@@ -46,6 +50,9 @@ class TokenController extends Controller
     public function destroy(Request $request, int $tokenId): JsonResponse
     {
         $deleted = $this->appTokens($request)->whereKey($tokenId)->delete();
+        if ($deleted) {
+            \App\Models\MobileDevice::query()->where('user_id', $request->user()->id)->where('personal_access_token_id', $tokenId)->delete();
+        }
 
         if (! $deleted) {
             return $this->error('not_found', 'Not found.', 404);

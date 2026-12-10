@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Account\AccountController;
+use App\Http\Controllers\Api\V1\Account\DeviceController;
+use App\Http\Controllers\Api\V1\Account\DocumentController;
 use App\Http\Controllers\Api\V1\Auth\OtpLoginController;
 use App\Http\Controllers\Api\V1\Auth\PasswordLoginController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
@@ -69,6 +72,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('me/tickets', [TicketController::class, 'index'])->name('me.tickets.index');
         Route::get('me/tickets/{uuid}', [TicketController::class, 'show'])->whereUuid('uuid')->name('me.tickets.show');
+
+        // Account area (same rules as the website account pages).
+        Route::patch('me', [AccountController::class, 'update'])->middleware('throttle:20,1,api-me-update')->name('me.update');
+        Route::post('me/email', [AccountController::class, 'requestEmailChange'])->middleware('throttle:5,1,api-me-email')->name('me.email.request');
+        Route::post('me/email/confirm', [AccountController::class, 'confirmEmailChange'])->middleware('throttle:10,1,api-me-email-confirm')->name('me.email.confirm');
+        Route::post('me/password', [AccountController::class, 'setPassword'])->middleware('throttle:5,1,api-me-password')->name('me.password');
+        Route::post('me/deletion-request', [AccountController::class, 'requestDeletion'])->middleware('throttle:3,1,api-me-delete')->name('me.deletion-request');
+
+        // Documents (token-protected; never signed/public links).
+        Route::get('me/orders/{orderNumber}/invoice', [DocumentController::class, 'invoice'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:20,1,api-docs')->name('me.orders.invoice');
+        Route::get('me/tickets/{uuid}/pdf', [DocumentController::class, 'ticket'])->whereUuid('uuid')->middleware('throttle:20,1,api-docs')->name('me.tickets.pdf');
+
+        // Push notifications.
+        Route::post('me/devices', [DeviceController::class, 'store'])->middleware('throttle:20,1,api-devices')->name('me.devices.store');
+        Route::delete('me/devices', [DeviceController::class, 'destroy'])->middleware('throttle:20,1,api-devices')->name('me.devices.destroy');
+        Route::get('me/notification-preferences', [DeviceController::class, 'preferences'])->name('me.notification-preferences.show');
+        Route::put('me/notification-preferences', [DeviceController::class, 'updatePreferences'])->middleware('throttle:20,1,api-prefs')->name('me.notification-preferences.update');
     });
 
     // ---------------------------------------------------------------- booking & checkout (Phase 2, feature-flagged)

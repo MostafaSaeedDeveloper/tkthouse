@@ -107,6 +107,9 @@ class AdminNotifier
                 ]);
             }
         });
+
+        // Customer app push (queued after commit, deduplicated per order + status, off unless PUSH_ENABLED).
+        app(\App\Services\Mobile\Push\CustomerPushNotifier::class)->orderStatusChanged($order, $from);
     }
 
     /** Assigning an order never creates a bell notification (kept as a no-op so existing callers stay valid). */
