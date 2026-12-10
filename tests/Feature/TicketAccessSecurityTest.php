@@ -103,6 +103,7 @@ class TicketAccessSecurityTest extends TestCase
             $this->assertNotSame('application/pdf', $response->headers->get('Content-Type'), $url);
             $this->assertNoStore($response);
             $response->assertSee('data-ticket-access="legacy"', false);
+            $response->assertDontSee('googletagmanager', false)->assertDontSee('fbevents', false); // no URL to analytics/ads
         }
 
         // A signed URL issued before this release (WhatsApp document / guest confirmation) also no longer serves a PDF.
@@ -133,6 +134,7 @@ class TicketAccessSecurityTest extends TestCase
         $refused = fn (string $token) => $this->assertNotSame('application/pdf', $this->get('/tickets/download/'.$token)->assertStatus(410)->headers->get('Content-Type'));
 
         $refused(str_repeat('A', 43));                                      // guessed
+        $this->get('/tickets/download/'.str_repeat('B', 43))->assertDontSee('googletagmanager', false)->assertDontSee('fbevents', false);
         $this->get('/tickets/download/'.$ticket->ticket_number)->assertNotFound(); // a number is not a token
 
         [$expired, $t1] = $access->issue($ticket, 'checkout');

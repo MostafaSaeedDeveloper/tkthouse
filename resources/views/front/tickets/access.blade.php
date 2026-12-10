@@ -1,6 +1,7 @@
 @extends('front.layout.app')
 
 @section('title', 'Get your ticket')
+@section('no_tracking', '1')
 
 @push('styles')<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow">@endpush
 

@@ -1,5 +1,7 @@
 # DRAFT for legal review: privacy policy text covering the TKT House app
 
+> Superseded by `docs/legal-drafts/01-privacy-policy-DRAFT.md` (full policy, website + app). Kept for history.
+
 **Status: draft, not published, not legal advice.** The live page `/privacy-policy` (English only, "Last Updated: Jan 2026") describes the website. It does not mention the app, push notifications, Firebase, account deletion in the app or the deletion page. Both stores check that the privacy policy covers the app. Google Play also checks that it matches the Data safety form.
 
 Every statement below is a **technical fact taken from the code in PR 176**. Items in `[brackets]` are business or legal decisions that this draft does **not** make. That includes the legal entity, the address, retention periods, the legal basis and the data-protection contact. Do not publish this text until a lawyer has approved it and the brackets are filled in.
