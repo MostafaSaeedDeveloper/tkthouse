@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TKT House Mobile API
-  version: 1.1.0-phase2
+  version: 1.2.0
   description: |
     Customer API for the TKT House mobile app. JSON only; errors use the `Error` envelope.
     Operations tagged `planned` are designed but not implemented (they return 404 until built).
@@ -19,7 +19,7 @@ tags:
   - name: checkout
     description: Booking, guest checkout and hosted payment (Phase 2, feature-flagged)
   - name: notifications
-    description: Planned
+    description: Push device registration and preferences (push itself is off unless PUSH_ENABLED)
   - name: planned
 security: []
 paths:
@@ -261,6 +261,92 @@ paths:
                       - { type: object, properties: { stats: { type: object, properties: { orders: { type: integer }, tickets: { type: integer } } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [account]
+      summary: Update name and phone (website rules; e-mail is changed with a code)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/User' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /me/email:
+    post:
+      tags: [account]
+      summary: Ask to change the e-mail; a 6-digit code goes to the NEW address. Needs current_password, or (code-only accounts) a token issued by an e-mail code within 30 minutes.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                current_password: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '403': { description: '`reauth_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: '`password_required` or validation', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: '`rate_limited`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/email/confirm:
+    post:
+      tags: [account]
+      summary: Confirm the e-mail change with the code (orders and tickets follow the account)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } }
+      responses:
+        '200':
+          description: Changed
+          content: { application/json: { schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/User' } } } } }
+        '422': { description: '`invalid_code`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/password:
+    post:
+      tags: [account]
+      summary: Set a FIRST password on a code-only account, within 30 minutes of an e-mail-code sign-in (409 `password_exists` otherwise; use password reset)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [password, password_confirmation], properties: { password: { type: string, minLength: 8 }, password_confirmation: { type: string } } }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '403': { description: '`reauth_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: '`password_exists`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/deletion-request:
+    post:
+      tags: [account]
+      summary: Request account deletion. Recorded for the team (orders/tickets are financial records and are not erased automatically); every app token is revoked and push stops.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: boolean, const: true }, reason: { type: string, maxLength: 500 } } }
+      responses:
+        '202':
+          description: Received
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, data: { type: object, properties: { id: { type: integer }, status: { type: string }, requested_at: { type: string, format: date-time } } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /me/orders:
     get:
       tags: [account]
@@ -296,17 +382,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /me/orders/{orderNumber}/invoice:
     get:
-      tags: [account, planned]
-      summary: PLANNED — signed short-lived invoice PDF URL
+      tags: [account]
+      summary: Invoice PDF of the customer's own PAID order (website InvoiceService). Bytes, behind the token; no public link.
       security: [{ bearer: [] }]
       parameters: [{ name: orderNumber, in: path, required: true, schema: { type: string } }]
       responses:
-        '200':
-          description: Invoice link
-          content:
-            application/json:
-              schema: { type: object, properties: { data: { type: object, properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } }
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`invoice_unavailable` (not paid)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /me/tickets:
     get:
       tags: [account]
@@ -335,6 +418,16 @@ paths:
               schema: { type: object, properties: { data: { $ref: '#/components/schemas/TicketDetail' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /me/tickets/{ticketId}/pdf:
+    get:
+      tags: [account]
+      summary: Ticket PDF (website ticket layout). QR drawn on the server with the unchanged payload. Owner/holder only.
+      security: [{ bearer: [] }]
+      parameters: [{ name: ticketId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: '`ticket_canceled` (refunded)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /checkout/quote:
     post:
       tags: [checkout]
@@ -520,8 +613,8 @@ paths:
         '503': { $ref: '#/components/responses/CheckoutDisabled' }
   /me/devices:
     post:
-      tags: [notifications, planned]
-      summary: PLANNED — register a push token
+      tags: [notifications]
+      summary: Register this install's FCM token with the signed-in account (moves it from any other account; stored encrypted)
       security: [{ bearer: [] }]
       requestBody:
         required: true
@@ -529,22 +622,25 @@ paths:
           application/json:
             schema:
               type: object
-              required: [platform, push_token]
+              required: [token, platform]
               properties:
+                token: { type: string, minLength: 20, maxLength: 4096 }
                 platform: { type: string, enum: [ios, android] }
-                push_token: { type: string }
-                app_version: { type: string }
-                locale: { type: string, enum: [ar, en] }
+                app_version: { type: string, maxLength: 32 }
+                locale: { type: string, example: ar }
       responses:
-        '204': { description: Registered }
-  /me/devices/{pushToken}:
+        '201': { description: Registered }
+        '200': { description: Already registered (updated) }
+        '422': { $ref: '#/components/responses/ValidationError' }
     delete:
-      tags: [notifications, planned]
-      summary: PLANNED — unregister a push token
+      tags: [notifications]
+      summary: Remove a token of this account (signing out does this automatically for the install)
       security: [{ bearer: [] }]
-      parameters: [{ name: pushToken, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } }
       responses:
-        '204': { description: Removed }
+        '200': { $ref: '#/components/responses/Message' }
   /me/notifications:
     get:
       tags: [notifications, planned]
@@ -588,8 +684,8 @@ paths:
               schema: { type: object, properties: { data: { type: object, properties: { count: { type: integer } } } } }
   /me/notification-preferences:
     get:
-      tags: [notifications, planned]
-      summary: PLANNED — preferences
+      tags: [notifications]
+      summary: Push preferences (transactional on, reminders on, marketing OFF until the customer opts in)
       security: [{ bearer: [] }]
       responses:
         '200':
@@ -598,14 +694,14 @@ paths:
             application/json:
               schema: { type: object, properties: { data: { $ref: '#/components/schemas/NotificationPreferences' } } }
     put:
-      tags: [notifications, planned]
-      summary: PLANNED — update preferences (transactional e-mail cannot be disabled)
+      tags: [notifications]
+      summary: Update any of the switches; marketing consent time is recorded and cleared on withdrawal
       security: [{ bearer: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NotificationPreferences' }
+            schema: { type: object, properties: { transactional: { type: boolean }, event_reminders: { type: boolean }, marketing: { type: boolean } } }
       responses:
         '200':
           description: Updated
@@ -1010,5 +1106,8 @@ components:
     NotificationPreferences:
       type: object
       properties:
-        push: { type: object, properties: { orders: { type: boolean }, reminders: { type: boolean }, marketing: { type: boolean } } }
-        email: { type: object, properties: { marketing: { type: boolean } } }
+        transactional: { type: boolean, description: 'Payment confirmed, tickets ready, approvals, refunds, event changes' }
+        event_reminders: { type: boolean }
+        marketing: { type: boolean, description: Opt-in consent }
+        marketing_consented_at: { type: [string, 'null'], format: date-time }
+        push_available: { type: boolean, description: False while the server has push off }
