@@ -43,7 +43,18 @@ jobs:
             tests/Feature/AccountDeletionWorkflowTest.php \
             tests/Feature/AccountFreezeTest.php \
             tests/Feature/TicketSecuritySwitchesTest.php \
-            tests/Feature/TicketIssuanceServiceTest.php
+            tests/Feature/TicketAccessSecurityTest.php \
+            tests/Feature/TicketIssuanceServiceTest.php \
+            tests/Feature/CustomerPortalTest.php \
+            tests/Feature/StagingPreflightTest.php \
+            tests/Feature/PaymentSettlementTest.php \
+            tests/Feature/PaymentEnvironmentTest.php \
+            tests/Feature/CheckoutPaymobCallbackTest.php \
+            tests/Feature/WebhookTrackingTest.php \
+            tests/Feature/RefundTest.php \
+            tests/Feature/RefundEndToEndJourneyTest.php \
+            tests/Feature/FawaterakRefundTrackingTest.php
+          # PaymentSecurityTest is left out: one of its tests is date-dependent and fails on main as well (see the readiness doc).
       - uses: actions/upload-artifact@v4
         if: always()
         with:
