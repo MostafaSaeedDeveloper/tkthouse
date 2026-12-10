@@ -33,14 +33,15 @@ Future<void> payInBrowser(Uri paymentUrl, String outcome) async {
       await res.drain<void>();
       continue;
     }
-    expect(res.statusCode, 200, reason: 'payment page at $url');
     page = await res.transform(utf8.decoder).join();
+    expect(res.statusCode, 200, reason: 'payment page at $url: ${page.length > 300 ? page.substring(0, 300) : page}');
     break;
   }
   expect(url.path, startsWith('/payments/fake/'), reason: 'the hand-off must land on the fake gateway, not a real one');
-  final token = RegExp(r'name="_token"\s+value="([^"]+)"').firstMatch(page!)!.group(1)!;
-  final res = await send('POST', url, form: 'outcome=$outcome&_token=${Uri.encodeQueryComponent(token)}');
-  expect(res.statusCode, anyOf(302, 303), reason: 'simulator accepted the outcome');
+  final token = RegExp(r'name="_token"\s+value="([^"]+)"').firstMatch(page!)?.group(1);
+  expect(token, isNotNull, reason: 'CSRF field on the fake gateway page at $url');
+  final res = await send('POST', url, form: 'outcome=$outcome&_token=${Uri.encodeQueryComponent(token!)}');
+  expect(res.statusCode, anyOf(302, 303), reason: 'simulator accepted the outcome (POST $url → ${res.statusCode})');
   await res.drain<void>();
   client.close();
 }

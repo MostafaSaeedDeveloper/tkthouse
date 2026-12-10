@@ -102,7 +102,13 @@ class _FakeGatewayCustomer implements PaymentBrowser {
 
   @override
   Future<bool> open(Uri url) async {
-    await payInBrowser(url, 'paid');
+    try {
+      await payInBrowser(url, 'paid');
+    } catch (e, st) {
+      // The app shows any browser error generically; print the real cause into the device log for CI.
+      debugPrint('FAKE-GATEWAY-CUSTOMER failed for $url: $e\n$st');
+      rethrow;
+    }
     return true;
   }
 }
