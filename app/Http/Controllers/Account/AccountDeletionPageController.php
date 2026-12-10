@@ -63,10 +63,15 @@ class AccountDeletionPageController extends Controller
             return back()->withErrors(['code' => 'That code is not valid or has expired.']);
         }
 
-        $deletions->request($user, 'web', $pending['reason'] ?? null);
+        $deletions->request($user, 'web', $pending['reason'] ?? null, null, $this->locale($request), $request->ip());
         $request->session()->forget(self::SESSION);
 
         return redirect()->route('account.deletion.show')->with('account_deletion_done', true);
+    }
+
+    private function locale(Request $request): string
+    {
+        return $request->query('lang') === 'ar' || $request->input('lang') === 'ar' || app()->getLocale() === 'ar' ? 'ar' : 'en';
     }
 
     public function restart(Request $request): RedirectResponse

@@ -116,6 +116,10 @@ class SendCustomerPush implements ShouldQueue
         if (! config('push.enabled')) {
             return false;
         }
+        // No push to deactivated accounts, or while the customer has asked for their account to be deleted.
+        if ($user->is_active === false || \App\Services\Account\AccountDeletionService::hasOpenRequest($user)) {
+            return false;
+        }
         $allowed = trim((string) config('push.allowed_emails', 'none'));
         if ($allowed !== '*') {
             $list = array_filter(array_map(fn ($e) => mb_strtolower(trim($e)), explode(',', $allowed)), fn ($e) => $e !== '' && $e !== 'none');

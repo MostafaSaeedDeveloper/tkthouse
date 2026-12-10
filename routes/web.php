@@ -192,6 +192,17 @@ Route::middleware(['auth', 'admin.panel', \App\Http\Middleware\AppMaintenance::c
     Route::post('orders/{order}/approve', [OrderController::class, 'approve'])->middleware('permission:orders.update')->name('orders.approve');
     Route::post('orders/{order}/reject', [OrderController::class, 'reject'])->middleware('permission:orders.update')->name('orders.reject');
 
+    Route::get('customers/deletion-requests', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'index'])->middleware('permission:account-deletions.view')->name('account-deletions.index');
+    Route::get('customers/deletion-requests/{deletion}', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'show'])->middleware('permission:account-deletions.view')->whereNumber('deletion')->name('account-deletions.show');
+    Route::middleware(['permission:account-deletions.process', 'throttle:30,1'])->prefix('customers/deletion-requests/{deletion}')->whereNumber('deletion')->name('account-deletions.')->group(function () {
+        Route::post('start', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'start'])->name('start');
+        Route::post('take-over', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'takeOver'])->name('take-over');
+        Route::post('note', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'note'])->name('note');
+        Route::post('hold', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'hold'])->name('hold');
+        Route::post('clear-hold', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'clearHold'])->name('clear-hold');
+        Route::post('reject', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'reject'])->name('reject');
+        Route::post('complete', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'complete'])->name('complete');
+    });
     Route::get('customers', [CustomerController::class, 'index'])->middleware('permission:attendees.view')->name('customers.index');
     Route::match(['get', 'post'], 'customers/export', [CustomerController::class, 'export'])->middleware('permission:attendees.export')->name('customers.export');
     Route::get('customers/{customer}', [CustomerController::class, 'show'])->middleware('permission:attendees.view')->name('customers.show');

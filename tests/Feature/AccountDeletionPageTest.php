@@ -69,7 +69,7 @@ class AccountDeletionPageTest extends TestCase
         $this->get('/account/delete')->assertSee('Your request was received');
 
         $request = AccountDeletionRequest::query()->sole();
-        $this->assertSame([$user->id, 'web', 'pending', 'moving away'], [$request->user_id, $request->source, $request->status, $request->reason]);
+        $this->assertSame([$user->id, 'web', 'pending', 'moving away'], [$request->user_id, $request->source, $request->status->value, $request->reason]);
         $this->assertSame(0, $user->tokens()->where('name', 'like', MobileTokenIssuer::NAME_PREFIX.'%')->count());
         $this->assertNotNull(MobileDevice::query()->first()->invalidated_at);
         $this->assertNotNull($order->fresh(), 'financial records are never erased automatically');

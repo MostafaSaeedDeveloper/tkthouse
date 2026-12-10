@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Account;
 use App\Http\Controllers\Api\V1\Auth\AuthResponses;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
+use App\Models\AccountDeletionRequest;
 use App\Services\Account\AccountDeletionService;
 use App\Services\Auth\EmailChangeService;
 use App\Services\Checkout\CheckoutIdentity;
@@ -43,6 +44,9 @@ class AccountController extends Controller
         if ($identity->isStaff($user)) {
             return $this->error('forbidden', 'Not allowed.', 403);
         }
+        if (AccountDeletionService::hasOpenRequest($user)) {
+            return $this->deletionPending();
+        }
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
             'current_password' => ['nullable', 'string'],
@@ -67,6 +71,9 @@ class AccountController extends Controller
 
     public function confirmEmailChange(Request $request, EmailChangeService $emailChange): JsonResponse
     {
+        if (AccountDeletionService::hasOpenRequest($request->user())) {
+            return $this->deletionPending();
+        }
         $data = $request->validate(['code' => ['required', 'string', 'max:10']]);
         if (! $emailChange->confirm($request->user(), trim($data['code']))) {
             return $this->error('invalid_code', 'That code is not valid or has expired.', 422, ['errors' => ['code' => ['That code is not valid or has expired.']]]);
@@ -76,10 +83,19 @@ class AccountController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
+    /** While a deletion request is open the sign-in details are frozen, so the account can't be quietly recovered or re-pointed. */
+    private function deletionPending(): JsonResponse
+    {
+        return $this->error('deletion_pending', 'Your account has an open deletion request, so its email and password cannot be changed. Contact support to cancel the request.', 409);
+    }
+
     /** Sets a first password on a passwordless account, only right after an e-mail-code sign-in (website rule). */
     public function setPassword(Request $request): JsonResponse
     {
         $user = $request->user();
+        if (AccountDeletionService::hasOpenRequest($user)) {
+            return $this->deletionPending();
+        }
         if ($user->passwordless_since === null) {
             return $this->error('password_exists', 'This account already has a password. Use "Forgot password" to change it.', 409);
         }
@@ -94,18 +110,47 @@ class AccountController extends Controller
     }
 
     /**
-     * Account deletion REQUEST (store requirement; the public web page /account/delete records the same). Orders/tickets are
-     * financial records, so the request is recorded for the team to process under the retention policy; the app is
-     * signed out everywhere at once and push stops. Nothing is erased automatically.
+     * Account deletion REQUEST (store requirement; the public web page /account/delete records the same). Staff review
+     * and process it (erasing or anonymising personal data, keeping financial records); the customer is e-mailed when
+     * it is received and again only once it has actually been completed. The app is signed out everywhere at once and
+     * push stops. Repeating the request returns the open one; it is never duplicated.
      */
     public function requestDeletion(Request $request, AccountDeletionService $deletions): JsonResponse
     {
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500'], 'confirm' => ['accepted']]);
-        $deletion = $deletions->request($request->user(), 'app', $data['reason'] ?? null);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+            'confirm' => ['accepted'],
+            'platform' => ['nullable', 'string', 'in:android,ios'],
+            'locale' => ['nullable', 'string', 'in:en,ar'],
+        ]);
+        [$deletion, $created] = $deletions->request($request->user(), 'app', $data['reason'] ?? null, $data['platform'] ?? null, $data['locale'] ?? null, $request->ip());
 
         return response()->json([
-            'message' => 'Your deletion request was received. We will confirm by email once it is processed. You have been signed out.',
-            'data' => ['id' => $deletion->id, 'status' => $deletion->status, 'requested_at' => $deletion->created_at?->toIso8601String()],
-        ], 202)->header('Cache-Control', 'no-store');
+            'message' => $created
+                ? 'Your deletion request was received. It is not deleted yet: our team reviews it, and we will email you once your account has been deleted. You have been signed out.'
+                : 'You already have an open deletion request. We will email you once your account has been deleted. You have been signed out.',
+            'data' => $this->deletionPayload($deletion),
+        ], $created ? 202 : 200)->header('Cache-Control', 'no-store');
+    }
+
+    /** GET /me/deletion-request — the latest request's status, without staff notes or personal data. */
+    public function deletionStatus(Request $request): JsonResponse
+    {
+        $deletion = AccountDeletionRequest::query()->where('user_id', $request->user()->id)->latest('id')->first();
+
+        return response()->json(['data' => $deletion ? $this->deletionPayload($deletion) : null])->header('Cache-Control', 'no-store');
+    }
+
+    private function deletionPayload(AccountDeletionRequest $deletion): array
+    {
+        return [
+            'id' => $deletion->id,
+            'reference' => $deletion->reference(),
+            'status' => $deletion->status->value,
+            'open' => $deletion->isOpen(),
+            'on_hold' => $deletion->isOnHold(),
+            'requested_at' => $deletion->created_at?->toIso8601String(),
+            'processed_at' => $deletion->processed_at?->toIso8601String(),
+        ];
     }
 }

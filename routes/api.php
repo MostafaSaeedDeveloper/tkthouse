@@ -79,6 +79,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('me/email/confirm', [AccountController::class, 'confirmEmailChange'])->middleware('throttle:10,1,api-me-email-confirm')->name('me.email.confirm');
         Route::post('me/password', [AccountController::class, 'setPassword'])->middleware('throttle:5,1,api-me-password')->name('me.password');
         Route::post('me/deletion-request', [AccountController::class, 'requestDeletion'])->middleware('throttle:3,1,api-me-delete')->name('me.deletion-request');
+        Route::get('me/deletion-request', [AccountController::class, 'deletionStatus'])->name('me.deletion-request.show');
 
         // Documents (token-protected; never signed/public links).
         Route::get('me/orders/{orderNumber}/invoice', [DocumentController::class, 'invoice'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:20,1,api-docs')->name('me.orders.invoice');

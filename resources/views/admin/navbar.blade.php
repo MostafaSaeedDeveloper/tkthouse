@@ -10,6 +10,8 @@
         $can('orders.view') ? ['Orders', 'admin.orders.index', 'fa-receipt', ['admin.orders.index', 'admin.orders.show', 'admin.orders.edit', 'admin.orders.deleted']] : null,
         $can('tickets.view') ? ['Tickets', 'admin.tickets.index', 'fa-ticket', ['admin.tickets.index', 'admin.tickets.show', 'admin.tickets.edit', 'admin.tickets.create']] : null,
         $can('attendees.view') ? ['Customers', 'admin.customers.index', 'fa-users', ['admin.customers.*']] : null,
+        $can('account-deletions.view') ? ['Deletion requests', 'admin.account-deletions.index', 'fa-user-xmark', ['admin.account-deletions.*'],
+            rescue(fn () => \App\Models\AccountDeletionRequest::query()->open()->count(), 0, false)] : null,
         $can('promo-codes.view') ? ['Promo Codes', 'admin.promo-codes.index', 'fa-tags', ['admin.promo-codes.*']] : null,
         ($can('orders.view') || $can('payments.transactions.view')) ? ['Payments', 'admin.payments.index', 'fa-credit-card', ['admin.payments.index', 'admin.payments.transactions*', 'admin.payments.refunds*']] : null,
         ($can('reports.view') && ! \App\Orders\OrderAccess::scoped($u)) ? ['Reports', 'admin.reports.index', 'fa-chart-column', ['admin.reports.index']] : null,
@@ -46,10 +48,12 @@
 @endphp
 
 <ul class="a-nav">
-    @foreach($main as [$label, $route, $icon, $patterns])
+    @foreach($main as $item)
+        @php [$label, $route, $icon, $patterns, $badge] = array_pad($item, 5, null); @endphp
         <li class="a-nav__item">
             <a class="a-nav__link {{ $on(...$patterns) ? 'is-active' : '' }}" href="{{ route($route) }}" @if($on(...$patterns)) aria-current="page" @endif>
                 <i class="fa {{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span>
+                @if($badge)<span class="a-badge a-badge--warning" style="margin-inline-start:auto" title="{{ $badge }} open">{{ $badge }}<span class="visually-hidden"> open</span></span>@endif
             </a>
         </li>
     @endforeach

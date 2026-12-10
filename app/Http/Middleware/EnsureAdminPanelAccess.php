@@ -82,6 +82,8 @@ class EnsureAdminPanelAccess
         'promo-codes.update',
         'promo-codes.delete',
         'attendees.view',
+        'account-deletions.view',
+        'account-deletions.process',
         'attendees.export',
         'activity-logs.view',
     ];
