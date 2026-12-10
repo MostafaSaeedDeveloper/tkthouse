@@ -28,6 +28,8 @@ Future<void> payInBrowser(Uri paymentUrl, String outcome) async {
   String? page;
   for (var hop = 0; hop < 8; hop++) {
     final res = await send('GET', url);
+    // ignore: avoid_print
+    print('fake-gateway hop $hop: GET ${url.path} → ${res.statusCode}');
     if (res.isRedirect || res.statusCode == 302 || res.statusCode == 303) {
       url = url.resolve(res.headers.value(HttpHeaders.locationHeader)!);
       await res.drain<void>();
