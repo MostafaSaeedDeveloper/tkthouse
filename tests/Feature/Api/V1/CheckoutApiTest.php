@@ -559,6 +559,70 @@ class CheckoutApiTest extends TestCase
         $this->assertSame(1, IssuedTicket::count());
     }
 
+    /**
+     * B2 lifecycle steps 1–15 in one journey, FAKE gateway (this is not a sandbox run — see docs/mobile/16-payments-sandbox.md):
+     * booking → pay → failure → retry → pending → recovery by reconcile → paid → tickets once → app shows them →
+     * duplicate status checks / reconcile / retry-issuance / duplicate placement never duplicate orders or tickets.
+     */
+    public function test_payment_lifecycle_steps_1_to_15_never_duplicate_orders_or_tickets(): void
+    {
+        [$user, $token] = $this->customerWithToken();
+        $key = Str::random(32);
+        $body = $this->orderBody([$this->ga->id => 2]);
+
+        // 1. booking (twice with the same idempotency key = one order)
+        $number = $this->place($token, $body, $key)->assertCreated()->json('data.order.order_number');
+        $this->place($token, $body, $key)->assertSuccessful()->assertJsonPath('data.order.order_number', $number);
+        $this->assertSame(1, Order::count());
+        $this->app['auth']->forgetGuards();
+
+        // 2–3. pay → the gateway reports a failure → order stays payable, no tickets
+        $first = $this->openPayment($user, $token, $number);
+        $this->completeFake($user, $first, 'failed');
+        Cache::flush();
+        $this->bearer($token)->getJson("/api/v1/me/orders/{$number}/payment-status")->assertJsonPath('data.state', 'failed')->assertJsonPath('data.can_pay', true);
+        $this->assertSame(0, IssuedTicket::count());
+        $this->app['auth']->forgetGuards();
+
+        // 4–6. retry → pending (customer closed the browser) → still no tickets, reconcile leaves it pending
+        $second = $this->openPayment($user, $token, $number);
+        $this->assertNotSame($first->id, $second->id);
+        $this->completeFake($user, $second, 'pending');
+        $this->travel(5)->minutes();
+        $this->artisan('orders:reconcile-payments')->assertSuccessful();
+        $this->assertSame('pending_payment', Order::first()->status);
+        $this->assertSame(0, IssuedTicket::count());
+
+        // 7–9. the gateway now confirms; nobody comes back to the app: the reconcile job recovers it → paid, tickets issued once
+        $this->completeFake($user, $second, 'paid');
+        $this->artisan('orders:reconcile-payments')->assertSuccessful();
+        $this->assertSame('paid', Order::first()->status);
+        $this->assertSame(2, IssuedTicket::count());
+
+        // 10–14. duplicate "callbacks": status polls, more reconcile runs, the issuance retry job, the simulator again
+        foreach (range(1, 3) as $i) {
+            Cache::flush();
+            $this->bearer($token)->getJson("/api/v1/me/orders/{$number}/payment-status")->assertOk()->assertJsonPath('data.state', 'paid')->assertJsonPath('data.tickets_ready', true);
+            $this->app['auth']->forgetGuards();
+            $this->artisan('orders:reconcile-payments')->assertSuccessful();
+            $this->artisan('orders:retry-ticket-issuance')->assertSuccessful();
+        }
+        $this->actingAs($user, 'web')->post(route('front.payments.fake.complete', $second), ['outcome' => 'paid']);
+        $this->app['auth']->forgetGuards();
+
+        // 15. exactly one order, one paid attempt, two tickets; the app shows them; paying again is refused
+        $this->assertSame(1, Order::count());
+        $this->assertSame(1, PaymentAttempt::query()->where('status', 'paid')->count());
+        $this->assertSame(2, IssuedTicket::count());
+        $this->bearer($token)->getJson('/api/v1/me/tickets')->assertOk()->assertJsonCount(2, 'data');
+        $this->bearer($token)->postJson("/api/v1/me/orders/{$number}/payment-session")->assertStatus(409)->assertJsonPath('code', 'already_paid');
+
+        // The staging evidence command agrees, and refuses to run in production.
+        $this->artisan('payments:sandbox-report', ['order_number' => $number])->assertSuccessful();
+        $this->app['env'] = 'production';
+        $this->artisan('payments:sandbox-report', ['order_number' => $number])->assertFailed();
+    }
+
     public function test_the_app_cannot_mark_an_order_paid(): void
     {
         [$user, $token] = $this->customerWithToken();

@@ -36,6 +36,11 @@ if flavor != "dev":
     local = {"localhost", "127.0.0.1", "10.0.2.2", "0.0.0.0", "::1"}
     if u.hostname in local or (flavor != "demo" and u.hostname.endswith(".invalid")):
         sys.exit(f"{path}: {u.hostname} is not reachable from a phone.")
+    def prod_host(h):
+        h = (h or "").lower()
+        return h == "tkthouse.com" or (h.endswith(".tkthouse.com") and "staging" not in h)
+    if flavor == "staging" and (prod_host(u.hostname) or prod_host(urlparse(cfg.get("WEBSITE_URL") or "").hostname)):
+        sys.exit(f"{path}: a staging build must not point at the production site ({u.hostname}).")
     if flavor == "demo" and u.hostname != "demo.invalid":
         sys.exit(f"{path}: the offline demo must not point at a server.")
 print(f"config ok: {flavor} → {api}")

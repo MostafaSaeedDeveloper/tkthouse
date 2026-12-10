@@ -37,12 +37,27 @@ Must stay as in the template: `APP_ENV=staging`, `APP_DEBUG=false`, `MAIL_MAILER
 ## 3. Preflight — STOP if it fails
 
 ```bash
-STAGING_EXPECTED_DB=tkthouse_staging php deploy/staging/preflight.php
+STAGING_EXPECTED_DB=tkthouse_staging \
+PRODUCTION_DB_HOST=<prod db host> PRODUCTION_DB_DATABASE=<prod db name> \
+PRODUCTION_STORAGE_PATH=<prod storage path> PRODUCTION_REDIS_HOST=<prod redis host> \
+php deploy/staging/preflight.php            # add STAGING_PAYMENT_MODE=sandbox for a gateway sandbox run
 ```
 
-Read-only. It refuses unless APP_ENV is staging, debug is off, the URL is https and not tkthouse.com, the database is
-the one you expect, mail goes to the log, WhatsApp/phone/mail allowlists block real customers, live gateways and live
-refunds are off, the fake gateway is on, and cache/session use staging prefixes.
+Read-only; opens no connection. The `PRODUCTION_*` fingerprints are optional but strongly recommended: with them the
+preflight can prove staging does not share production's database, storage or Redis. It refuses to continue when:
+
+- `APP_ENV` is not `staging`, debug is on, the URL is not HTTPS, or the URL/session domain is a production domain
+  (`tkthouse.com`, `www.`, `api.`, or any `*.tkthouse.com` without "staging");
+- the database is not the expected one, its name lacks "staging" or looks like production, or it matches the production
+  fingerprint;
+- cache prefix, session cookie, Redis prefix or queue are not staging-specific, or Redis is production's;
+- a storage disk is a bucket without "staging" in its name or lies inside production's storage path;
+- mail is not `log`/`array`, WhatsApp is on, the allowlists are missing, or push is on without an allowlist;
+- **fake mode:** any Paymob or Fawaterak credential is present, the fake gateway is off or live gateway code is on;
+  **sandbox mode:** a Paymob key is not a test key, Fawaterak does not point at its staging API, or Paymob HMAC is not enforced;
+- live refunds are on.
+
+The checks are in `app/Support/Staging/StagingPreflight.php` and tested by `tests/Feature/StagingPreflightTest.php`.
 
 ## 4. Database (staging database only)
 

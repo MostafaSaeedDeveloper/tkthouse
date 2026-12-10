@@ -11,6 +11,11 @@ case "${1:-}" in
 import json, os
 api = os.environ["STAGING_API_BASE_URL"].rstrip("/")
 web = os.environ.get("STAGING_WEBSITE_URL") or api.rsplit("/api/", 1)[0]
+from urllib.parse import urlparse
+for url in (api, web):
+    h = (urlparse(url).hostname or "").lower()
+    if h == "tkthouse.com" or (h.endswith(".tkthouse.com") and "staging" not in h):
+        raise SystemExit(f"Refusing: {url} is the production site, not staging.")
 json.dump({"APP_ENV": "staging", "API_BASE_URL": api, "WEBSITE_URL": web}, open("config/staging.json", "w"))
 PY
     ;;

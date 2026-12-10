@@ -88,13 +88,8 @@ jobs:
       - name: Staging APK
         if: env.STAGING_API_BASE_URL != ''
         run: |
-          python3 - <<'PY'
-          import json, os
-          api = os.environ["STAGING_API_BASE_URL"].rstrip("/")
-          web = os.environ.get("STAGING_WEBSITE_URL") or api.rsplit("/api/", 1)[0]
-          json.dump({"APP_ENV": "staging", "API_BASE_URL": api, "WEBSITE_URL": web}, open("config/staging.json", "w"))
-          PY
-          tool/build_android.sh staging
+          tool/write_env_config.sh staging    # refuses a production host; never guessed
+          tool/build_android.sh staging       # refuses again, then builds
 
       - name: Production App Bundle (signed with the upload key)
         if: github.event_name == 'workflow_dispatch' && inputs.build_production_bundle

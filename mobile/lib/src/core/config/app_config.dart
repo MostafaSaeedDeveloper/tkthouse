@@ -48,6 +48,12 @@ class AppConfig {
 
   static const _localHosts = {'localhost', '127.0.0.1', '10.0.2.2', '0.0.0.0', '::1'};
 
+  /// A staging build must never fall back to (or be pointed at) the live site.
+  static bool isProductionHost(String host) {
+    final h = host.toLowerCase();
+    return h == 'tkthouse.com' || (h.endsWith('.tkthouse.com') && !h.contains('staging'));
+  }
+
   /// Release builds must talk to HTTPS endpoints; plain HTTP is accepted for local development only. A build meant
   /// for a real phone never points at localhost, and the demo build never points at a real server.
   void validate() {
@@ -67,6 +73,12 @@ class AppConfig {
         if (uri.scheme != 'https') throw StateError('API_BASE_URL must use HTTPS outside development.');
         if (_localHosts.contains(uri.host) || uri.host.endsWith('.invalid')) {
           throw StateError('API_BASE_URL for "${environment.name}" must be a real public host, not ${uri.host}.');
+        }
+        if (environment == AppEnvironment.staging) {
+          final web = Uri.tryParse(websiteUrl);
+          if (isProductionHost(uri.host) || (web != null && isProductionHost(web.host))) {
+            throw StateError('A staging build must not use the production site (${uri.host}).');
+          }
         }
     }
   }
