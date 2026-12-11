@@ -157,14 +157,15 @@ check-in API.
 
 | What | Evidence | Status |
 |---|---|---|
+| MariaDB: all branch migrations up/down; scanner race, admission, ticket-access and staff API suites (61) | local MariaDB 10.11 + CI MariaDB job on `4488219` | passed |
 | Laravel staff API (9 tests: off by default, token separation, permission removal/disable/expiry, event scoping, shared-engine results, legacy + secure, two devices, manual rate limit, summary/logout) | `tests/Feature/Api/V1/StaffScannerApiTest.php` | passing locally |
 | Shared engine (canceled/refunded/duplicate/wrong event/race) | hotfix `ScannerAdmissionTest`, MySQL race test | passing locally (see hotfix docs) |
 | Flutter scan logic (all results, never-green-without-server, in-flight lock, duplicate frames, offline, timeout, 401, 403 variants, 429, 503, oversized code, token separation, pagination) | `test/staff/staff_scan_controller_test.dart` (12) | passing locally |
 | Flutter UI (sign-in, selector, auto-select, results, auto-resume vs Continue, offline banner, camera denied → manual, session expiry, not-permitted sign-in, dashboard + load more, Arabic RTL) | `test/staff/staff_scanner_widget_test.dart` (9) | passing locally |
 | Demo backend contract | `test/staff/staff_demo_test.dart` | passing locally |
 | Native build with the plugin | `flutter build apk --release --flavor demo` | built locally; CAMERA permission and ML Kit libraries verified in the APK |
-| Real native camera view on the iOS simulator | `integration_test/staff_scanner_device_test.dart`, iOS CI job on `a9d0827`: passed. The simulator has no camera; `mobile_scanner` reported it and the app showed "camera could not start", with manual entry as the main action. The demo flow (valid, already in, canceled, wrong event, dashboard) ran through the real app. Screenshots: `screenshots/staff-scanner/ios-simulator-*.png` | passed in CI |
-| Real native camera view on the Android emulator (emulated camera, permission granted by adb) | same test in the Android emulator job | see PR #176 checks (the first run hit a Gradle download failure in the earlier demo-tour step) |
+| Real native camera view on the iOS simulator | `integration_test/staff_scanner_device_test.dart`, iOS CI job: passed on `a9d0827` and `4488219`. The simulator has no camera; `mobile_scanner` reported it and the app showed "camera could not start", with manual entry as the main action. The demo flow (valid, already in, canceled, wrong event, dashboard) ran through the real app. Screenshots: `screenshots/staff-scanner/ios-simulator-*.png` | passed in CI |
+| Real native camera view on the Android emulator (API 34, emulated camera, permission granted by adb) | same test, Android CI job on `4488219`: passed. The live camera preview (CameraX) ran behind the scan frame, and the demo flow ran through the real app. Screenshots: `screenshots/staff-scanner/android-emulator-*.png` | passed in CI |
 | Decoding a printed QR with a physical phone camera | — | **NOT TESTED** (no physical device here) |
 
 Screenshots (EN + AR) are in `screenshots/staff-scanner/` (`en-*`, `ar-*`). They were rendered in a host test with the app's real
