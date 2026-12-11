@@ -163,8 +163,9 @@ check-in API.
 | Flutter UI (sign-in, selector, auto-select, results, auto-resume vs Continue, offline banner, camera denied → manual, session expiry, not-permitted sign-in, dashboard + load more, Arabic RTL) | `test/staff/staff_scanner_widget_test.dart` (9) | passing locally |
 | Demo backend contract | `test/staff/staff_demo_test.dart` | passing locally |
 | Native build with the plugin | `flutter build apk --release --flavor demo` | built locally; CAMERA permission and ML Kit libraries verified in the APK |
-| Real native camera view on Android emulator (emulated camera) and iOS simulator (no camera → explained) | `integration_test/staff_scanner_device_test.dart` in the Android/iOS CI jobs | see PR #176 checks |
+| Real native camera view on the iOS simulator | `integration_test/staff_scanner_device_test.dart`, iOS CI job on `a9d0827`: passed. The simulator has no camera; `mobile_scanner` reported it and the app showed "camera could not start", with manual entry as the main action. The demo flow (valid, already in, canceled, wrong event, dashboard) ran through the real app. Screenshots: `screenshots/staff-scanner/ios-simulator-*.png` | passed in CI |
+| Real native camera view on the Android emulator (emulated camera, permission granted by adb) | same test in the Android emulator job | see PR #176 checks (the first run hit a Gradle download failure in the earlier demo-tour step) |
 | Decoding a printed QR with a physical phone camera | — | **NOT TESTED** (no physical device here) |
 
-Screenshots (EN + AR) are in `screenshots/staff-scanner/`. They were rendered in a host test with the app's real
+Screenshots (EN + AR) are in `screenshots/staff-scanner/` (`en-*`, `ar-*`). They were rendered in a host test with the app's real
 fonts. The camera area there is a labelled stand-in, not a camera image.

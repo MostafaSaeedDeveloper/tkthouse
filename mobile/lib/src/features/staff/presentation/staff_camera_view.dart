@@ -80,7 +80,9 @@ class _NativeQrCameraViewState extends State<NativeQrCameraView> {
           end: TktSpace.sm,
           child: ValueListenableBuilder<MobileScannerState>(
             valueListenable: _controller,
-            builder: (context, state, _) => Column(children: [
+            builder: (context, state, _) => state.error != null || !state.isInitialized
+                ? const SizedBox.shrink() // no camera controls while the camera is not running
+                : Column(children: [
               if (state.torchState != TorchState.unavailable)
                 IconButton.filled(
                   key: const Key('scan-torch'),
