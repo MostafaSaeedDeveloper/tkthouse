@@ -107,6 +107,9 @@ class AdminNotifier
                 ]);
             }
         });
+
+        // Customer app push (queued after commit, deduplicated per order + status, off unless PUSH_ENABLED).
+        app(\App\Services\Mobile\Push\CustomerPushNotifier::class)->orderStatusChanged($order, $from);
     }
 
     /** Assigning an order never creates a bell notification (kept as a no-op so existing callers stay valid). */
@@ -171,6 +174,34 @@ class AdminNotifier
                 'title' => 'Fawaterak refund notification needs review',
                 'body' => mb_substr($why, 0, 160),
                 'url' => $refund ? route('admin.payments.refunds.show', $refund, false) : route('admin.payments.webhooks', [], false),
+            ]);
+        });
+    }
+
+    /** A customer asked for their account to be deleted (website or app): staff who can see deletion requests. */
+    public function accountDeletionRequested(\App\Models\AccountDeletionRequest $request): void
+    {
+        $this->safely(function () use ($request) {
+            $audience = $this->staff()->filter(fn (User $u) => $u->can('account-deletions.view'));
+            $this->send($audience, [
+                'type' => 'account_deletion.requested', 'icon' => 'fa-user-xmark',
+                'title' => 'Account deletion request · '.$request->reference(),
+                'body' => $request->sourceLabel().' · '.$request->maskedEmail(),
+                'url' => route('admin.account-deletions.show', $request, false),
+            ]);
+        });
+    }
+
+    /** Open requests past the handling period: one summary to staff who can process them (at most daily, see the command). */
+    public function accountDeletionsOverdue(int $count, int $days): void
+    {
+        $this->safely(function () use ($count, $days) {
+            $audience = $this->staff()->filter(fn (User $u) => $u->can('account-deletions.process'));
+            $this->send($audience, [
+                'type' => 'account_deletion.overdue', 'icon' => 'fa-hourglass-end',
+                'title' => $count.' account deletion '.($count === 1 ? 'request is' : 'requests are').' overdue',
+                'body' => 'Open for more than '.$days.' days.',
+                'url' => route('admin.account-deletions.index', ['overdue' => 1], false),
             ]);
         });
     }

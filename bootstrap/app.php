@@ -8,8 +8,13 @@ use Illuminate\Http\Request;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php', // Mobile API (/api/v1/*), stateless bearer tokens; see docs/mobile/
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Web pages used only by the mobile app (payment hand-off); routes/web.php stays untouched.
+        then: function () {
+            \Illuminate\Support\Facades\Route::middleware('web')->group(__DIR__.'/../routes/mobile-web.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
@@ -40,5 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Mobile API only: JSON errors with a stable shape. Every callback returns null for non-API requests,
+        // so website/admin error handling is exactly as before.
+        \App\Http\ApiExceptionRenderer::register($exceptions);
     })->create();

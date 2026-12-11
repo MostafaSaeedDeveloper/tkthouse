@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["REPLACE_WITH_TEAM_ID.com.tkthouse.app"],
+        "components": [
+          { "/": "/app/pay/*", "exclude": true, "comment": "payment hand-off always stays in the browser" },
+          { "/": "/events/*" },
+          { "/": "/app/orders/*" },
+          { "/": "/app/tickets" },
+          { "/": "/app/tickets/*" }
+        ]
+      }
+    ]
+  }
+}

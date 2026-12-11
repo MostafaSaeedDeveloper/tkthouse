@@ -1,0 +1,1333 @@
+openapi: 3.1.0
+info:
+  title: TKT House Mobile API
+  version: 1.2.0
+  description: |
+    Customer API for the TKT House mobile app. JSON only; errors use the `Error` envelope.
+    Operations tagged `planned` are designed but not implemented (they return 404 until built).
+    Operations tagged `checkout` (Phase 2) answer 503 `checkout_disabled` until MOBILE_CHECKOUT_ENABLED is on.
+    See docs/mobile/03-api-contract.md for the readable contract.
+servers:
+  - url: https://tkthouse.com/api/v1
+    description: Production (read-only use during development)
+  - url: http://127.0.0.1:8000/api/v1
+    description: Local development
+tags:
+  - name: auth
+  - name: events
+  - name: account
+  - name: checkout
+    description: Booking, guest checkout and hosted payment (Phase 2, feature-flagged)
+  - name: notifications
+    description: Push device registration and preferences (push itself is off unless PUSH_ENABLED)
+  - name: staff-scanner
+    description: >-
+      Event-staff door scanner (off unless MOBILE_STAFF_SCANNER_ENABLED=true; needs the ticket-security hotfix, PR #178,
+      deployed first). Separate token with the `staff-scanner` ability, 12 h lifetime. Admission is decided by the same
+      check-in engine as the website scanner (App\Services\Tickets\TicketCheckIn).
+  - name: planned
+security: []
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Password login
+      description: Throttled 10/min per IP plus 5 failures per account+IP. Staff and inactive accounts are refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: { type: string, description: E-mail or username, example: demo.customer@example.test }
+                password: { type: string, format: password }
+                device_name: { type: string, maxLength: 100, example: Pixel 8 }
+      responses:
+        '200': { $ref: '#/components/responses/TokenIssued' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/otp/request:
+    post:
+      tags: [auth]
+      summary: Request an e-mail sign-in code
+      description: Always returns the same response (no account enumeration). Throttled 6/min.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { type: string, format: email } } }
+      responses:
+        '200':
+          description: Challenge created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Challenge' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/otp/verify:
+    post:
+      tags: [auth]
+      summary: Verify the sign-in code and get a token
+      description: Marks the e-mail verified and releases matching guest orders (same as website OTP login). Throttled 10/min.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeVerification' }
+      responses:
+        '200': { $ref: '#/components/responses/TokenIssued' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Start registration (e-mails a code)
+      description: Same validation as the website. No user is created until verification. Throttled 5/min, 5/h per e-mail, 30/h per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, phone, password, password_confirmation]
+              properties:
+                name: { type: string, maxLength: 255 }
+                email: { type: string, format: email }
+                phone: { type: string, example: '+201000000000' }
+                password: { type: string, format: password, minLength: 8 }
+                password_confirmation: { type: string, format: password }
+      responses:
+        '202':
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/Challenge' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/register/verify:
+    post:
+      tags: [auth]
+      summary: Verify registration code, create the account and get a token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeVerification' }
+      responses:
+        '201': { $ref: '#/components/responses/TokenIssued' }
+        '409': { description: 'E-mail already registered (`email_taken`)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '410': { description: 'Challenge expired (`registration_expired`)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/password/forgot:
+    post:
+      tags: [auth]
+      summary: Send the website password-reset link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { type: string, format: email } } }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Revoke the current token
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/logout-all:
+    post:
+      tags: [auth]
+      summary: Revoke all of the customer's mobile tokens
+      security: [{ bearer: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/tokens:
+    get:
+      tags: [auth]
+      summary: List the customer's devices (never token values)
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Device' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/tokens/{tokenId}:
+    delete:
+      tags: [auth]
+      summary: Revoke one of the customer's tokens
+      security: [{ bearer: [] }]
+      parameters: [{ name: tokenId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /events:
+    get:
+      tags: [events]
+      summary: List public events
+      parameters:
+        - { name: when, in: query, schema: { type: string, enum: [upcoming, previous], default: upcoming } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Name or location search }
+        - { name: location, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Page of events
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Paginated' }
+                  - { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/EventSummary' } } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /events/featured:
+    get:
+      tags: [events]
+      summary: Up to 3 upcoming events for the home carousel
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/EventSummary' } } } }
+  /events/locations:
+    get:
+      tags: [events]
+      summary: Distinct locations of public events
+      responses:
+        '200':
+          description: Locations
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { type: string } } } }
+  /events/{slug}:
+    get:
+      tags: [events]
+      summary: Event details
+      parameters: [{ $ref: '#/components/parameters/Slug' }]
+      responses:
+        '200':
+          description: Event
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Event' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /events/{slug}/ticket-types:
+    get:
+      tags: [events]
+      summary: Ticket types and public availability
+      parameters: [{ $ref: '#/components/parameters/Slug' }]
+      responses:
+        '200':
+          description: Ticket types
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/TicketType' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me:
+    get:
+      tags: [account]
+      summary: Current customer
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - { $ref: '#/components/schemas/User' }
+                      - { type: object, properties: { stats: { type: object, properties: { orders: { type: integer }, tickets: { type: integer } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [account]
+      summary: Update name and phone (website rules; e-mail is changed with a code)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 255 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/User' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /me/email:
+    post:
+      tags: [account]
+      summary: Ask to change the e-mail; a 6-digit code goes to the NEW address. Needs current_password, or (code-only accounts) a token issued by an e-mail code within 30 minutes.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                current_password: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '403': { description: '`reauth_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: '`password_required` or validation', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: '`rate_limited`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/email/confirm:
+    post:
+      tags: [account]
+      summary: Confirm the e-mail change with the code (orders and tickets follow the account)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string } } } } }
+      responses:
+        '200':
+          description: Changed
+          content: { application/json: { schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/User' } } } } }
+        '422': { description: '`invalid_code`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/password:
+    post:
+      tags: [account]
+      summary: Set a FIRST password on a code-only account, within 30 minutes of an e-mail-code sign-in (409 `password_exists` otherwise; use password reset)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [password, password_confirmation], properties: { password: { type: string, minLength: 8 }, password_confirmation: { type: string } } }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+        '403': { description: '`reauth_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: '`password_exists`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/deletion-request:
+    get:
+      tags: [account]
+      summary: The caller's latest account-deletion request (or null). No staff notes or personal data.
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: 'Latest request, or data = null'
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { oneOf: [{ $ref: '#/components/schemas/DeletionRequest' }, { type: 'null' }] } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [account]
+      summary: >-
+        Request account deletion. A REQUEST, reviewed by staff (nothing is deleted immediately); on completion personal data is
+        erased or anonymised and orders/payments are kept without it. Every app token, push device and web session is revoked
+        and push stops. While a request is open the account is read-only: PATCH /me, POST /me/email, /me/email/confirm, /me/password, POST /me/devices, PUT /me/notification-preferences and POST /checkout/orders answer 409 `deletion_pending`; reading orders, tickets, documents and paying an existing order still work.
+        Repeating it returns the open request with 200 (no duplicate, no new e-mail).
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: boolean, const: true }
+                reason: { type: string, maxLength: 500 }
+                platform: { type: string, enum: [android, ios] }
+                locale: { type: string, enum: [en, ar], description: Language of the customer e-mails }
+      responses:
+        '202':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/DeletionRequest' } } }
+        '200':
+          description: An open request already existed; it is returned
+          content:
+            application/json:
+              schema: { type: object, properties: { message: { type: string }, data: { $ref: '#/components/schemas/DeletionRequest' } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /me/orders:
+    get:
+      tags: [account]
+      summary: My Orders (read-only)
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [all, paid, pending, failed, canceled, refunded], default: all } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Page of orders
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Paginated' }
+                  - { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /me/orders/{orderNumber}:
+    get:
+      tags: [account]
+      summary: Order detail (owner only; others get 404)
+      security: [{ bearer: [] }]
+      parameters: [{ name: orderNumber, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]+$' } }]
+      responses:
+        '200':
+          description: Order
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/OrderDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/orders/{orderNumber}/invoice:
+    get:
+      tags: [account]
+      summary: Invoice PDF of the customer's own PAID order (website InvoiceService). Bytes, behind the token; no public link.
+      security: [{ bearer: [] }]
+      parameters: [{ name: orderNumber, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`invoice_unavailable` (not paid)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /me/tickets:
+    get:
+      tags: [account]
+      summary: My Tickets (buyer + verified holder). Never includes QR payloads.
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: when, in: query, schema: { type: string, enum: [upcoming, past, all], default: upcoming } }
+      responses:
+        '200':
+          description: Tickets
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Ticket' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /me/tickets/{ticketId}:
+    get:
+      tags: [account]
+      summary: One ticket; includes qr.payload only when qr.state is visible
+      security: [{ bearer: [] }]
+      parameters: [{ name: ticketId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: Ticket
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/TicketDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/tickets/{ticketId}/pdf:
+    get:
+      tags: [account]
+      summary: Ticket PDF (website ticket layout). QR drawn on the server with the unchanged payload. Owner/holder only.
+      security: [{ bearer: [] }]
+      parameters: [{ name: ticketId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: '`ticket_canceled` (refunded)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /checkout/quote:
+    post:
+      tags: [checkout]
+      summary: Server-calculated quote (writes nothing). Guests and customers.
+      description: Same CheckoutSelection and CheckoutPricing as the website. 503 `checkout_disabled` while MOBILE_CHECKOUT_ENABLED is off.
+      security: [{}, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      responses:
+        '200':
+          description: Quote
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/Quote' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/CheckoutConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /checkout/buyer:
+    post:
+      tags: [checkout]
+      summary: Check the buyer. A guest gets an e-mail code (no registration, no password).
+      description: |
+        Signed in: validated against the account (the e-mail must be the account's) and answers `ready`.
+        Guest: a passwordless customer is created for a new e-mail (same rules and lock as the website), and a code is
+        e-mailed. Verify it with `POST /auth/otp/verify` to get a token.
+      security: [{}, { bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Buyer' }
+      responses:
+        '200':
+          description: Ready, or verification required
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/BuyerCheck' }, message: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: '`too_many_requests`, `try_again` or `otp_cooldown` (Retry-After)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /checkout/payment-methods:
+    get:
+      tags: [checkout]
+      summary: Online payment methods offered now (no keys, no URLs)
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: event, in: query, required: true, schema: { type: string }, description: Event slug }
+        - { name: checkout_token, in: query, required: false, schema: { type: string }, description: Routing reservation from a previous call }
+      responses:
+        '200':
+          description: Methods
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      requires_approval: { type: boolean }
+                      methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
+                      checkout_token: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /checkout/orders:
+    post:
+      tags: [checkout]
+      summary: Place the order once per Idempotency-Key (OrderPlacementService, origin mobile_app)
+      security: [{ bearer: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_\-]{16,100}$' }
+          description: Generate once per order attempt, save it, and reuse it on every retry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderRequest' }
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/PlacedOrder' } } }
+        '200':
+          description: Replay of the order already created with this key (`replayed` is true)
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/PlacedOrder' } } }
+        '400': { description: '`idempotency_key_required`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/CheckoutConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: '`checkout_in_progress` (retry later with the same key) or `too_many_requests`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/orders/{orderNumber}/payment-methods:
+    get:
+      tags: [checkout]
+      summary: Methods for paying (or switching method on) one of my unpaid orders
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderNumber' }]
+      responses:
+        '200':
+          description: Methods
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      can_pay: { type: boolean }
+                      current: { type: [string, 'null'] }
+                      methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/orders/{orderNumber}/payment-session:
+    post:
+      tags: [checkout]
+      summary: Single-use hand-off URL to the website's hosted payment page
+      description: |
+        Returns a signed `/app/pay/{orderNumber}?nonce=` URL (single use, 10 minutes). Open it in Custom Tabs or
+        ASWebAuthenticationSession / SFSafariViewController. It never contains the order's payment link token.
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderNumber' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { payment_method: { type: string } } }
+      responses:
+        '200':
+          description: Hand-off URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      url: { type: string, format: uri }
+                      expires_at: { type: string, format: date-time }
+                      order_number: { type: string }
+                      payment_method: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`already_paid`, `payment_expired` or `not_payable`; `data` holds the PaymentStatus'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - { type: object, properties: { data: { $ref: '#/components/schemas/PaymentStatus' } } }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/orders/{orderNumber}/payment-status:
+    get:
+      tags: [checkout]
+      summary: Server-verified payment state (poll after the browser closes)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/OrderNumber' }]
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/PaymentStatus' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/CheckoutDisabled' }
+  /me/devices:
+    post:
+      tags: [notifications]
+      summary: Register this install's FCM token with the signed-in account (moves it from any other account; stored encrypted)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string, minLength: 20, maxLength: 4096 }
+                platform: { type: string, enum: [ios, android] }
+                app_version: { type: string, maxLength: 32 }
+                locale: { type: string, example: ar }
+      responses:
+        '201': { description: Registered }
+        '200': { description: Already registered (updated) }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [notifications]
+      summary: Remove a token of this account (signing out does this automatically for the install)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/Message' }
+  /me/notifications:
+    get:
+      tags: [notifications, planned]
+      summary: PLANNED — in-app notifications
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Page' }]
+      responses:
+        '200':
+          description: Page of notifications
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Paginated' }
+                  - { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } } } }
+  /me/notifications/{id}/read:
+    post:
+      tags: [notifications, planned]
+      summary: PLANNED — mark one read
+      security: [{ bearer: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Marked read }
+  /me/notifications/read-all:
+    post:
+      tags: [notifications, planned]
+      summary: PLANNED — mark all read
+      security: [{ bearer: [] }]
+      responses:
+        '204': { description: Marked read }
+  /me/notifications/unread-count:
+    get:
+      tags: [notifications, planned]
+      summary: PLANNED — unread badge count
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Count
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { type: object, properties: { count: { type: integer } } } } }
+  /me/notification-preferences:
+    get:
+      tags: [notifications]
+      summary: Push preferences (transactional on, reminders on, marketing OFF until the customer opts in)
+      security: [{ bearer: [] }]
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/NotificationPreferences' } } }
+    put:
+      tags: [notifications]
+      summary: Update any of the switches; marketing consent time is recorded and cleared on withdrawal
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { transactional: { type: boolean }, event_reminders: { type: boolean }, marketing: { type: boolean } } }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { type: object, properties: { data: { $ref: '#/components/schemas/NotificationPreferences' } } }
+  /staff/auth/login:
+    post:
+      tags: [staff-scanner]
+      summary: Staff scanner sign-in (accounts with the scanner.access permission only)
+      description: >-
+        Throttled 10/min per IP plus 5 failures per account+IP. Customers and staff without scanner.access get 403
+        `scanner_not_permitted`; inactive accounts and wrong passwords get 422 `invalid_credentials`. The scanner right
+        comes only from the server's roles and permissions, never from the app.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: { type: string, maxLength: 191, description: Username or e-mail }
+                password: { type: string, format: password }
+                device_name: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Token issued (shown once)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      token_type: { type: string, example: Bearer }
+                      expires_at: { type: string, format: date-time }
+                      staff: { type: object, properties: { name: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many attempts (`too_many_attempts`) }
+        '503': { description: Staff scanner switched off (`staff_scanner_disabled`) }
+  /staff/auth/logout:
+    post:
+      tags: [staff-scanner]
+      summary: Revoke the current staff token
+      security: [{ staffBearer: [] }]
+      responses:
+        '200': { description: 'data.signed_out = true' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /staff/me:
+    get:
+      tags: [staff-scanner]
+      summary: The signed-in staff member and the events they may scan for
+      description: >-
+        Events assigned to the account (user_managed_events). Accounts without assignments (as on the website scanner)
+        see current events: not archived, dated from yesterday on, at most 50.
+      security: [{ staffBearer: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      events: { type: array, items: { $ref: '#/components/schemas/StaffEvent' } }
+                      token_expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: 'Scanner permission removed or account disabled (`scanner_not_permitted`); the token is revoked' }
+  /staff/events/{eventId}/summary:
+    get:
+      tags: [staff-scanner]
+      summary: Door counts and recent scans for one event, counted by the server across all scanners
+      security: [{ staffBearer: [] }]
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: integer } }
+        - $ref: '#/components/parameters/Page'
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: OK (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      event: { $ref: '#/components/schemas/StaffEvent' }
+                      counts:
+                        type: object
+                        properties:
+                          checked_in: { type: integer }
+                          remaining: { type: integer }
+                          canceled: { type: integer, description: Staff/admin cancellations (refunds excluded) }
+                          refunded: { type: integer }
+                          rejected_scans: { type: integer }
+                      recent:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            at: { type: string, format: date-time }
+                            result: { type: string, enum: [admitted, already_checked_in, canceled, refunded, wrong_event, other] }
+                            ticket_number: { type: string, nullable: true }
+                            by_me: { type: boolean }
+                      recent_meta: { type: object, properties: { page: { type: integer }, per_page: { type: integer }, last_page: { type: integer }, total: { type: integer } } }
+                      counted_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: 'Not permitted for this event (`event_not_permitted`) or no scanner access' }
+  /staff/events/{eventId}/scan:
+    post:
+      tags: [staff-scanner]
+      summary: Check a scanned or typed code and, if valid, record the check-in (atomic, row-locked)
+      description: >-
+        One request = lookup + check-in by TicketCheckIn::find and TicketCheckIn::admit (same rules as the website
+        scanner). Accepts legacy ticket numbers / legacy QR values and secure `TKH-` payloads; with
+        TICKET_SCANNER_REQUIRE_SECURE_PAYLOAD=true a ticket that has a secure payload must be presented by it. Always
+        200 with a `result`; only `admitted` with `admitted: true` lets someone in. Unknown codes are logged without the
+        scanned value. Throttled 240/min per staff token; `source: manual` additionally 30/min per account.
+      security: [{ staffBearer: [] }]
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 1000 }
+                source: { type: string, enum: [camera, manual], default: camera }
+      responses:
+        '200':
+          description: The server's decision (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      result: { type: string, enum: [admitted, already_checked_in, canceled, refunded, wrong_event, not_found] }
+                      admitted: { type: boolean }
+                      ticket:
+                        nullable: true
+                        description: 'null for not_found; only ticket_number and event_name for wrong_event; no e-mail, phone or order data'
+                        type: object
+                        properties:
+                          ticket_number: { type: string }
+                          holder_name: { type: string, nullable: true }
+                          ticket_type: { type: string, nullable: true }
+                          event_name: { type: string, nullable: true }
+                          status: { type: string, enum: [not_checked_in, checked_in, canceled, refunded] }
+                          checked_in_at: { type: string, format: date-time, nullable: true }
+                          refund_note: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: '`event_not_permitted` or `scanner_not_permitted`' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many manual lookups (`too_many_attempts`), Retry-After header }
+        '503': { description: Staff scanner switched off (`staff_scanner_disabled`) }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: 'Sanctum personal access token (<id>|tkt_<random>), customer ability'
+    staffBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: 'Sanctum personal access token with the staff-scanner ability (12 h); refused by every customer endpoint'
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PerPage: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+    Slug: { name: slug, in: path, required: true, schema: { type: string } }
+    OrderNumber: { name: orderNumber, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9-]+$' } }
+  responses:
+    Message:
+      description: OK
+      content: { application/json: { schema: { type: object, properties: { message: { type: string } } } } }
+    TokenIssued:
+      description: Token issued
+      content:
+        application/json:
+          schema: { type: object, properties: { data: { $ref: '#/components/schemas/TokenResponse' } } }
+    Unauthenticated:
+      description: Missing/invalid/expired token (`unauthenticated`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' }, example: { message: Unauthenticated., code: unauthenticated } } }
+    Forbidden:
+      description: '`forbidden`, `account_disabled` or `account_not_permitted` (staff)'
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Not found or not yours (`not_found`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    ValidationError:
+      description: '`validation_failed`, `invalid_credentials` or `invalid_code`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'The login field is required. (and 1 more error)', code: validation_failed, errors: { login: ['The login field is required.'], password: ['The password field is required.'] } }
+    CheckoutDisabled:
+      description: Mobile checkout is switched off (`checkout_disabled`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    CheckoutConflict:
+      description: '`price_changed`, `selection_unavailable`, `payment_options_changed` or `idempotency_key_reused`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    TooManyRequests:
+      description: Throttled (`too_many_requests`); see Retry-After
+      headers: { Retry-After: { schema: { type: integer } } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    StaffEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        date: { type: string, format: date, nullable: true }
+        time: { type: string, example: '21:00', nullable: true }
+        location: { type: string, nullable: true }
+    DeletionRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        reference: { type: string, example: DEL-000123 }
+        status: { type: string, enum: [pending, in_review, completed, rejected] }
+        open: { type: boolean }
+        on_hold: { type: boolean, description: 'Cannot be completed yet (e.g. tickets for an upcoming event); the customer was e-mailed why' }
+        requested_at: { type: string, format: date-time }
+        processed_at: { type: string, format: date-time, nullable: true }
+    Error:
+      type: object
+      required: [message, code]
+      properties:
+        message: { type: string }
+        code: { type: string }
+        errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?\d+\.\d{2}$', example: '1500.00' }
+        currency: { type: string, example: EGP }
+    Paginated:
+      type: object
+      properties:
+        links: { type: object, properties: { first: { type: [string, 'null'] }, last: { type: [string, 'null'] }, prev: { type: [string, 'null'] }, next: { type: [string, 'null'] } } }
+        meta: { type: object, properties: { current_page: { type: integer }, last_page: { type: integer }, per_page: { type: integer }, total: { type: integer }, from: { type: [integer, 'null'] }, to: { type: [integer, 'null'] }, path: { type: string } } }
+    Challenge:
+      type: object
+      properties:
+        challenge_id: { type: string, minLength: 48, maxLength: 48 }
+        expires_in: { type: integer, example: 600 }
+        resend_after: { type: integer, example: 30 }
+    CodeVerification:
+      type: object
+      required: [challenge_id, code]
+      properties:
+        challenge_id: { type: string, minLength: 48, maxLength: 48 }
+        code: { type: string, pattern: '^\d{6}$' }
+        device_name: { type: string, maxLength: 100 }
+    TokenResponse:
+      type: object
+      properties:
+        token: { type: string, example: '5|tkt_…' }
+        token_type: { type: string, const: Bearer }
+        expires_at: { type: [string, 'null'], format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: [string, 'null'] }
+        email_verified: { type: boolean }
+        has_password: { type: boolean }
+        avatar_url: { type: [string, 'null'], format: uri }
+        created_at: { type: string, format: date-time }
+    Device:
+      type: object
+      properties:
+        id: { type: integer }
+        device_name: { type: string }
+        current: { type: boolean }
+        last_used_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+    EventSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [upcoming, ended] }
+        is_bookable: { type: boolean }
+        is_sold_out: { type: boolean }
+        starts_on: { type: [string, 'null'], format: date }
+        start_time: { type: [string, 'null'], example: '21:00' }
+        ends_on: { type: [string, 'null'], format: date }
+        date_label: { type: [string, 'null'] }
+        timezone: { type: string, example: Africa/Cairo }
+        location: { type: string }
+        cover_image_url: { type: [string, 'null'], format: uri }
+        banner_image_url: { type: [string, 'null'], format: uri }
+        price_from: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+    Event:
+      allOf:
+        - { $ref: '#/components/schemas/EventSummary' }
+        - type: object
+          properties:
+            description_html: { type: string, description: Sanitized HTML }
+            description_text: { type: string }
+            house_rules: { type: array, items: { type: string } }
+            map_url: { type: [string, 'null'], format: uri }
+            venue_map_url: { type: [string, 'null'], format: uri }
+            requires_booking_approval: { type: boolean }
+            gallery: { type: array, items: { type: object, properties: { id: { type: integer }, url: { type: string, format: uri } } } }
+            lineup: { type: array, items: { $ref: '#/components/schemas/LineupArtist' } }
+            ticket_types: { type: array, items: { $ref: '#/components/schemas/TicketType' } }
+            fees: { type: array, items: { type: object, properties: { name: { type: string }, type: { type: string, enum: [percentage, fixed] }, value: { type: number }, description: { type: [string, 'null'] } } } }
+            share_url: { type: string, format: uri }
+    LineupArtist:
+      type: object
+      properties:
+        id: { type: integer }
+        artist_name: { type: string }
+        image_url: { type: [string, 'null'], format: uri }
+        instagram: { type: [string, 'null'] }
+        performance_date: { type: [string, 'null'], format: date }
+        performance_time: { type: [string, 'null'] }
+    TicketType:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        label: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        color: { type: [string, 'null'] }
+        status: { type: string, enum: [available, sold_out] }
+        is_available: { type: boolean, description: False when sold out or the event is not bookable }
+        price: { $ref: '#/components/schemas/Money' }
+        current_price: { $ref: '#/components/schemas/Money' }
+        discount:
+          oneOf:
+            - type: 'null'
+            - type: object
+              properties:
+                type: { type: string, enum: [percentage, fixed] }
+                label: { type: string }
+                ends_at: { type: [string, 'null'], format: date-time }
+        is_couple: { type: boolean }
+        gender: { type: [string, 'null'] }
+        quantity: { type: object, properties: { min: { type: integer }, max: { type: integer }, step: { type: integer } } }
+    EventRef:
+      type: object
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [upcoming, ended] }
+        starts_on: { type: [string, 'null'], format: date }
+        start_time: { type: [string, 'null'] }
+        ends_on: { type: [string, 'null'], format: date }
+        date_label: { type: [string, 'null'] }
+        location: { type: string }
+        cover_image_url: { type: [string, 'null'], format: uri }
+    OrderSummary:
+      type: object
+      properties:
+        order_number: { type: string }
+        status: { type: string }
+        status_label: { type: string }
+        status_variant: { type: string, enum: [success, warning, danger, default] }
+        payment_status: { type: object, properties: { label: { type: string }, variant: { type: string } } }
+        placed_at: { type: string, format: date-time }
+        paid_at: { type: [string, 'null'], format: date-time }
+        payment_deadline_at: { type: [string, 'null'], format: date-time }
+        payment_overdue: { type: boolean }
+        event: { oneOf: [{ $ref: '#/components/schemas/EventRef' }, { type: 'null' }] }
+        tickets_count: { type: integer }
+        people_count: { type: integer }
+        total: { $ref: '#/components/schemas/Money' }
+    OrderDetail:
+      allOf:
+        - { $ref: '#/components/schemas/OrderSummary' }
+        - type: object
+          properties:
+            pricing:
+              type: object
+              properties:
+                subtotal: { $ref: '#/components/schemas/Money' }
+                discount: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+                promo_code: { type: [string, 'null'] }
+                fees:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      amount: { $ref: '#/components/schemas/Money' }
+                      derived: { type: boolean, description: 'Legacy order without stored breakdown: server-side difference total − (subtotal − discount)' }
+                total: { $ref: '#/components/schemas/Money' }
+            payment_method: { type: [string, 'null'] }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  ticket_type: { type: string }
+                  quantity: { type: integer }
+                  unit_price: { $ref: '#/components/schemas/Money' }
+                  line_total: { $ref: '#/components/schemas/Money' }
+                  holder: { $ref: '#/components/schemas/Person' }
+            tickets: { type: array, items: { $ref: '#/components/schemas/Ticket' } }
+            invoice_available: { type: boolean }
+    Person:
+      type: object
+      properties:
+        name: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        phone: { type: [string, 'null'] }
+    TicketQr:
+      type: object
+      properties:
+        state: { type: string, enum: [visible, unavailable, locked, scheduled], description: 'locked/scheduled reserved until the QR schedule ships' }
+        reason: { type: [string, 'null'], enum: [used, canceled, refunded, null] }
+        available_at: { type: [string, 'null'], format: date-time }
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ticket_type: { type: string }
+        holder_name: { type: [string, 'null'] }
+        status: { type: string, enum: [valid, used, canceled, refunded, event_ended] }
+        checked_in_at: { type: [string, 'null'], format: date-time }
+        relationship: { type: array, items: { type: string, enum: [buyer, holder] } }
+        order_number: { type: [string, 'null'] }
+        price: { $ref: '#/components/schemas/Money' }
+        event: { oneOf: [{ $ref: '#/components/schemas/EventRef' }, { type: 'null' }] }
+        qr: { $ref: '#/components/schemas/TicketQr' }
+        issued_at: { type: [string, 'null'], format: date-time }
+    TicketDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Ticket' }
+        - type: object
+          properties:
+            holder_email: { type: [string, 'null'], format: email }
+            qr:
+              allOf:
+                - { $ref: '#/components/schemas/TicketQr' }
+                - type: object
+                  properties:
+                    payload: { type: string, description: Present only when state is visible }
+                    format: { type: string, const: qr_code }
+    QuoteRequest:
+      type: object
+      required: [event, items]
+      properties:
+        event: { type: string, description: Event slug }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: { type: object, required: [ticket_type_id, quantity], properties: { ticket_type_id: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 0, maximum: 100 } } }
+        promo_code: { type: [string, 'null'], maxLength: 50 }
+    Quote:
+      type: object
+      properties:
+        event: { type: object, properties: { slug: { type: string }, name: { type: string }, requires_approval: { type: boolean } } }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              ticket_type_id: { type: integer }
+              name: { type: string }
+              quantity: { type: integer }
+              unit_price: { $ref: '#/components/schemas/Money' }
+              total: { $ref: '#/components/schemas/Money' }
+              is_couple: { type: boolean }
+        holders:
+          type: array
+          description: One entry per attendee to fill in, in order.
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              ticket_type_id: { type: integer }
+              ticket_name: { type: string }
+              is_couple: { type: boolean }
+              position: { type: integer }
+              fixed_gender: { type: [string, 'null'], enum: [male, female, null] }
+        people: { type: integer }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        discount: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+        promo: { oneOf: [{ type: object, properties: { code: { type: string }, discount: { $ref: '#/components/schemas/Money' } } }, { type: 'null' }] }
+        fees:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [percentage, fixed] }
+              rate: { type: [number, 'null'] }
+              amount: { $ref: '#/components/schemas/Money' }
+        fees_total: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, example: EGP }
+        quoted_at: { type: string, format: date-time }
+        price_valid_until: { type: [string, 'null'], format: date-time, description: Next scheduled price change (timed discount or promo window) }
+    Buyer:
+      type: object
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+    BuyerCheck:
+      type: object
+      properties:
+        status: { type: string, enum: [ready, verification_required] }
+        challenge_id: { type: string, description: Only when verification_required }
+        email_masked: { type: string }
+        expires_in: { type: integer }
+        resend_after: { type: integer }
+        buyer: { $ref: '#/components/schemas/Buyer' }
+    Attendee:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        gender: { type: [string, 'null'], enum: [male, female, null] }
+        social_profile: { type: [string, 'null'] }
+    OrderRequest:
+      allOf:
+        - { $ref: '#/components/schemas/QuoteRequest' }
+        - type: object
+          required: [buyer, attendees, expected_total]
+          properties:
+            buyer: { $ref: '#/components/schemas/Buyer' }
+            attendees: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Attendee' } }
+            payment_method: { type: [string, 'null'] }
+            checkout_token: { type: [string, 'null'] }
+            expected_total: { type: [number, string], description: 'Total the customer saw; a mismatch gives 409 price_changed' }
+    PaymentMethod:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        is_default: { type: boolean }
+    PlacedOrder:
+      type: object
+      properties:
+        order: { allOf: [{ $ref: '#/components/schemas/OrderDetail' }, { type: object, properties: { can_pay: { type: boolean } } }] }
+        next_action: { type: string, enum: [pay, await_approval, none] }
+        replayed: { type: boolean }
+    PaymentStatus:
+      type: object
+      properties:
+        order_number: { type: string }
+        state: { type: string, enum: [paid, pending, unpaid, failed, review, closed, other] }
+        order_status: { type: string }
+        tickets_ready: { type: boolean }
+        payment_deadline_at: { type: [string, 'null'], format: date-time }
+        can_pay: { type: boolean }
+        poll_after_seconds: { type: [integer, 'null'] }
+        checked_at: { type: string, format: date-time }
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [order_paid, ticket_ready, qr_available, event_reminder, event_changed, refund_processed] }
+        title: { type: string }
+        body: { type: string }
+        data: { type: object, properties: { order_number: { type: string }, ticket_id: { type: string }, event_slug: { type: string } } }
+        read_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    NotificationPreferences:
+      type: object
+      properties:
+        transactional: { type: boolean, description: 'Payment confirmed, tickets ready, approvals, refunds, event changes' }
+        event_reminders: { type: boolean }
+        marketing: { type: boolean, description: Opt-in consent }
+        marketing_consented_at: { type: [string, 'null'], format: date-time }
+        push_available: { type: boolean, description: False while the server has push off }

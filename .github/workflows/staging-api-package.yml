@@ -1,0 +1,41 @@
+# Builds the STAGING API release package (Laravel app + production dependencies + runbook).
+# It only builds and stores a private artifact. It never connects to a server, never deploys, never migrates,
+# and needs no secrets. Deploying the package is a manual, authorized step: deploy/staging/RUNBOOK.md.
+name: Staging API package (build only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/adoring-allen-ypn81a]
+    paths: ['deploy/staging/**', '.github/workflows/staging-api-package.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, gd, zip, bcmath, pdo_sqlite, pdo_mysql
+          tools: composer:v2
+      - name: Build package
+        run: deploy/staging/build-package.sh "$RUNNER_TEMP/staging-package"
+      - name: Preflight refuses a non-staging configuration (self-check)
+        run: |
+          pkg=$(ls -d "$RUNNER_TEMP"/staging-package/*.tar.gz | head -1)
+          mkdir -p "$RUNNER_TEMP/check" && tar -xzf "$pkg" -C "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP"/check/tkthouse-api-staging-*
+          cp .env.example .env && php artisan key:generate --quiet
+          if APP_ENV=production php deploy/staging/preflight.php; then echo "preflight should have refused"; exit 1; fi
+          echo "preflight refused a production-like configuration, as expected"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tkthouse-api-staging-package
+          retention-days: 14
+          if-no-files-found: error
+          path: ${{ runner.temp }}/staging-package/

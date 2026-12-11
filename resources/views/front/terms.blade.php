@@ -97,7 +97,7 @@
         <strong>Ticket Delivery Method</strong><br>
         Tickets may be delivered via Email, SMS, or QR code inside the TicketEasy wallet section. Users are responsible for providing correct contact information. TicketEasy is not responsible for missed or undelivered tickets caused by spam filters, wrong emails, or user mistakes.
     </li>
-    <li>
+    <li id="refunds">
         <strong>Cancelled Events</strong><br>
         If an event is cancelled or postponed: the event organizer is fully responsible for determining refund eligibility; TicketEasy will notify customers on behalf of the organizer; refunds, when approved by the organizer, exclude the 10% non-refundable TicketEasy fee.
     </li>

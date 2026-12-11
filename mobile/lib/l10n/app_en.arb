@@ -1,0 +1,520 @@
+{
+  "@@locale": "en",
+  "appTitle": "TKT House",
+  "navHome": "Home",
+  "navEvents": "Events",
+  "navTickets": "Tickets",
+  "navAccount": "Account",
+  "homeGreeting": "Tonight starts here",
+  "homeFeatured": "Featured",
+  "homeUpcoming": "Upcoming events",
+  "seeAll": "See all",
+  "eventsTitle": "Events",
+  "eventsUpcoming": "Upcoming",
+  "eventsPrevious": "Previous",
+  "eventsSearchHint": "Search events or venues",
+  "eventsEmptyTitle": "No events found",
+  "eventsEmptyBody": "Check back soon for new events.",
+  "eventsSearchEmptyBody": "Try a different search.",
+  "priceFrom": "From {price}",
+  "@priceFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "free": "Free",
+  "soldOut": "Sold out",
+  "ended": "Ended",
+  "onSale": "On sale",
+  "eventAbout": "About",
+  "eventLineup": "Lineup",
+  "eventHouseRules": "House rules",
+  "eventTickets": "Tickets",
+  "eventFees": "Fees are added at checkout",
+  "eventLocation": "Location",
+  "eventOpenMap": "Open in maps",
+  "eventApprovalNote": "Bookings for this event are reviewed before payment.",
+  "ticketsAvailable": "Available",
+  "ticketCouple": "Couple · 2 people",
+  "ticketMaxPerOrder": "Up to {count} per order",
+  "@ticketMaxPerOrder": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketOfferEnds": "Offer ends {date}",
+  "@ticketOfferEnds": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTickets": "Book tickets",
+  "bookingClosed": "Booking closed",
+  "checkoutComingSoonTitle": "Checkout is coming soon",
+  "checkoutComingSoonBody": "In-app booking and payment are not available yet. Nothing has been booked and you have not been charged. You can book this event on tkthouse.com.",
+  "notYetAvailable": "Not yet available",
+  "loginTitle": "Sign in",
+  "loginSubtitle": "Access your orders and tickets.",
+  "loginWithPassword": "Password",
+  "loginWithCode": "Email code",
+  "fieldEmailOrUsername": "Email or username",
+  "fieldEmail": "Email",
+  "fieldPassword": "Password",
+  "fieldConfirmPassword": "Confirm password",
+  "fieldName": "Full name",
+  "fieldPhone": "Phone number",
+  "fieldCode": "6-digit code",
+  "signIn": "Sign in",
+  "sendCode": "Send code",
+  "verify": "Verify",
+  "resendCode": "Resend code",
+  "resendIn": "Resend in {seconds}s",
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "codeSentTo": "We sent a code to {email}",
+  "@codeSentTo": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "forgotPassword": "Forgot password?",
+  "forgotPasswordTitle": "Reset password",
+  "forgotPasswordBody": "Enter your email and we'll send you a link to reset your password on tkthouse.com.",
+  "sendResetLink": "Send reset link",
+  "noAccount": "New to TKT House?",
+  "createAccount": "Create account",
+  "registerTitle": "Create your account",
+  "registerSubtitle": "We'll email you a code to confirm your address.",
+  "haveAccount": "Already have an account?",
+  "verifyEmailTitle": "Check your email",
+  "validationRequired": "This field is required.",
+  "validationEmail": "Enter a valid email address.",
+  "validationPasswordLength": "Use at least 8 characters.",
+  "validationPasswordMatch": "Passwords do not match.",
+  "validationCode": "Enter the 6-digit code.",
+  "validationPhone": "Enter a valid phone number.",
+  "selectCountry": "Select country",
+  "accountTitle": "Account",
+  "accountSignedOutTitle": "Your tickets, in your pocket",
+  "accountSignedOutBody": "Sign in to see your orders and digital tickets.",
+  "myOrders": "My orders",
+  "myTickets": "My tickets",
+  "notifications": "Notifications",
+  "language": "Language",
+  "languageSystem": "System",
+  "signOut": "Sign out",
+  "signOutConfirm": "Sign out of TKT House on this device?",
+  "cancel": "Cancel",
+  "ordersCount": "{count, plural, =0{No orders} =1{1 order} other{{count} orders}}",
+  "@ordersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketsCount": "{count, plural, =0{No tickets} =1{1 ticket} other{{count} tickets}}",
+  "@ticketsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ordersFilterAll": "All",
+  "ordersFilterPaid": "Paid",
+  "ordersFilterPending": "Pending",
+  "ordersFilterFailed": "Failed",
+  "ordersFilterCanceled": "Canceled",
+  "ordersFilterRefunded": "Refunded",
+  "ordersEmptyTitle": "No orders yet",
+  "ordersEmptyBody": "Orders you place on TKT House appear here.",
+  "orderNumber": "Order #{number}",
+  "@orderNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPlacedOn": "Placed {date}",
+  "@orderPlacedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "orderSummary": "Summary",
+  "orderSubtotal": "Subtotal",
+  "orderDiscount": "Discount",
+  "orderTotal": "Total",
+  "orderPaymentMethod": "Payment method",
+  "orderPaymentStatus": "Payment",
+  "orderAttendees": "Attendees",
+  "orderPaymentOverdue": "The payment window for this order has passed.",
+  "orderPayOnWebsite": "To pay for this order, use the payment link from your email.",
+  "ticketsUpcoming": "Upcoming",
+  "ticketsPast": "Past",
+  "ticketsEmptyTitle": "No tickets here",
+  "ticketsEmptyBody": "Tickets from your paid orders appear here.",
+  "ticketHolder": "Holder",
+  "ticketType": "Ticket",
+  "ticketShowAtEntrance": "Show this QR code at the entrance.",
+  "ticketQrHiddenUsed": "This ticket has already been used.",
+  "ticketQrHiddenCanceled": "This ticket was canceled.",
+  "ticketQrHiddenRefunded": "This ticket was refunded and can no longer be used.",
+  "ticketQrLocked": "Your QR code will appear here closer to the event.",
+  "ticketGiftedToYou": "Assigned to you",
+  "ticketStatusValid": "Valid",
+  "ticketStatusUsed": "Used",
+  "ticketStatusCanceled": "Canceled",
+  "ticketStatusRefunded": "Refunded",
+  "ticketStatusEventEnded": "Event ended",
+  "ticketViewOrder": "View order",
+  "errorNetwork": "You're offline. Check your connection and try again.",
+  "errorTimeout": "The connection timed out. Please try again.",
+  "errorServer": "Something went wrong on our side. Please try again.",
+  "errorNotFound": "We couldn't find that.",
+  "errorRateLimited": "Too many attempts. Please wait a moment.",
+  "errorGeneric": "Something went wrong. Please try again.",
+  "errorSessionExpired": "Your session has ended. Please sign in again.",
+  "retry": "Try again",
+  "loading": "Loading",
+  "stepTickets": "Tickets",
+  "stepDetails": "Your details",
+  "stepHolders": "Ticket holders",
+  "stepReview": "Review & pay",
+  "stepOf": "Step {current} of {total}",
+  "@stepOf": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "checkoutSelectTickets": "Choose your tickets",
+  "checkoutNoTicketsAvailable": "No tickets are available for this event right now.",
+  "checkoutPeople": "{count, plural, =1{1 ticket} other{{count} tickets}}",
+  "@checkoutPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checkoutContinue": "Continue",
+  "checkoutUpdatingPrice": "Updating price…",
+  "quantityIncrease": "Add one {name} ticket",
+  "@quantityIncrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityDecrease": "Remove one {name} ticket",
+  "@quantityDecrease": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "quantityCoupleHint": "Booked as a pair (2 tickets)",
+  "buyerTitle": "Who's booking?",
+  "buyerGuestNote": "No account or password needed. We'll email you a code to confirm your email — your tickets will be in the app and in your inbox.",
+  "buyerHaveAccount": "Already have an account?",
+  "buyerSignedInAs": "Booking as {email}",
+  "@buyerSignedInAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldFullName": "Full name",
+  "verifyCheckoutTitle": "Confirm your email",
+  "verifyCheckoutBody": "Enter the 6-digit code we sent to {email}. Your booking details are kept.",
+  "@verifyCheckoutBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "changeEmail": "Change email",
+  "holdersTitle": "Who's going?",
+  "holdersBody": "Each ticket carries its holder's details. Holders can't be changed after the tickets are issued.",
+  "holderTicket": "Ticket {number} · {name}",
+  "@holderTicket": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "holderCouplePerson": "Couple ticket · person {position} of 2",
+  "@holderCouplePerson": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "holderSameAsBuyer": "Same as buyer",
+  "fieldGender": "Gender",
+  "genderMale": "Male",
+  "genderFemale": "Female",
+  "genderOnly": "{gender} only",
+  "@genderOnly": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldSocialProfile": "Instagram or social profile",
+  "validationName": "Please enter a valid name (letters only).",
+  "validationGender": "Please choose a gender.",
+  "reviewTitle": "Review your booking",
+  "reviewTickets": "Tickets",
+  "reviewBuyer": "Contact",
+  "reviewEdit": "Edit",
+  "promoTitle": "Promo code",
+  "promoApply": "Apply",
+  "promoRemove": "Remove",
+  "promoApplied": "{code} applied",
+  "@promoApplied": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentMethodTitle": "Payment method",
+  "paymentMethodsEmpty": "Online payment isn't available right now. Please try again later or book on the website.",
+  "approvalReviewNote": "This event needs the organiser's approval. You'll pay only after your booking request is approved.",
+  "termsNote": "By continuing you agree to our Terms and Privacy Policy.",
+  "securePaymentNote": "You'll pay on a secure payment page. TKT House never sees or stores your card details.",
+  "payNow": "Pay {amount}",
+  "@payNow": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payNowShort": "Pay now",
+  "submitForApproval": "Send booking request",
+  "noticeOrderAlreadyCreated": "This booking was already submitted. Check My Orders before booking again.",
+  "unpaidOrderBanner": "Order #{number} is waiting for payment.",
+  "@unpaidOrderBanner": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "continuePayment": "Continue payment",
+  "startOver": "Start a new booking",
+  "pendingPaymentHome": "Finish paying for order #{number}",
+  "@pendingPaymentHome": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "orderCanPayNote": "This order is waiting for payment.",
+  "bookOnWebsite": "Book on the website",
+  "paymentTitle": "Payment",
+  "paymentOpening": "Opening the secure payment page…",
+  "paymentInBrowser": "Complete the payment on the secure page, then come back here. We'll confirm it with the payment provider.",
+  "paymentReopen": "Open the payment page again",
+  "paymentCheckNow": "Check payment status",
+  "paymentChecking": "Confirming your payment…",
+  "paymentPendingTitle": "Your payment is being confirmed",
+  "paymentPendingBody": "The payment provider hasn't confirmed it yet. This usually takes a moment — we're checking.",
+  "paymentPendingSlow": "Still waiting for confirmation. You can leave this screen — your order and tickets update in My Orders as soon as it's confirmed.",
+  "paymentFailedTitle": "Payment didn't go through",
+  "paymentFailedBody": "No payment was confirmed for this attempt. You can try again or choose another payment method.",
+  "paymentUnpaidTitle": "Payment not completed",
+  "paymentUnpaidBody": "Your order is saved. Pay before {deadline} to keep it.",
+  "@paymentUnpaidBody": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentUnpaidBodyNoDeadline": "Your order is saved. Complete the payment to get your tickets.",
+  "paymentClosedTitle": "This order is closed",
+  "paymentClosedBody": "It was cancelled or the time to pay ran out. You can book again.",
+  "paymentReviewTitle": "Booking request sent",
+  "paymentReviewBody": "The organiser will review your request. We'll email you, and you can pay from My Orders once it's approved.",
+  "paymentOtherBody": "Check My Orders for the latest status of this order.",
+  "payWithAnotherMethod": "Use another payment method",
+  "bookAgain": "Book again",
+  "browserFailed": "We couldn't open the payment page. Please try again.",
+  "confirmationTitle": "You're going!",
+  "confirmationBody": "Payment confirmed. Your tickets are ready.",
+  "confirmationTicketsPending": "Payment confirmed. Your tickets are being issued and will appear in My Tickets shortly.",
+  "viewMyTickets": "View my tickets",
+  "viewOrder": "View order",
+  "continueBooking": "Continue Booking",
+  "eventEnded": "Event Ended",
+  "eventEndedNote": "This event has ended. Booking is closed.",
+  "ticketsSubtotal": "Tickets subtotal",
+  "subtotalHint": "Fees and discounts are confirmed at checkout",
+  "selectTicketsToContinue": "Select tickets to continue",
+  "limitedOffer": "Limited offer",
+  "offerEnds": "Offer ends {date}",
+  "@offerEnds": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutTickets": "Sold-out tickets ({count})",
+  "@soldOutTickets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readMore": "Read more",
+  "showLess": "Show less",
+  "chooseTickets": "Choose tickets",
+  "editProfile": "Edit profile",
+  "profileTitle": "Profile",
+  "save": "Save",
+  "profileSaved": "Your details were saved.",
+  "emailSection": "Email address",
+  "changeEmailAction": "Change email",
+  "newEmail": "New email",
+  "currentPassword": "Current password",
+  "emailChangeCodeHint": "We'll send a 6-digit code to the new address. Your email changes only after you enter it.",
+  "emailChanged": "Your email was updated.",
+  "confirmEmailChange": "Confirm new email",
+  "reauthNeeded": "For your security, sign out and sign in again with an email code, then try again.",
+  "passwordSection": "Password",
+  "setPasswordAction": "Set a password",
+  "setPasswordBody": "You sign in with email codes. Add a password to also sign in with it.",
+  "passwordSetDone": "Your password is set.",
+  "changePasswordHint": "To change your password, sign out and use \"Forgot password\".",
+  "deleteAccount": "Delete account",
+  "deleteAccountBody": "This sends a deletion request. Your account is not deleted straight away: our team reviews it and emails you once your account has been deleted. If you have tickets for an upcoming event, an unpaid order or a refund in progress, we finish those first so your tickets keep working. Orders, payments and invoices are kept without your personal details, as the law requires. You will be signed out on every device and app notifications stop.",
+  "deleteReason": "Reason (optional)",
+  "deleteAccountConfirm": "Request deletion",
+  "deleteAccountUnderstand": "I understand that once my account is deleted I can't sign in or see my orders and tickets.",
+  "deletionRequestedAgain": "You already have an open deletion request ({reference}). We'll email you once your account has been deleted.",
+  "@deletionRequestedAgain": {"placeholders": {"reference": {"type": "String"}}},
+  "deletionStatusTitle": "Deletion requested",
+  "deletionStatusBody": "Request {reference}, sent {date}. Our team is reviewing it. We'll email you once your account has been deleted. Until then you can still see your tickets.",
+  "@deletionStatusBody": {"placeholders": {"reference": {"type": "String"}, "date": {"type": "String"}}},
+  "deletionStatusOnHold": "Request {reference}: your account can't be deleted yet (for example because of tickets for an upcoming event). We emailed you the reason and will complete it afterwards.",
+  "@deletionStatusOnHold": {"placeholders": {"reference": {"type": "String"}}},
+  "deletionRequested": "Request {reference} received. Your account is not deleted yet. We'll email you once it is.",
+  "@deletionRequested": {"placeholders": {"reference": {"type": "String"}}},
+  "helpSupport": "Help & support",
+  "contactUs": "Contact us",
+  "privacyPolicy": "Privacy policy",
+  "refundsCancellations": "Refunds & cancellations",
+  "termsConditions": "Terms & conditions",
+  "notificationsTitle": "Notifications",
+  "notifTransactional": "Orders & tickets",
+  "notifTransactionalBody": "Payment confirmations, tickets ready, refunds and changes to your events.",
+  "notifReminders": "Event reminders",
+  "notifRemindersBody": "A reminder the day before an event you have tickets for.",
+  "notifMarketing": "News & offers",
+  "notifMarketingBody": "New events and offers. Off unless you turn it on.",
+  "pushOffInSystem": "Notifications are off for TKT House on this device.",
+  "enablePush": "Turn on notifications",
+  "pushNotAvailable": "Push notifications are not available in this version. Your choices are saved for when they are.",
+  "downloadTicketPdf": "Download ticket (PDF)",
+  "downloadInvoice": "Download invoice (PDF)",
+  "preparingDocument": "Preparing your file…",
+  "open": "Open",
+  "staffEntry": "Event staff",
+  "staffEntrySubtitle": "Scan tickets at the door (staff accounts only)",
+  "staffSignInTitle": "Staff scanner sign-in",
+  "staffSignInHint": "Use your TKT House staff account. Only accounts an administrator has given scanner access can sign in.",
+  "staffLoginField": "Username or e-mail",
+  "staffPasswordField": "Password",
+  "staffNotPermitted": "This account does not have scanner access. Ask an administrator.",
+  "staffSignOut": "Sign out of scanner",
+  "staffChooseEvent": "Choose an event",
+  "staffNoEvents": "No events are open for scanning on your account. Ask an administrator.",
+  "staffSignedInAs": "Signed in as {name}",
+  "@staffSignedInAs": {"placeholders": {"name": {"type": "String"}}},
+  "staffSessionExpired": "Your scanner session ended. Please sign in again.",
+  "staffOfflineBanner": "Offline — not connected to TKT House. Do not admit anyone until the scanner is back online.",
+  "staffSwitchEvent": "Switch event",
+  "staffDashboard": "Door summary",
+  "scanResultAdmitted": "Valid — admit",
+  "scanResultAlreadyCheckedIn": "Already checked in — do not admit",
+  "scanResultCheckedInAt": "Checked in at {time}",
+  "@scanResultCheckedInAt": {"placeholders": {"time": {"type": "String"}}},
+  "scanResultCanceled": "Canceled — do not admit",
+  "scanResultRefunded": "Refunded — do not admit",
+  "scanResultWrongEvent": "Wrong event — do not admit",
+  "scanResultWrongEventDetail": "This ticket is for: {event}",
+  "@scanResultWrongEventDetail": {"placeholders": {"event": {"type": "String"}}},
+  "scanResultInvalid": "Invalid QR — no ticket found",
+  "scanResultOffline": "Offline — no answer from TKT House. Do not admit.",
+  "scanResultTimeout": "No answer in time — do not admit yet. Scan again: if it then says “Already checked in” a moment ago, the first scan went through.",
+  "scanResultSessionExpired": "Scanner session ended — sign in again",
+  "scanResultEventNotPermitted": "You may not scan for this event",
+  "scanResultRateLimited": "Too many lookups — wait {seconds} seconds",
+  "@scanResultRateLimited": {"placeholders": {"seconds": {"type": "int"}}},
+  "scanResultDisabled": "The app scanner is switched off. Use the website scanner.",
+  "scanResultError": "Something went wrong — do not admit. Scan again.",
+  "scanHolder": "Holder",
+  "scanTicketType": "Type",
+  "scanTicketNumber": "Ticket",
+  "scanContinue": "Continue scanning",
+  "scanManualEntry": "Enter ticket number",
+  "scanManualHint": "Ticket number or code",
+  "scanCheck": "Check ticket",
+  "scanTorch": "Flashlight",
+  "scanSwitchCamera": "Switch camera",
+  "scanCameraDenied": "Camera access is off. Allow camera access for TKT House in your phone's Settings, or enter ticket numbers by hand.",
+  "scanCameraUnavailable": "The camera could not start on this device. You can enter ticket numbers by hand.",
+  "scanAimHint": "Point the camera at the ticket QR code",
+  "scanChecking": "Checking with TKT House…",
+  "dashCheckedIn": "Checked in",
+  "dashRemaining": "Not yet in",
+  "dashRejected": "Rejected scans",
+  "dashCanceled": "Canceled",
+  "dashRefunded": "Refunded",
+  "dashRecent": "Recent scans",
+  "dashLoadMore": "Load more",
+  "dashUpdatedAt": "Counted by the server at {time}",
+  "@dashUpdatedAt": {"placeholders": {"time": {"type": "String"}}},
+  "dashByMe": "you",
+  "dashNoScans": "No scans yet.",
+  "dashLastResult": "Last result on this phone",
+  "dashOpenScanner": "Open scanner"
+}

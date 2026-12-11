@@ -25,6 +25,7 @@ class AccountPasswordController extends Controller
     public function store(Request $request)
     {
         $this->authorizeSetup($request);
+        \App\Services\Account\AccountFreeze::ensureAllowed($request->user(), \App\Services\Account\AccountFreeze::PASSWORD);
 
         $data = $request->validate([
             'password' => ['required', 'confirmed', Password::min(8)],

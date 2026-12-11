@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push notifications (APNs, used by Firebase Cloud Messaging). The App Store export rewrites this to
+	     "production" from the distribution provisioning profile, which must have the Push Notifications capability.
+	     Associated Domains (universal links) is deliberately NOT added until apple-app-site-association is live. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

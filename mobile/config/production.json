@@ -1,0 +1,5 @@
+{
+  "APP_ENV": "production",
+  "API_BASE_URL": "https://tkthouse.com/api/v1",
+  "WEBSITE_URL": "https://tkthouse.com"
+}

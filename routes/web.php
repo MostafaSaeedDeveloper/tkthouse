@@ -44,9 +44,18 @@ Route::middleware(\App\Http\Middleware\FrontendMaintenance::class)->group(functi
 
 Route::match(['GET','POST'], '/payments/paymob/callback', [PaymentController::class, 'paymobCallback'])->name('front.paymob.callback');
 
-Route::get('/t/{ticketNumber}', [FrontTicketController::class, 'shortDownload'])
-    ->name('front.tickets.short-download');
-Route::get('/tickets/public/{ticketNumber}/download', [FrontTicketController::class, 'publicDownloadByNumber'])->name('front.tickets.public-download');
+// S2: ticket downloads without sign-in. Old number-based links now open the recovery page instead of a PDF.
+Route::get('/t/{ticketNumber}', [\App\Http\Controllers\TicketAccessController::class, 'legacy'])
+    ->middleware('throttle:30,1,ticket-legacy')->name('front.tickets.short-download');
+Route::get('/tickets/public/{ticketNumber}/download', [\App\Http\Controllers\TicketAccessController::class, 'legacy'])
+    ->middleware('throttle:30,1,ticket-legacy')->name('front.tickets.public-download');
+Route::get('/tickets/download/{token}', [\App\Http\Controllers\TicketAccessController::class, 'download'])
+    ->where('token', \App\Services\Tickets\TicketAccess::TOKEN_PATTERN)->middleware('throttle:30,1,ticket-grant')->name('front.tickets.grant-download');
+Route::get('/tickets/access', [\App\Http\Controllers\TicketAccessController::class, 'form'])->name('front.tickets.access');
+Route::post('/tickets/access', [\App\Http\Controllers\TicketAccessController::class, 'sendForEmail'])
+    ->middleware('throttle:5,10,ticket-access')->name('front.tickets.access.email');
+Route::post('/tickets/access/{ticketNumber}', [\App\Http\Controllers\TicketAccessController::class, 'sendForTicket'])
+    ->middleware('throttle:5,10,ticket-access')->name('front.tickets.access.ticket');
 Route::post('/payments/fawaterak/webhook_json', \App\Http\Controllers\FawaterakWebhookController::class)->middleware('throttle:240,1')->name('front.fawaterak.webhook');
 Route::get('/payments/fawaterak/callback/{order}/{token}', [PaymentController::class, 'fawaterakCallback'])->name('front.fawaterak.callback');
 
@@ -192,6 +201,17 @@ Route::middleware(['auth', 'admin.panel', \App\Http\Middleware\AppMaintenance::c
     Route::post('orders/{order}/approve', [OrderController::class, 'approve'])->middleware('permission:orders.update')->name('orders.approve');
     Route::post('orders/{order}/reject', [OrderController::class, 'reject'])->middleware('permission:orders.update')->name('orders.reject');
 
+    Route::get('customers/deletion-requests', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'index'])->middleware('permission:account-deletions.view')->name('account-deletions.index');
+    Route::get('customers/deletion-requests/{deletion}', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'show'])->middleware('permission:account-deletions.view')->whereNumber('deletion')->name('account-deletions.show');
+    Route::middleware(['permission:account-deletions.process', 'throttle:30,1'])->prefix('customers/deletion-requests/{deletion}')->whereNumber('deletion')->name('account-deletions.')->group(function () {
+        Route::post('start', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'start'])->name('start');
+        Route::post('take-over', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'takeOver'])->name('take-over');
+        Route::post('note', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'note'])->name('note');
+        Route::post('hold', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'hold'])->name('hold');
+        Route::post('clear-hold', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'clearHold'])->name('clear-hold');
+        Route::post('reject', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'reject'])->name('reject');
+        Route::post('complete', [\App\Http\Controllers\Admin\AccountDeletionRequestController::class, 'complete'])->name('complete');
+    });
     Route::get('customers', [CustomerController::class, 'index'])->middleware('permission:attendees.view')->name('customers.index');
     Route::match(['get', 'post'], 'customers/export', [CustomerController::class, 'export'])->middleware('permission:attendees.export')->name('customers.export');
     Route::get('customers/{customer}', [CustomerController::class, 'show'])->middleware('permission:attendees.view')->name('customers.show');

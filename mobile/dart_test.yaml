@@ -1,0 +1,4 @@
+tags:
+  real-api:
+    # Needs a running isolated Laravel server (tool/real_api/serve_local_api.sh) and REAL_API_BASE_URL.
+    timeout: 3x

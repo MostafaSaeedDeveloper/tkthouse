@@ -14,6 +14,9 @@ Schedule::call(fn () => app(\App\Services\Payments\Routing\CheckoutRoutingServic
 Schedule::command('payments:reconcile-refunds')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('payments:sync')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('orders:retry-ticket-issuance')->everyFiveMinutes()->withoutOverlapping();
+// Customer app reminders (no-op unless PUSH_ENABLED; each event date is pushed at most once per customer).
+Schedule::command('mobile:event-reminders')->hourly()->withoutOverlapping();
+Schedule::command('account-deletions:remind')->dailyAt('09:15')->withoutOverlapping();
 
 // Bell notifications are a convenience, not a record: read ones go after 30 days, anything after 90.
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('notifications')

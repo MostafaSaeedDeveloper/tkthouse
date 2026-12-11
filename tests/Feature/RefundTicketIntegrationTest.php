@@ -328,7 +328,8 @@ class RefundTicketIntegrationTest extends TestCase
         // ordinary administrative cancellation is NOT shown as a refund
         $this->actingAs($scanner)->post(route('admin.tickets.scanner.status', $adminCanceled), ['status' => 'canceled'])->assertRedirect();
         $res = $this->actingAs($scanner)->postJson(route('admin.tickets.scanner.lookup'), ['code' => $adminCanceled->ticket_number]);
-        $res->assertOk();
+        // Security hotfix S6: a staff-canceled ticket is now refused at the door too (409 "canceled"), still not labelled a refund.
+        $res->assertStatus(409)->assertJson(['code' => 'canceled']);
         $this->assertStringNotContainsString('REFUNDED', $res->json('html'));
         $this->assertStringContainsString('Canceled', $res->json('html'));
 
