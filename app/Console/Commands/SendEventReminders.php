@@ -23,7 +23,10 @@ class SendEventReminders extends Command
         $until = now()->addHours((int) config('push.reminder_hours_before', 24));
         $queued = 0;
         Event::query()->where('status', '!=', Event::ARCHIVED)
-            ->whereBetween('event_date', [now()->toDateString(), $until->toDateString()])
+            // whereDate (not whereBetween on strings): SQLite stores DATE casts as "Y-m-d 00:00:00", which a string
+            // BETWEEN against "Y-m-d" would exclude on the last day.
+            ->whereDate('event_date', '>=', now()->toDateString())
+            ->whereDate('event_date', '<=', $until->toDateString())
             ->each(function (Event $event) use ($notifier, &$queued) {
                 $queued += $notifier->eventReminder($event);
             });

@@ -20,6 +20,11 @@ tags:
     description: Booking, guest checkout and hosted payment (Phase 2, feature-flagged)
   - name: notifications
     description: Push device registration and preferences (push itself is off unless PUSH_ENABLED)
+  - name: staff-scanner
+    description: >-
+      Event-staff door scanner (off unless MOBILE_STAFF_SCANNER_ENABLED=true; needs the ticket-security hotfix, PR #178,
+      deployed first). Separate token with the `staff-scanner` ability, 12 h lifetime. Admission is decided by the same
+      check-in engine as the website scanner (App\Services\Tickets\TicketCheckIn).
   - name: planned
 security: []
 paths:
@@ -735,12 +740,182 @@ paths:
           content:
             application/json:
               schema: { type: object, properties: { data: { $ref: '#/components/schemas/NotificationPreferences' } } }
+  /staff/auth/login:
+    post:
+      tags: [staff-scanner]
+      summary: Staff scanner sign-in (accounts with the scanner.access permission only)
+      description: >-
+        Throttled 10/min per IP plus 5 failures per account+IP. Customers and staff without scanner.access get 403
+        `scanner_not_permitted`; inactive accounts and wrong passwords get 422 `invalid_credentials`. The scanner right
+        comes only from the server's roles and permissions, never from the app.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: { type: string, maxLength: 191, description: Username or e-mail }
+                password: { type: string, format: password }
+                device_name: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Token issued (shown once)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      token: { type: string }
+                      token_type: { type: string, example: Bearer }
+                      expires_at: { type: string, format: date-time }
+                      staff: { type: object, properties: { name: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many attempts (`too_many_attempts`) }
+        '503': { description: Staff scanner switched off (`staff_scanner_disabled`) }
+  /staff/auth/logout:
+    post:
+      tags: [staff-scanner]
+      summary: Revoke the current staff token
+      security: [{ staffBearer: [] }]
+      responses:
+        '200': { description: 'data.signed_out = true' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /staff/me:
+    get:
+      tags: [staff-scanner]
+      summary: The signed-in staff member and the events they may scan for
+      description: >-
+        Events assigned to the account (user_managed_events). Accounts without assignments (as on the website scanner)
+        see current events: not archived, dated from yesterday on, at most 50.
+      security: [{ staffBearer: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      events: { type: array, items: { $ref: '#/components/schemas/StaffEvent' } }
+                      token_expires_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: 'Scanner permission removed or account disabled (`scanner_not_permitted`); the token is revoked' }
+  /staff/events/{eventId}/summary:
+    get:
+      tags: [staff-scanner]
+      summary: Door counts and recent scans for one event, counted by the server across all scanners
+      security: [{ staffBearer: [] }]
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: integer } }
+        - $ref: '#/components/parameters/Page'
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: OK (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      event: { $ref: '#/components/schemas/StaffEvent' }
+                      counts:
+                        type: object
+                        properties:
+                          checked_in: { type: integer }
+                          remaining: { type: integer }
+                          canceled: { type: integer, description: Staff/admin cancellations (refunds excluded) }
+                          refunded: { type: integer }
+                          rejected_scans: { type: integer }
+                      recent:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            at: { type: string, format: date-time }
+                            result: { type: string, enum: [admitted, already_checked_in, canceled, refunded, wrong_event, other] }
+                            ticket_number: { type: string, nullable: true }
+                            by_me: { type: boolean }
+                      recent_meta: { type: object, properties: { page: { type: integer }, per_page: { type: integer }, last_page: { type: integer }, total: { type: integer } } }
+                      counted_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: 'Not permitted for this event (`event_not_permitted`) or no scanner access' }
+  /staff/events/{eventId}/scan:
+    post:
+      tags: [staff-scanner]
+      summary: Check a scanned or typed code and, if valid, record the check-in (atomic, row-locked)
+      description: >-
+        One request = lookup + check-in by TicketCheckIn::find and TicketCheckIn::admit (same rules as the website
+        scanner). Accepts legacy ticket numbers / legacy QR values and secure `TKH-` payloads; with
+        TICKET_SCANNER_REQUIRE_SECURE_PAYLOAD=true a ticket that has a secure payload must be presented by it. Always
+        200 with a `result`; only `admitted` with `admitted: true` lets someone in. Unknown codes are logged without the
+        scanned value. Throttled 240/min per staff token; `source: manual` additionally 30/min per account.
+      security: [{ staffBearer: [] }]
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 1000 }
+                source: { type: string, enum: [camera, manual], default: camera }
+      responses:
+        '200':
+          description: The server's decision (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      result: { type: string, enum: [admitted, already_checked_in, canceled, refunded, wrong_event, not_found] }
+                      admitted: { type: boolean }
+                      ticket:
+                        nullable: true
+                        description: 'null for not_found; only ticket_number and event_name for wrong_event; no e-mail, phone or order data'
+                        type: object
+                        properties:
+                          ticket_number: { type: string }
+                          holder_name: { type: string, nullable: true }
+                          ticket_type: { type: string, nullable: true }
+                          event_name: { type: string, nullable: true }
+                          status: { type: string, enum: [not_checked_in, checked_in, canceled, refunded] }
+                          checked_in_at: { type: string, format: date-time, nullable: true }
+                          refund_note: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: '`event_not_permitted` or `scanner_not_permitted`' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many manual lookups (`too_many_attempts`), Retry-After header }
+        '503': { description: Staff scanner switched off (`staff_scanner_disabled`) }
 components:
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
       bearerFormat: 'Sanctum personal access token (<id>|tkt_<random>), customer ability'
+    staffBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: 'Sanctum personal access token with the staff-scanner ability (12 h); refused by every customer endpoint'
   parameters:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PerPage: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
@@ -781,6 +956,14 @@ components:
       headers: { Retry-After: { schema: { type: integer } } }
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    StaffEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        date: { type: string, format: date, nullable: true }
+        time: { type: string, example: '21:00', nullable: true }
+        location: { type: string, nullable: true }
     DeletionRequest:
       type: object
       properties:
