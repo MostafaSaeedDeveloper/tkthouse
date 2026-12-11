@@ -15,7 +15,6 @@ use App\Support\SystemSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Throwable;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -649,24 +648,21 @@ class TicketController extends Controller
 
         $this->applyManagedEventScopeToTicketsQuery($ticketQuery, $managedEvents);
 
-        return $ticketQuery->first();
+        $ticket = $ticketQuery->first();
+
+        // S1 strict mode (off by default): a ticket that has a secure payload must be presented BY that payload, so a QR
+        // made from a guessed ticket number is refused. Tickets without one (all issued before S1) are unaffected.
+        if ($ticket && config('tickets.scanner_require_secure_payload')
+            && \App\Support\TicketLinks::isSecurePayload($ticket->qr_payload) && ! hash_equals((string) $ticket->qr_payload, trim($payload))) {
+            return null;
+        }
+
+        return $ticket;
     }
 
     private function qrDataUri(Ticket $ticket): string
     {
-        $payload = $ticket->qr_payload ?: $ticket->ticket_number;
-        $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $payload);
-
-        try {
-            $response = Http::timeout(15)->get($url);
-            if ($response->successful()) {
-                return 'data:image/png;base64,'.base64_encode($response->body());
-            }
-        } catch (\Throwable) {
-            // Ignore and fallback to URL
-        }
-
-        return $url;
+        return \App\Support\QrImage::pngDataUri((string) ($ticket->qr_payload ?: $ticket->ticket_number)); // S3: drawn here, never by a third party
     }
 
     private function ensureScannerAccess(): void
