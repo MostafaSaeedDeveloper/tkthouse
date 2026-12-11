@@ -1,22 +1,25 @@
 # TKT House app: final release readiness (authoritative)
 
-**Date of this audit:** 2026-12-10.
+**Date of this audit:** 2026-12-10, updated after "Close all critical launch blockers".
 
-**Branch:** `claude/adoring-allen-ypn81a`. **PR:** 176 (Draft). **`main`:** untouched at `1eb09c8b`. **Production:** untouched.
+**Branch:** `claude/adoring-allen-ypn81a`. **PR:** 176 (Draft). **`main`:** untouched at `1eb09c8b`. **Production:** untouched: nothing deployed, no flag enabled, no live QR or scanner change, no real customer data, no real messages, no store submission.
 
 This file is the single place for the launch verdict and the launch blockers. Detail lives in these docs:
 
-- `docs/mobile/11`: feature parity.
-- `docs/mobile/12`: security findings and switches.
-- `docs/mobile/13`: store setup, signing and TestFlight.
-- `docs/mobile/14`: account deletion.
-- `docs/mobile/10`: builds, environments and staging.
+| Topic | Doc |
+|---|---|
+| Ticket/QR security S1–S3, rollout and rollback | `docs/mobile/12-security-findings.md` |
+| Payments audit, fake-gateway lifecycle, sandbox plan | `docs/mobile/16-payments-sandbox.md` |
+| Staging package, preflight, runbook | `deploy/staging/RUNBOOK.md`, `docs/mobile/10` |
+| Account deletion; its website release package | `docs/mobile/14`, `docs/store-compliance/ACCOUNT_DELETION_RELEASE_PACKAGE.md` |
+| Privacy, deletion, terms, refunds, support drafts (EN/AR); "TicketEasy" | `docs/legal-drafts/` |
+| Store setup, signing, TestFlight | `docs/mobile/13` |
 
 **Evidence rules used throughout:**
 
-- "Passed" means it was executed and the result was observed.
-- A test that used the **fake** gateway is never reported as a Paymob or Fawaterak sandbox test.
-- Nothing was published to either store, deployed, or run against production.
+- "Passed" means executed, with the result observed.
+- A fake-gateway test is never reported as a Paymob or Fawaterak sandbox test.
+- Each status column is separate. Code complete ≠ locally verified ≠ CI verified ≠ staging verified ≠ production deployed ≠ store verified.
 
 ---
 
@@ -24,60 +27,60 @@ This file is the single place for the launch verdict and the launch blockers. De
 
 | Platform | Verdict | Why (short) |
 |---|---|---|
-| **Android (Google Play)** | **NOT READY: CRITICAL BLOCKERS** | Code side is store-conformant: target API 36, 64-bit, 16 KB-aligned, AAB path, minimal permissions, in-app and web deletion, no Play Billing needed for live-event tickets. Launch is still blocked by **B1** (live ticket-link vulnerability S2, plus S1), **B2** (no staging, no gateway-sandbox run), **B3** (deletion system and privacy policy not live) and the external signing/console inputs. |
-| **iOS (App Store)** | **NOT READY: CRITICAL BLOCKERS** | Same server-side blockers. The Xcode 26 / iOS 26 SDK build works and the privacy manifest is now present. On top of that, no signed IPA or TestFlight build exists (no Apple credentials), and App Review needs a working reviewer account against a live, approved backend. |
+| **Android (Google Play)** | **NOT READY: BLOCKERS REMAIN** | The developer work for B1–B3 is done and verified locally and in CI. The blockers are no longer missing code. What remains needs external action: the website release with S2/S3 and the deletion page must be **approved and deployed** (B1, B3); a **staging host and sandbox credentials** must exist so payments can be verified (B2); the policies must be legally approved and published (L2–L4); and the signing and console inputs must be supplied (L5–L8). |
+| **iOS (App Store)** | **NOT READY: BLOCKERS REMAIN** | Same server-side items. In addition, there is no signed IPA or TestFlight build (no Apple credentials), and App Review needs a reviewer account on an approved, live backend. |
 
-Once B1–B3 are closed, both move to **READY EXCEPT FOR EXTERNAL REQUIREMENTS** (signing, console forms, listings, device test). The developer-side code work for that state is done in this PR.
+Each of these blockers needs an owner decision, credentials, a host or an approval. None is a missing code change. Once they are done, and the staging and sandbox runs pass, both platforms move to **READY EXCEPT FOR EXTERNAL DEPENDENCIES** (signing, console forms, listings, physical-device test), and then to READY.
 
-## 2. Core features: verification level per platform
+## 2. Status per area (separate columns)
 
-Legend: ✅ done and observed · ⚪ not done · ⛔ blocked (external). **Gateway sandbox, staging and production are ⛔/⚪ for every row.**
+Legend: ✅ done and observed · ⚪ not done · ⛔ blocked on an external input · n/a.
 
-| Feature | Code | Automated tests | Android (emulator, CI) | iOS (simulator, CI) | Real Laravel API (this branch, fake gateway) | Gateway sandbox | Staging | Production-ready |
-|---|---|---|---|---|---|---|---|---|
-| Browse home / events / event details | ✅ | ✅ Laravel + Flutter | ✅ demo tour + real-API journey | ✅ demo tour + real-API journey | ✅ | n/a | ⛔ | ⚪ |
-| Sign in (password), sign out, token revocation | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ⛔ | ⚪ |
-| E-mail-code sign-in, registration, forgot password | ✅ | ✅ | ⚪ (not in the device journeys) | ⚪ | ✅ API tests only | n/a | ⛔ | ⚪ |
-| Ticket selection, promo, fees, holders, order placement | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ⛔ | ⚪ |
-| **Payment (Paymob / Fawaterak)** | ✅ | ✅ **fake gateway only** | ✅ fake gateway page | ✅ fake gateway page | ✅ fake | **⛔ never run** | ⛔ | ⚪ |
-| Payment status / retry / failure: no ticket | ✅ | ✅ | ✅ (demo) | ✅ (demo) | ✅ | ⛔ | ⛔ | ⚪ |
-| Digital tickets: QR, PDF, invoice | ✅ | ✅ | ✅ | ✅ | ✅ | n/a | ⛔ | ⚪ (blocked by S1/S2) |
-| Push notifications | ✅ | ✅ fake FCM | ⚪ no Firebase project | ⚪ no APNs key | ⚪ | n/a | ⛔ | ⚪ |
-| Profile, e-mail change, password | ✅ | ✅ | ⚪ | ⚪ | ✅ API tests | n/a | ⛔ | ⚪ |
-| Account deletion (app, web page, admin, frozen account) | ✅ | ✅ 31 Laravel + Flutter widget | ⚪ | ⚪ | ✅ API tests + local isolated server screenshots | n/a | ⛔ | ⚪ (not deployed) |
-| Support: contact, refunds & cancellations, privacy, terms | ✅ | ✅ widget test | ⚪ | ⚪ | n/a (website pages) | n/a | ⛔ | ⚪ (`#refunds` anchor not deployed; privacy policy lacks app section) |
-
-The detailed website ⇄ API ⇄ app matrix is in `docs/mobile/11`. **Missing by design:** wallet passes, notification inbox, manual payment methods, affiliate links. **Partial:** push, because it has no real provider.
+| Area | Code complete | Locally verified | CI verified | Staging verified | Production deployed | Store verified |
+|---|---|---|---|---|---|---|
+| S2 ticket download grants and recovery flow | ✅ | ✅ `TicketAccessSecurityTest` (S2: 13 tests) | ✅ (Laravel regression job) | ⛔ no staging | ⚪ needs approval | n/a |
+| S3 local QR rendering everywhere | ✅ | ✅ (S3: 3 tests, incl. decoding the image to the same payload) | ✅ | ⛔ | ⚪ needs approval | n/a |
+| S1 secure payloads and strict scanner (switches **off**) | ✅ | ✅ (S1: 3 tests + `TicketSecuritySwitchesTest` 2) | ✅ | ⛔ (real scanner device) | ⚪ switches off; needs approval | n/a |
+| Staging package and strict preflight | ✅ | ✅ `StagingPreflightTest` 9; package built | ✅ | ⛔ no host | n/a | n/a |
+| Flutter staging config (no production fallback) | ✅ | ✅ Flutter unit test; `build_android.sh staging` refuses production | ✅ analyze/test job | ⛔ staging APK/ZIP needs `STAGING_API_BASE_URL` | n/a | n/a |
+| Payments: logic (fake gateway, steps 1–15) | ✅ (engine unchanged) | ✅ lifecycle test + 100+ payment tests | ✅ | ⛔ | live today (unchanged) | n/a |
+| Payments: Paymob/Fawaterak **sandbox** | n/a | **⛔ not run** | ⛔ | ⛔ no credentials | — | — |
+| Account deletion (app, web page, admin, freeze) | ✅ | ✅ 38 tests | ✅ | ⛔ | ⚪ **`/account/delete` NOT live** | ⚪ |
+| Privacy / deletion / terms / refund / support texts | ✅ drafts EN+AR | n/a | n/a | n/a | ⚪ needs legal approval | ⚪ |
+| Android app | ✅ | ✅ analyze, 93 tests, release APK checks | ✅ build, emulator tour, real-API journey | ⛔ | n/a | ⚪ not submitted |
+| iOS app | ✅ | n/a (no macOS here) | ✅ simulator build, tour, real-API journey, release compile | ⛔ | n/a | ⚪ no signed build |
 
 ## 3. Launch blockers
 
 ### 3a. Developer / technical
 
-| ID | Description | Severity | Platform | Responsible | Exact resolution | Verification | Status |
+| ID | Description | Severity | Platform | Owner | Action | Verification | State |
 |---|---|---|---|---|---|---|---|
-| **B1** | **S2:** `GET /t/{ticketNumber}` on the **live** site gives any ticket's PDF and QR without authentication. Numbers are predictable. **S1:** the QR payload is the guessable ticket number. **S3:** QR images come from a third party. | **Critical** (S2, S1); High (S3) | Website (both apps depend on it) | Developer + owner approval | Fixes are built and switched off. Roll out as in §6: S2 `legacy`→`verify`, S3 `local`, S1 secure payload then strict scanner. Each step needs separate approval, and scanner checks must be done on staging with the real scanner device. | `TicketSecuritySwitchesTest` (5, passing); staging scan of old and new tickets; an attempt to fetch `/t/{n}` without `k` returns 404 after `verify` | **Open: public-launch blocker** |
-| **B2** | No staging host, so nothing has been verified outside CI. No Paymob/Fawaterak **sandbox** payment from the app. | Critical | Both | Owner (host, sandbox keys) → developer (run) | Provision the isolated staging (`deploy/staging/`, `docs/mobile/10` §6) with synthetic data and sandbox keys. Then run the real-API journeys and the sandbox matrix: success, decline, abandon, late callback, webhook-only. | CI `real-api` jobs pointed at staging; recorded sandbox transaction ids | **BLOCKED: no authorized host** |
-| **B3** | The account-deletion system (`/account/delete`, admin review, frozen account) is **not deployed**. The live privacy policy does not cover the app. | Critical for both stores | Both | Owner approval → developer deploy; legal for the text | Deploy to staging, then production with approval. Publish the reviewed policy (draft: `privacy-policy-app-addendum-DRAFT.md`). Enter `https://tkthouse.com/account/delete` in Play **after** it is verified live. | Live `GET /account/delete` returns 200 in EN and AR; a request with a synthetic account works end-to-end on staging | Open |
-| B4 | Push has never reached a device: no Firebase projects, no APNs key | Medium (push is optional at launch) | Both | Owner (Firebase/Apple) → developer | Create Firebase staging/production apps and upload the APNs key. Set `PUSH_ENABLED` with an allowlist and send one push to a synthetic device. | Received notification screenshot | Open |
-| B5 | No physical-device test (only emulator and simulator) | High | Both | Owner (devices) + developer | Install the staging build on 1 Android phone and 1 iPhone. Run the journey, scan a ticket with the real scanner. | Screenshots + scan log | Open |
-| B6 | `.well-known` (App Links / Universal Links) not deployed | Low (links fall back to the browser) | Both | Developer + owner | Deploy the templates in `docs/mobile/well-known/` with the release SHA-256 and team id. Add `applinks:` to entitlements. | `pm verify-app-links`; iOS Notes tap | Open (optional for launch) |
-| B7 | iOS `aps-environment` is `development` in `Runner.entitlements` | Low (Xcode rewrites it for App Store export) | iOS | Developer at signing time | Confirm on the first signed IPA that the entitlement is `production` (export method `app-store`) | `codesign -d --entitlements` on the IPA | Open (check at signing) |
-| — | ~~iOS demo-tour flake~~ | — | iOS CI | Developer | **Fixed:** root cause (bogus bottom inset → overflow) clamped, reproduced in a host test; CI deduplicated (see §8) | §8 results | Fixed in this PR |
-| — | ~~Frozen-account gaps (website forms, orders, reset links)~~ | — | Website + API | Developer | **Fixed:** `AccountFreeze` on every entry point (`docs/mobile/14` §5) | `AccountFreezeTest` (7) | Fixed in this PR (not deployed) |
-| — | ~~No iOS privacy manifest~~ | — | iOS | Developer | **Fixed:** `ios/Runner/PrivacyInfo.xcprivacy` (no tracking; data types as §5) | Compiled in CI `release` job; confirm with no ITMS-91xxx warning on the first upload | Fixed; upload check pending |
+| **B1** | Live ticket security. **S2:** any ticket's PDF and QR could be downloaded by number. **S3:** QR payloads were sent to a third party. **S1:** the QR payload is guessable. | Critical | Website (both apps) | Developer ✅ → owner approval → deploy | S2: random hashed expiring revocable grants; old links open a recovery page that e-mails the addresses on file; no-store/no-referrer; no trackers on those pages. S3: all QR codes drawn locally; the external renderer was removed. S1: uniqueness check; switches stay **off**. Rollout and rollback in doc 12 §1.4–1.5. | `TicketAccessSecurityTest` 19/19, `TicketSecuritySwitchesTest` 2/2 (local and CI); staging: real scanner with an old and a new ticket | **Code complete, locally and CI verified. Not deployed (needs approval).** |
+| **B2** | No staging host; no gateway sandbox run | Critical | Both | Owner (host, DNS/TLS, sandbox keys) → developer (run) | Package, strict preflight, runbook, staging app builds and the sandbox procedure are ready (`deploy/staging`, doc 16 §3) | Preflight passes on the host; sandbox steps 1–11 recorded with `payments:sandbox-report` | **BLOCKED: no approved staging server, no sandbox credentials** |
+| **B3** | Account deletion not live; policies not approved | Critical for both stores | Both | Owner + counsel → developer deploy | Release package with migrations, queue, scheduler, env, verification and rollback (`ACCOUNT_DELETION_RELEASE_PACKAGE.md`). Legal drafts EN/AR (`docs/legal-drafts`). Enter the URL in Play only after it is verified live. | `GET /account/delete` (EN/AR) 200 live; one synthetic request end-to-end | **Code complete; NOT deployed; drafts awaiting legal review** |
+| B4 | Push has never reached a device (no Firebase/APNs) | Medium (optional at launch) | Both | Owner → developer | As in doc 12 §3 | Received notification | Open |
+| B5 | No physical-device test | High | Both | Owner (devices) + developer | Staging build on 1 Android phone and 1 iPhone; scan with the real scanner | Screenshots + scan log | Open (needs staging) |
+| B6 | `.well-known` (App/Universal Links) not deployed | Low | Both | Developer + owner | Templates in `docs/mobile/well-known/` | `pm verify-app-links` | Open (optional) |
+| B7 | iOS `aps-environment` = development | Low | iOS | Developer at signing | Check the exported IPA | `codesign -d --entitlements` | Open (at signing) |
+| B8 | Scanner page loads `html5-qrcode` from unpkg, unpinned and without SRI (S3b) | Medium | Website scanner | Developer + owner approval | Vendor a pinned copy or add `integrity=`; test on the real device | Scanner works offline from the CDN | Open (**not changed**: it touches the live scanner) |
+| B9 | Staff can check in a ticket that staff (not a refund) canceled (S6) | Low | Website scanner | Owner decision | Keep as a staff override, or refuse | Scanner test | Open (decision) |
+| B10 | Legacy tickets (issued before `TICKET_SECURE_QR_PAYLOAD`) stay guessable for admission until their events end | High (residual) | Website | Owner | Turn on S1 step 1 as early as approved; strict mode after old events | Doc 12 §1.3 | Open (rollout) |
+| — | ~~iOS demo-tour flake~~, ~~frozen-account gaps~~, ~~no privacy manifest~~ | — | — | — | Fixed in this PR | Previous round | Fixed (not deployed) |
 
 ### 3b. Business / legal decisions (not developer tasks)
 
 | ID | Decision needed | Who | Blocks |
 |---|---|---|---|
-| L1 | Approve the S1/S2/S3 rollout dates and the old-link cut-over (B1) | Owner + operations (scanner team) | Public launch |
-| L2 | Privacy policy: app section, Arabic version, legal entity, retention periods, data-protection contact. Nothing has been invented; there are brackets in the draft. | Owner + counsel | Both store submissions |
-| L3 | Terms page uses the brand **"TicketEasy"** in several clauses (fees, refunds), next to "TKTHOUSE". Confirm which brand is right before reviewers read it. The page is English only. | Owner + counsel | Store review (consistency) |
-| L4 | Deletion policy items in `docs/mobile/14` §8: handling period, public timeframe, retention, who processes, and confirming that paying an already-placed order is allowed while frozen | Owner + counsel | B3 |
-| L5 | **Reviewer access.** Reviewers must not need a real card. Choose one: (a) a reviewer account on production with an approval-required event, so booking ends at "awaiting approval" with no payment; or (b) a free test event; or (c) let reviewers stop at the payment page. Provide the reviewer account. | Owner | Both store submissions |
-| L6 | Content rating / age rating answers. Events include nightlife; the terms mention age checks at the door. Answer from the real catalogue. | Owner | Both |
-| L7 | Store listing copy, screenshots of the **production** build, support URL, marketing URL, category | Owner (draft in §4/§5) | Both |
-| L8 | Developer accounts, Play App Signing / upload key, Apple certificates and profiles, App Store Connect API key | Owner | Both |
+| L1 | Approve the website release (S2/S3 + deletion page) and its date; plan the S1 switches with the scanner team | Owner + operations | B1, B3 |
+| L2 | Privacy policy: entity, controller, retention, legal bases, cookie consent for Google Analytics and Meta Pixel, Arabic version (`docs/legal-drafts/01`) | Owner + counsel | Both stores |
+| L3 | **"TicketEasy" on the Terms page:** it came with the first import of the code; no other trace. The proposed correction is in `docs/legal-drafts/03` and `06`. Also: the "10% non-refundable fee" clause does not match the system (fees are set per event). | Owner + counsel | Store review |
+| L4 | Deletion policy values: handling days, public timeframe, retention, rejection reasons (`docs/legal-drafts/02`) | Owner + counsel | B3 |
+| L5 | Reviewer access without a real card (approval event, free event, or stop at the payment page) | Owner | Both |
+| L6 | Content / age rating | Owner | Both |
+| L7 | Listings, production screenshots, support URL (`docs/legal-drafts/05`) | Owner | Both |
+| L8 | Developer accounts, upload key / Play App Signing, Apple certificates and profiles, ASC API key | Owner | Both |
+| L9 | Staging: host, domain, DNS/TLS, separate DB/Redis/storage; Paymob test account and Fawaterak staging account | Owner | B2 |
 
 ## 4. Google Play
 
@@ -145,27 +148,25 @@ Requirements were checked on 2026-12-10 against official Google pages.
 
 ## 6. Ticket / QR security (S1–S3)
 
-Release blocker B1. Details and the full rollout are in `docs/mobile/12` §1.
+Details: `docs/mobile/12-security-findings.md` §1. Evidence: `tests/Feature/TicketAccessSecurityTest.php`, which has one section per finding.
 
-| | Status in code | Default | Scanner impact | Rollout (each step separately approved) | Rollback |
-|---|---|---|---|---|---|
-| S2 `/t/{n}` | `TICKET_SHORT_LINK_MODE=legacy\|verify\|disabled`; new links carry `k=` (HMAC) | `legacy` (today's behaviour) | None | Deploy `legacy` → wait out live links → `verify` | env back to `legacy` + `config:clear` |
-| S1 QR payload | `TICKET_SECURE_QR_PAYLOAD`, `TICKET_SCANNER_STRICT` | off | New tickets get `TKH-…`; the scanner already looks up by payload. Old tickets keep working until strict mode. | Secure payload (test on the real scanner at staging) → strict mode after old events | env off; issued tickets are never rewritten |
-| S3 QR renderer | `TICKET_QR_RENDERER=local` | remote | None (same payload) | Check one e-mail and one PDF on staging | env back |
-
-Tests: `TicketSecuritySwitchesTest` 5/5 passed on 2026-12-10 (local, and in the new `Laravel API regression` CI job). **No production QR format or scanner behaviour was changed.**
+| Finding | Implementation | Compatibility | Default / switch | Rollback |
+|---|---|---|---|---|
+| **S2** | `TicketAccess` grants: 256-bit random tokens, stored as SHA-256 only; bound to one ticket; per-purpose expiry and use limit; revocable (`tickets:revoke-links`); refused for canceled or deleted tickets. Recovery page and e-mail flow (addresses on file only, same answer for unknown numbers or e-mails, silent rate limits). no-store, no-referrer, noindex; no analytics or pixel on these pages; provider errors redacted before logging. | Every old link (`/t/{n}`, signed `/tickets/public/…`) lands on the recovery page. No PDF is ever served by number. Account, app and admin routes are unchanged. | Code, no switch (the `legacy` mode was removed) | Never back to number-based PDFs; block the old paths at the web server if a revert is unavoidable |
+| **S3** | `QrImage` draws every QR on the server: web pages, PDFs, e-mails, admin, mobile API. The external renderer and `TICKET_QR_RENDERER` were removed. | The same payload is encoded (the test decodes the PNG back to it), so scanners are unaffected | Code | Never back to the external renderer |
+| **S1** | `TKH-` + 26 random letters, uniqueness-checked; strict scanner mode | Scanner protocol unchanged; legacy and new tickets scan; duplicate, refunded and guessed scans are refused (tested) | `TICKET_SECURE_QR_PAYLOAD=false`, `TICKET_SCANNER_STRICT=false` (**not enabled**) | Env off + `config:clear` |
 
 ## 7. Website changes in this PR that need separate approval before deployment
 
-1. Account-deletion system: public page, admin, workflow, e-mails, additive migrations (`docs/mobile/14`).
-2. **Frozen account while a deletion request is open.**
-   - Website profile, e-mail and password forms, password-reset links and new orders are refused for those accounts only.
-   - The API answers `409 deletion_pending`.
-   - Every other customer is unaffected (tested).
-3. Deletion-completed e-mail now says it does not cover backups or payment providers' own records (EN/AR).
-4. `id="refunds"` added to the Cancelled Events clause of `/terms-and-conditions`. The text is unchanged; this is an anchor for the app's "Refunds & cancellations" link.
-5. Ticket-security switches S1–S3 (off by default).
-6. Mobile API, push and checkout services (feature-flagged, off).
+1. **S2** ticket grants, recovery page and e-mail, `ticket_download_grants` table (additive), no-store headers on ticket pages.
+2. **S3** local QR rendering.
+3. Account-deletion system and frozen account. Package: `ACCOUNT_DELETION_RELEASE_PACKAGE.md`.
+4. No Google/Meta tags on the ticket-access pages.
+5. `id="refunds"` anchor on the Terms page (text unchanged).
+6. Mobile API, push and checkout services (flagged **off**).
+7. S1 switches (code present, **off**).
+
+None of these is deployed. The policy texts in `docs/legal-drafts` are proposals: they are not wired into any page.
 
 ## 8. CI
 
@@ -184,47 +185,60 @@ Tests: `TicketSecuritySwitchesTest` 5/5 passed on 2026-12-10 (local, and in the 
    - The iOS simulator build/launch and the demo tour are separate jobs.
    - A new **Laravel API regression** workflow covers the mobile API, deletion, the frozen account, ticket security and issuance.
 
-**Results for the final commit:**
+**Results for the final commit:** commit `a71377f` (the last commit that changes code; the readiness doc commit after it is docs-only).
 
-Commit `4b91162`, one run per workflow (no duplicates), first attempt, no reruns:
+| Job | Run | Result |
+|---|---|---|
+| Laravel API regression tests (mobile API, deletion, ticket security) | [48675454014](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675454014/job/149612158823) | ✅ success |
+| Flutter: Analyze and test | [48675453955](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453955/job/149612310057) | ✅ success |
+| Build Android (dev / demo / prod-path) | [48675453955](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453955/job/149613083576) | ✅ success |
+| Install, launch and tour on an Android emulator | [48675453955](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453955/job/149615892016) | ✅ success |
+| Android: Real API journey (this commit's Laravel, synthetic data, fake gateway) | [48675453955](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453955/job/149613083551) | ✅ success |
+| iOS Simulator: build, install, launch, Appetize ZIP | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149613261886) | ✅ success |
+| iOS Simulator: demo tour (integration_test) | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149613261389) | ✅ success |
+| iOS Simulator: real API journey | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149613261985) | ✅ success |
+| iOS release build (no code signing) | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149613261823) | ✅ success |
+| Signed IPA → TestFlight | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149616926696) | ⏭ skipped (manual; secrets not provided) |
 
-| Required result | Job | Run | Result |
-|---|---|---|---|
-| Flutter analyze and tests | Mobile (Android) › Analyze and test | [48663216646](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48663216646) | ✅ |
-| Android build | Mobile (Android) › Build Android | same | ✅ |
-| Android emulator demo tour | Mobile (Android) › Install, launch and tour | same | ✅ |
-| Android real-API journey | Mobile (Android) › Real API | same | ✅ |
-| iOS simulator build | Mobile (iOS) › build, install, launch, Appetize ZIP | [48663216659](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48663216659) | ✅ |
-| iOS simulator demo tour | Mobile (iOS) › demo tour | same | ✅ |
-| iOS real-API journey | Mobile (iOS) › real API journey | same | ✅ |
-| iOS release compile | Mobile (iOS) › release build (no code signing) | same | ✅ |
-| Laravel API regression | Laravel API regression | [48663216750](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48663216750) | ✅ |
-| Signed IPA → TestFlight | Mobile (iOS) › testflight | same | skipped (manual; no secrets) |
 
-One green run does not prove the flake is gone. What closes it is the reproduction test plus the clamp. On the previous commit `9b418f6`, one iOS job was again "not acquired by runner" (macOS capacity, no test ran). That is GitHub-hosted capacity and can recur; it is not a test failure.
-
-## 9. Test results (2026-12-10)
-
-See the PR description for the run links of the final commit. The numbers below were measured in this session.
+## 9. Test results (2026-12-10, this round)
 
 | Category | Result |
 |---|---|
-| Laravel: full suite, branch vs **same-day pristine `main`** | Branch: 937 tests, 845 passed, **60 failed**, 19 skipped, 13 risky. Pristine `main` (`1eb09c8b`, same day, same machine): 793 tests, 701 passed, **60 failed**, 19 skipped. **The failing sets are identical**: 0 new failures and 0 fixed (pre-existing on `main`, largely date-dependent). All 144 tests that exist only on the branch pass. |
-| Laravel: deletion + frozen + API + ticket security (targeted) | 181 passed / 0 failed locally. `PaymentSecurityTest::test_the_retry_job_finishes_issuance_when_no_callback_ever_repeats` fails on **`main` too** (pre-existing), so it is excluded from the CI job and listed in the full-suite comparison. |
+| Laravel: full suite, branch vs **same-day pristine `main`** (`1eb09c8b`, fresh worktree, own `composer install`) | Branch: **963** tests, 871 passed, **60 failed**, 19 skipped, 13 risky. `main`: **793** tests, 701 passed, **60 failed**, 19 skipped. **The failing sets are identical: 0 new failures, 0 fixed.** All **170** branch-only tests pass. The 60 are pre-existing and largely date-dependent. |
+| Ticket security (S1/S2/S3) | `TicketAccessSecurityTest` 19/19, `TicketSecuritySwitchesTest` 2/2. Updated `RefundEndToEndJourneyTest` 11/11, `CustomerPortalTest` 22/22 |
+| Staging preflight | `StagingPreflightTest` 9/9 (including running the real script, which exits 1 on a non-staging config) |
+| Payments (fake gateway and simulated provider responses) | Lifecycle steps 1–15: 1/1. `PaymentSettlementTest` 14, `CheckoutPaymobCallbackTest` 17, `WebhookTrackingTest` 23, `PaymentEnvironmentTest` 23, refunds 47: all pass. `PaymentSecurityTest` 35/36: the one failure also fails on `main` (date-dependent) |
+| Account deletion and freeze | 38/38 |
+| CI Laravel regression job (expanded set) | 318 tests locally, all passing |
 | Flutter analyze | No issues |
-| Flutter tests | 92 passed, 9 skipped (the `test/real_api` suite skips without a server; it runs in the CI `real-api` jobs), 0 failed |
-| CI jobs (final commit `4b91162`) | 9/9 required results ✅ (§8); TestFlight skipped |
-| Gateway sandbox (Paymob/Fawaterak) | **Not run: BLOCKED (B2).** The fake-gateway passes above are not sandbox results. |
-| Staging | **BLOCKED (B2)** |
-| Physical devices | **Not run (B5)** |
+| Flutter tests | **93 passed**, 9 skipped (`test/real_api`, which skips without a server; it runs in the CI real-API jobs), 0 failed |
+| Android release APK (demo flavor) | target SDK 36; `arm64-v8a`, `armeabi-v7a`, `x86_64`; `zipalign -c -P 16` verification successful; sha256 `b0713997…bb44b938` |
+| Android emulator and real-API, iOS simulator and real-API, iOS release compile | CI (§8) |
+| Gateway sandbox (Paymob/Fawaterak) | **Not run: BLOCKED (B2).** Fake-gateway results are not sandbox results. |
+| Staging | **BLOCKED (B2):** no approved host; no staging domain has been invented |
+| Physical devices | Not run (B5) |
+
+Skipped and flaky tests:
+- 19 Laravel tests are skipped (MySQL-only concurrency tests and similar), on `main` too.
+- 9 Flutter tests are skipped (`real_api`).
+- No flaky test was observed this round. The macOS "runner not acquired" cancellations of earlier rounds were capacity problems, not test failures.
 
 ## 10. Artifacts
 
 | Artifact | Status |
 |---|---|
-| Demo APK (Android, offline, "DEMO") | CI artifact `tkthouse-demo-apk`; Appetize https://appetize.io/app/tflxzywoqwi7cyjq6zcnnhpioy (v3, unchanged) |
-| iOS simulator ZIP (demo) | CI artifact `tkthouse-demo-ios-simulator`; Appetize https://appetize.io/app/eyr6llrtjv37w37beq3htmx3ia (v2, unchanged) |
-| Staging APK | Not built: `config/staging.json` has no URL (B2) |
+| Demo APK (offline, "DEMO") | CI artifact `tkthouse-demo-apk`; Appetize https://appetize.io/app/tflxzywoqwi7cyjq6zcnnhpioy (v3, **unchanged**) |
+| iOS simulator ZIP (demo) | CI artifact `tkthouse-demo-ios-simulator`; Appetize https://appetize.io/app/eyr6llrtjv37w37beq3htmx3ia (v2, **unchanged**) |
+| Staging API package | Builds (`deploy/staging/build-package.sh`; CI workflow `staging-api-package`). Not deployed. |
+| Staging APK / staging iOS simulator ZIP | **Not built:** no `STAGING_API_BASE_URL`. The CI steps exist and refuse production hosts. |
 | Production AAB (signed) | Not built: no upload key (L8) |
-| iOS release archive | Unsigned compile only (`flutter build ios --release --no-codesign`) |
 | Signed IPA / TestFlight | **None** (no Apple credentials) |
+
+## 11. Deployment steps that need explicit approval (none has been done)
+
+1. **Website release** (B1 + B3): `ACCOUNT_DELETION_RELEASE_PACKAGE.md` §5–7 and doc 12 §1.4. Backup, additive migrations, queue worker, scheduler, verification with synthetic data, the real scanner device.
+2. **Policies** (L2–L4): publish the approved texts. Only then add the deletion URL in Play Console.
+3. **Staging** (B2): provision; preflight; deploy the package; run the app journeys and the sandbox procedure (doc 16 §3).
+4. **S1 switches:** secure payload, then strict scanner (doc 12 §1.4), each after a real-device test.
+5. **Store submissions:** after 1–3, with the L5–L8 inputs.
