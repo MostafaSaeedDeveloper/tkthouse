@@ -39,7 +39,9 @@ return new class extends Migration
 
         Schema::create('account_deletion_request_events', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('account_deletion_request_id')->constrained()->cascadeOnDelete();
+            // Explicit name: Laravel's default (account_deletion_request_events_account_deletion_request_id_foreign, 68
+            // chars) exceeds MySQL/MariaDB's 64-character identifier limit and the migration would fail there.
+            $table->foreignId('account_deletion_request_id')->constrained(indexName: 'adr_events_request_id_fk')->cascadeOnDelete();
             $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete(); // null = the customer or the system
             $table->string('actor_type', 16);                                                // customer | staff | system
             $table->string('action', 32);
