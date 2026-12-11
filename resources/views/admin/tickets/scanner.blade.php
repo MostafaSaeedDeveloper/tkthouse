@@ -507,7 +507,8 @@ html, body {
 
 </div>
 
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+{{-- Pinned, served from this site (was the unpinned unpkg "latest"); see public/vendor/html5-qrcode/README.md --}}
+<script src="{{ asset('vendor/html5-qrcode/html5-qrcode-2.3.9.min.js') }}" integrity="sha384-8GEJdirt7OvFgxhruTRoBm/DjHR65UAExCYejP7ePTa5Pk+iF2/UNJdpS4sZvmLj" crossorigin="anonymous" type="text/javascript"></script>
 <script>
 (() => {
   const form = document.getElementById('scanner-form');

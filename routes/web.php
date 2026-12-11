@@ -44,9 +44,18 @@ Route::middleware(\App\Http\Middleware\FrontendMaintenance::class)->group(functi
 
 Route::match(['GET','POST'], '/payments/paymob/callback', [PaymentController::class, 'paymobCallback'])->name('front.paymob.callback');
 
-Route::get('/t/{ticketNumber}', [FrontTicketController::class, 'shortDownload'])
-    ->name('front.tickets.short-download');
-Route::get('/tickets/public/{ticketNumber}/download', [FrontTicketController::class, 'publicDownloadByNumber'])->name('front.tickets.public-download');
+// S2: ticket downloads without sign-in. Old number-based links now open the recovery page instead of a PDF.
+Route::get('/t/{ticketNumber}', [\App\Http\Controllers\TicketAccessController::class, 'legacy'])
+    ->middleware('throttle:30,1,ticket-legacy')->name('front.tickets.short-download');
+Route::get('/tickets/public/{ticketNumber}/download', [\App\Http\Controllers\TicketAccessController::class, 'legacy'])
+    ->middleware('throttle:30,1,ticket-legacy')->name('front.tickets.public-download');
+Route::get('/tickets/download/{token}', [\App\Http\Controllers\TicketAccessController::class, 'download'])
+    ->where('token', \App\Services\Tickets\TicketAccess::TOKEN_PATTERN)->middleware('throttle:30,1,ticket-grant')->name('front.tickets.grant-download');
+Route::get('/tickets/access', [\App\Http\Controllers\TicketAccessController::class, 'form'])->name('front.tickets.access');
+Route::post('/tickets/access', [\App\Http\Controllers\TicketAccessController::class, 'sendForEmail'])
+    ->middleware('throttle:5,10,ticket-access')->name('front.tickets.access.email');
+Route::post('/tickets/access/{ticketNumber}', [\App\Http\Controllers\TicketAccessController::class, 'sendForTicket'])
+    ->middleware('throttle:5,10,ticket-access')->name('front.tickets.access.ticket');
 Route::post('/payments/fawaterak/webhook_json', \App\Http\Controllers\FawaterakWebhookController::class)->middleware('throttle:240,1')->name('front.fawaterak.webhook');
 Route::get('/payments/fawaterak/callback/{order}/{token}', [PaymentController::class, 'fawaterakCallback'])->name('front.fawaterak.callback');
 

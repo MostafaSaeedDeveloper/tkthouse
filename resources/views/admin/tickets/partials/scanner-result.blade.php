@@ -3,6 +3,7 @@
     $initials = collect(explode(' ', (string)($ticket->holder_name ?: 'NA')))
       ->filter()->map(fn($p) => mb_substr($p,0,1))->take(2)->implode('');
     $refunded = $ticket->isRefundCanceled();
+    $denied = $refunded || $ticket->status === 'canceled'; // staff-canceled tickets are refused too
     $statusClass = $refunded ? 'refunded' : $ticket->status;
     $statusLabel = $refunded ? 'Refunded / Canceled' : match($ticket->status) {
       'checked_in'     => 'Checked In',
@@ -24,7 +25,7 @@
       </div>
     @endif
     <div class="sc-result-header">
-      <div class="sc-result-title">{{ $refunded ? 'Entry Denied' : 'Ticket Found' }}</div>
+      <div class="sc-result-title">{{ $denied ? 'Entry Denied' : 'Ticket Found' }}</div>
       <span class="sc-status {{ $statusClass }}">
         @if($ticket->status === 'checked_in')
           <i class="fa fa-circle-check"></i>
@@ -73,7 +74,7 @@
       @endif
     </div>
 
-    @unless($refunded)
+    @unless($denied)
     <form method="POST" action="{{ route('admin.tickets.scanner.status', $ticket) }}">
       @csrf
       <div class="sc-actions">

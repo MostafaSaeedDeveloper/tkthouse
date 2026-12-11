@@ -12,7 +12,6 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -85,19 +84,7 @@ class OrderTicketsIssuedMail extends Mailable
 
     private function qrDataUri(IssuedTicket $ticket): string
     {
-        $payload = (string) $ticket->ticket_number;
-        $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode($payload);
-
-        try {
-            $response = Http::timeout(15)->get($url);
-            if ($response->successful()) {
-                return 'data:image/png;base64,'.base64_encode($response->body());
-            }
-        } catch (\Throwable) {
-            // Ignore and fallback to URL
-        }
-
-        return $url;
+        return \App\Support\QrImage::pngDataUri($ticket->qrPayload()); // S3: drawn here, never by a third party
     }
 
     private function resolveEvent(string $ticketName): ?Event
