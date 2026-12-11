@@ -80,6 +80,8 @@
 		</dict>
 	</array>
 	<!-- HTTPS only (App Transport Security defaults; no exceptions). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Event staff use the camera to scan ticket QR codes at the door. The camera is used only on the staff scanner screen; images are not saved or uploaded.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIBackgroundModes</key>

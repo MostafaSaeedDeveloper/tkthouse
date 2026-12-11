@@ -19,13 +19,14 @@ class ApiClient {
     required TokenStorage tokenStorage,
     required String Function() languageCode,
     Dio? dio,
+    Duration? timeout,
   })  : _tokenStorage = tokenStorage, // ignore: prefer_initializing_formals
         _dio = dio ?? Dio() {
     _dio.options
       ..baseUrl = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/'
-      ..connectTimeout = const Duration(seconds: 15)
-      ..receiveTimeout = const Duration(seconds: 20)
-      ..sendTimeout = const Duration(seconds: 20)
+      ..connectTimeout = timeout ?? const Duration(seconds: 15)
+      ..receiveTimeout = timeout ?? const Duration(seconds: 20)
+      ..sendTimeout = timeout ?? const Duration(seconds: 20)
       ..responseType = ResponseType.json
       ..headers = {'Accept': 'application/json', 'X-Client': 'tkthouse-mobile'};
 

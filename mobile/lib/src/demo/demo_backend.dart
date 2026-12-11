@@ -97,6 +97,8 @@ class DemoBackend implements HttpClientAdapter {
         'data': {'status': 'verification_required', 'challenge_id': 'demo-${_random.nextInt(1 << 31)}', 'email_masked': _mask('${body['email']}'), 'expires_in': 600, 'resend_after': 30, 'buyer': buyer},
       });
     }
+    // ------------------------------------------------------------------ staff scanner (synthetic)
+    if (path.startsWith('staff/')) return _staff(method, path, body, headers);
     // ------------------------------------------------------------------ customer
     if (!signedIn) return (401, {'message': 'Unauthenticated.', 'code': 'unauthenticated'});
     if (method == 'POST' && path == 'auth/logout') return (200, {'message': 'Signed out.'});
@@ -269,6 +271,107 @@ class DemoBackend implements HttpClientAdapter {
   Map<String, Object?> _session() => {
         'data': {'token': 'demo|${_random.nextInt(1 << 31)}', 'token_type': 'Bearer', 'expires_at': null, 'user': (_snapshot['GET me'] as Map)['data']},
       };
+
+  // ---------------------------------------------------------------- staff scanner demo
+  // Synthetic door data only: made-up events and tickets DEMO-0001…DEMO-0040 (event 9001) and DEMO-9001 (event 9002).
+  // No request leaves the phone; nothing here is a real admission.
+  static const _demoStaffToken = 'demo-staff-token';
+  final List<Map<String, dynamic>> _staffLog = [];
+  late final Map<String, Map<String, dynamic>> _staffTickets = {
+    for (var i = 1; i <= 40; i++)
+      'DEMO-${i.toString().padLeft(4, '0')}': {
+        'event': 9001,
+        'status': i == 3 ? 'canceled' : (i <= 2 ? 'checked_in' : 'not_checked_in'),
+        'refunded': i == 4,
+        'holder': 'Demo Guest $i',
+        'type': i.isEven ? 'Standard' : 'VIP',
+        'checked_in_at': i <= 2 ? DateTime.now().subtract(Duration(minutes: 30 - i)) : null,
+      },
+    'DEMO-9001': {'event': 9002, 'status': 'not_checked_in', 'refunded': false, 'holder': 'Demo Guest X', 'type': 'Standard', 'checked_in_at': null},
+  };
+  static const _staffEvents = [
+    {'id': 9001, 'name': 'DEMO — Synthetic Night', 'date': '2026-12-31', 'time': '21:00', 'location': 'Demo Hall'},
+    {'id': 9002, 'name': 'DEMO — Second Stage', 'date': '2027-01-07', 'time': '20:00', 'location': 'Demo Garden'},
+  ];
+
+  (int, Object) _staff(String method, String path, Map<String, dynamic> body, Map<String, dynamic> headers) {
+    if (method == 'POST' && path == 'staff/auth/login') {
+      if ('${body['login'] ?? ''}'.trim().isEmpty || '${body['password'] ?? ''}'.isEmpty) return _invalid('login', 'Enter your staff login.');
+      return (200, {'data': {'token': _demoStaffToken, 'token_type': 'Bearer', 'expires_at': DateTime.now().add(const Duration(hours: 12)).toIso8601String(), 'staff': {'name': 'Demo Door Staff'}}});
+    }
+    if (headers['Authorization'] != 'Bearer $_demoStaffToken') return (401, {'message': 'Unauthenticated.', 'code': 'unauthenticated'});
+    final seg = path.split('/');
+    if (method == 'POST' && path == 'staff/auth/logout') return (200, {'data': {'signed_out': true}});
+    if (method == 'GET' && path == 'staff/me') {
+      return (200, {'data': {'name': 'Demo Door Staff', 'events': _staffEvents, 'token_expires_at': DateTime.now().add(const Duration(hours: 12)).toIso8601String()}});
+    }
+    final eventId = seg.length >= 4 && seg[1] == 'events' ? int.tryParse(seg[2]) : null;
+    if (eventId == null || !_staffEvents.any((e) => e['id'] == eventId)) return (403, {'message': 'You may not scan for this event.', 'code': 'event_not_permitted'});
+    if (method == 'GET' && seg[3] == 'summary') {
+      final mine = _staffTickets.values.where((t) => t['event'] == eventId);
+      int count(bool Function(Map<String, dynamic>) f) => mine.where(f).length;
+      final log = _staffLog.where((l) => l['event'] == eventId).toList().reversed.toList();
+      return (200, {
+        'data': {
+          'event': _staffEvents.firstWhere((e) => e['id'] == eventId),
+          'counts': {
+            'checked_in': count((t) => t['status'] == 'checked_in'),
+            'remaining': count((t) => t['status'] == 'not_checked_in'),
+            'canceled': count((t) => t['status'] == 'canceled' && t['refunded'] != true),
+            'refunded': count((t) => t['refunded'] == true),
+            'rejected_scans': log.where((l) => l['result'] != 'admitted').length,
+          },
+          'recent': [
+            for (final l in log.take(20)) {'id': l['id'], 'at': (l['at'] as DateTime).toIso8601String(), 'result': l['result'], 'ticket_number': l['ticket_number'], 'by_me': true},
+          ],
+          'recent_meta': {'page': 1, 'per_page': 20, 'last_page': 1, 'total': log.length},
+          'counted_at': DateTime.now().toIso8601String(),
+        },
+      });
+    }
+    if (method == 'POST' && seg[3] == 'scan') {
+      final code = '${body['code'] ?? ''}'.trim().toUpperCase();
+      final t = _staffTickets[code];
+      String result;
+      if (t == null) {
+        result = 'not_found';
+      } else if (t['event'] != eventId) {
+        result = 'wrong_event';
+      } else if (t['refunded'] == true) {
+        result = 'refunded';
+      } else if (t['status'] == 'canceled') {
+        result = 'canceled';
+      } else if (t['status'] == 'checked_in') {
+        result = 'already_checked_in';
+      } else {
+        t['status'] = 'checked_in';
+        t['checked_in_at'] = DateTime.now();
+        result = 'admitted';
+      }
+      if (result != 'not_found') _staffLog.add({'id': _staffLog.length + 1, 'event': eventId, 'result': result, 'ticket_number': code, 'at': DateTime.now()});
+      final event = t == null ? null : _staffEvents.firstWhere((e) => e['id'] == t['event']);
+      return (200, {
+        'data': {
+          'result': result,
+          'admitted': result == 'admitted',
+          'ticket': t == null
+              ? null
+              : result == 'wrong_event'
+                  ? {'ticket_number': code, 'event_name': event!['name']}
+                  : {
+                      'ticket_number': code,
+                      'holder_name': t['holder'],
+                      'ticket_type': t['type'],
+                      'event_name': event!['name'],
+                      'status': t['refunded'] == true ? 'refunded' : t['status'],
+                      'checked_in_at': (t['checked_in_at'] as DateTime?)?.toIso8601String(),
+                      'refund_note': t['refunded'] == true ? 'Refunded (demo).' : null,
+                    },
+        },
+      });
+    }
+    return (404, {'message': 'Not found.', 'code': 'not_found'});
+  }
 
   static (int, Object) _invalid(String field, String message) => (422, {'message': message, 'code': 'validation_failed', 'errors': {field: [message]}});
 

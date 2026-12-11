@@ -160,12 +160,16 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           working-directory: mobile
           script: |
             tool/device_smoke.sh build/demo-apk/app-demo-release.apk build/device_smoke
             adb uninstall com.tkthouse.app.demo || true
             flutter drive --flavor demo --dart-define-from-file=config/demo.json --driver=test_driver/integration_test.dart --target=integration_test/demo_tour_test.dart
+            # Staff scanner with the real native camera view (emulated camera, synthetic demo tickets). The camera
+            # permission is granted as soon as flutter drive has installed the app; the test also passes if it is not.
+            (for i in $(seq 1 180); do adb shell pm list packages | grep -q com.tkthouse.app.demo && adb shell pm grant com.tkthouse.app.demo android.permission.CAMERA && break; sleep 1; done) &
+            flutter drive --flavor demo --dart-define-from-file=config/demo.json --driver=test_driver/integration_test.dart --target=integration_test/staff_scanner_device_test.dart
       - name: Device evidence (screenshots, logcat, install log)
         if: always()
         uses: actions/upload-artifact@v4

@@ -46,6 +46,8 @@ class AccountScreen extends ConsumerWidget {
               const SizedBox(height: TktSpace.md),
               const _SupportSection(),
               const SizedBox(height: TktSpace.md),
+              const _Section(children: [_StaffTile()]),
+              const SizedBox(height: TktSpace.md),
               _Section(children: [
                 _Tile(icon: Icons.logout_rounded, title: l10n.signOut, danger: true, onTap: () => _confirmSignOut(context, ref)),
               ]),
@@ -58,6 +60,8 @@ class AccountScreen extends ConsumerWidget {
             _Section(children: [_LanguageTile()]),
             SizedBox(height: TktSpace.md),
             _SupportSection(),
+            SizedBox(height: TktSpace.md),
+            _Section(children: [_StaffTile()]),
           ]),
       },
     );
@@ -126,7 +130,7 @@ class _Section extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.title, required this.onTap, this.subtitle, this.danger = false});
+  const _Tile({super.key, required this.icon, required this.title, required this.onTap, this.subtitle, this.danger = false});
 
   final IconData icon;
   final String title;
@@ -195,5 +199,22 @@ class _SupportSection extends ConsumerWidget {
       _Tile(icon: Icons.currency_exchange_rounded, title: l10n.refundsCancellations, onTap: () => open('/terms-and-conditions#refunds')),
       _Tile(icon: Icons.description_outlined, title: l10n.termsConditions, onTap: () => open('/terms-and-conditions')),
     ]);
+  }
+}
+
+/// Entry to the event-staff scanner. Visible to everyone; only accounts the server grants scanner access can sign in.
+class _StaffTile extends StatelessWidget {
+  const _StaffTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _Tile(
+      key: const Key('open-staff-scanner'),
+      icon: Icons.qr_code_scanner_rounded,
+      title: l10n.staffEntry,
+      subtitle: l10n.staffEntrySubtitle,
+      onTap: () => context.push(Routes.staff),
+    );
   }
 }

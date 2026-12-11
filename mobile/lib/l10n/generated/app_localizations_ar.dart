@@ -938,4 +938,190 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get open => 'فتح';
+
+  @override
+  String get staffEntry => 'فريق الفعاليات';
+
+  @override
+  String get staffEntrySubtitle =>
+      'مسح التذاكر عند الدخول (لحسابات الفريق فقط)';
+
+  @override
+  String get staffSignInTitle => 'تسجيل دخول ماسح الفريق';
+
+  @override
+  String get staffSignInHint =>
+      'استخدم حساب فريق TKT House. يمكن فقط للحسابات التي منحها المسؤول صلاحية المسح تسجيل الدخول.';
+
+  @override
+  String get staffLoginField => 'اسم المستخدم أو البريد الإلكتروني';
+
+  @override
+  String get staffPasswordField => 'كلمة المرور';
+
+  @override
+  String get staffNotPermitted =>
+      'هذا الحساب لا يملك صلاحية المسح. تواصل مع المسؤول.';
+
+  @override
+  String get staffSignOut => 'تسجيل الخروج من الماسح';
+
+  @override
+  String get staffChooseEvent => 'اختر الفعالية';
+
+  @override
+  String get staffNoEvents =>
+      'لا توجد فعاليات متاحة للمسح على حسابك. تواصل مع المسؤول.';
+
+  @override
+  String staffSignedInAs(String name) {
+    return 'تم تسجيل الدخول باسم $name';
+  }
+
+  @override
+  String get staffSessionExpired =>
+      'انتهت جلسة الماسح. يرجى تسجيل الدخول مرة أخرى.';
+
+  @override
+  String get staffOfflineBanner =>
+      'غير متصل — لا يوجد اتصال بـ TKT House. لا تسمح بدخول أي شخص حتى يعود الاتصال.';
+
+  @override
+  String get staffSwitchEvent => 'تغيير الفعالية';
+
+  @override
+  String get staffDashboard => 'ملخص الدخول';
+
+  @override
+  String get scanResultAdmitted => 'صالحة — اسمح بالدخول';
+
+  @override
+  String get scanResultAlreadyCheckedIn => 'تم الدخول مسبقاً — لا تسمح بالدخول';
+
+  @override
+  String scanResultCheckedInAt(String time) {
+    return 'تم الدخول في $time';
+  }
+
+  @override
+  String get scanResultCanceled => 'ملغاة — لا تسمح بالدخول';
+
+  @override
+  String get scanResultRefunded => 'مستردة — لا تسمح بالدخول';
+
+  @override
+  String get scanResultWrongEvent => 'فعالية أخرى — لا تسمح بالدخول';
+
+  @override
+  String scanResultWrongEventDetail(String event) {
+    return 'هذه التذكرة لفعالية: $event';
+  }
+
+  @override
+  String get scanResultInvalid => 'رمز غير صالح — لم يتم العثور على تذكرة';
+
+  @override
+  String get scanResultOffline =>
+      'غير متصل — لا يوجد رد من TKT House. لا تسمح بالدخول.';
+
+  @override
+  String get scanResultTimeout =>
+      'لم يصل رد في الوقت المحدد — لا تسمح بالدخول بعد. امسح مرة أخرى: إذا ظهر “تم الدخول مسبقاً” قبل لحظات، فقد تم تسجيل المسح الأول.';
+
+  @override
+  String get scanResultSessionExpired =>
+      'انتهت جلسة الماسح — سجّل الدخول مرة أخرى';
+
+  @override
+  String get scanResultEventNotPermitted => 'غير مسموح لك بالمسح لهذه الفعالية';
+
+  @override
+  String scanResultRateLimited(int seconds) {
+    return 'عدد كبير من المحاولات — انتظر $seconds ثانية';
+  }
+
+  @override
+  String get scanResultDisabled => 'ماسح التطبيق متوقف. استخدم ماسح الموقع.';
+
+  @override
+  String get scanResultError => 'حدث خطأ — لا تسمح بالدخول. امسح مرة أخرى.';
+
+  @override
+  String get scanHolder => 'صاحب التذكرة';
+
+  @override
+  String get scanTicketType => 'النوع';
+
+  @override
+  String get scanTicketNumber => 'التذكرة';
+
+  @override
+  String get scanContinue => 'متابعة المسح';
+
+  @override
+  String get scanManualEntry => 'إدخال رقم التذكرة';
+
+  @override
+  String get scanManualHint => 'رقم التذكرة أو الرمز';
+
+  @override
+  String get scanCheck => 'تحقق من التذكرة';
+
+  @override
+  String get scanTorch => 'الفلاش';
+
+  @override
+  String get scanSwitchCamera => 'تبديل الكاميرا';
+
+  @override
+  String get scanCameraDenied =>
+      'الوصول إلى الكاميرا متوقف. اسمح لتطبيق TKT House باستخدام الكاميرا من إعدادات الهاتف، أو أدخل أرقام التذاكر يدوياً.';
+
+  @override
+  String get scanCameraUnavailable =>
+      'تعذر تشغيل الكاميرا على هذا الجهاز. يمكنك إدخال أرقام التذاكر يدوياً.';
+
+  @override
+  String get scanAimHint => 'وجّه الكاميرا نحو رمز QR الخاص بالتذكرة';
+
+  @override
+  String get scanChecking => 'جارٍ التحقق مع TKT House…';
+
+  @override
+  String get dashCheckedIn => 'تم الدخول';
+
+  @override
+  String get dashRemaining => 'لم يدخل بعد';
+
+  @override
+  String get dashRejected => 'عمليات مسح مرفوضة';
+
+  @override
+  String get dashCanceled => 'ملغاة';
+
+  @override
+  String get dashRefunded => 'مستردة';
+
+  @override
+  String get dashRecent => 'آخر عمليات المسح';
+
+  @override
+  String get dashLoadMore => 'عرض المزيد';
+
+  @override
+  String dashUpdatedAt(String time) {
+    return 'تم العد بواسطة الخادم في $time';
+  }
+
+  @override
+  String get dashByMe => 'أنت';
+
+  @override
+  String get dashNoScans => 'لا توجد عمليات مسح بعد.';
+
+  @override
+  String get dashLastResult => 'آخر نتيجة على هذا الهاتف';
+
+  @override
+  String get dashOpenScanner => 'فتح الماسح';
 }

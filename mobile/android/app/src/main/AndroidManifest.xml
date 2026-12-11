@@ -3,6 +3,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13+ push notifications (Phase 4). Declared only: the app does not ask for it until push ships. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Staff QR scanner only: the camera is opened on the staff scanner screen, after the staff member signs in.
+         Customers never see a camera prompt. required="false" keeps the app installable on devices without a camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!--
       allowBackup/dataExtractionRules: the sign-in token lives in encrypted storage tied to this device's keystore;

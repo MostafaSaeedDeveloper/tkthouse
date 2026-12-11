@@ -1726,6 +1726,336 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get open;
+
+  /// No description provided for @staffEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Event staff'**
+  String get staffEntry;
+
+  /// No description provided for @staffEntrySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan tickets at the door (staff accounts only)'**
+  String get staffEntrySubtitle;
+
+  /// No description provided for @staffSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff scanner sign-in'**
+  String get staffSignInTitle;
+
+  /// No description provided for @staffSignInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your TKT House staff account. Only accounts an administrator has given scanner access can sign in.'**
+  String get staffSignInHint;
+
+  /// No description provided for @staffLoginField.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or e-mail'**
+  String get staffLoginField;
+
+  /// No description provided for @staffPasswordField.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get staffPasswordField;
+
+  /// No description provided for @staffNotPermitted.
+  ///
+  /// In en, this message translates to:
+  /// **'This account does not have scanner access. Ask an administrator.'**
+  String get staffNotPermitted;
+
+  /// No description provided for @staffSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of scanner'**
+  String get staffSignOut;
+
+  /// No description provided for @staffChooseEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an event'**
+  String get staffChooseEvent;
+
+  /// No description provided for @staffNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No events are open for scanning on your account. Ask an administrator.'**
+  String get staffNoEvents;
+
+  /// No description provided for @staffSignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {name}'**
+  String staffSignedInAs(String name);
+
+  /// No description provided for @staffSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your scanner session ended. Please sign in again.'**
+  String get staffSessionExpired;
+
+  /// No description provided for @staffOfflineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — not connected to TKT House. Do not admit anyone until the scanner is back online.'**
+  String get staffOfflineBanner;
+
+  /// No description provided for @staffSwitchEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch event'**
+  String get staffSwitchEvent;
+
+  /// No description provided for @staffDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Door summary'**
+  String get staffDashboard;
+
+  /// No description provided for @scanResultAdmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid — admit'**
+  String get scanResultAdmitted;
+
+  /// No description provided for @scanResultAlreadyCheckedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Already checked in — do not admit'**
+  String get scanResultAlreadyCheckedIn;
+
+  /// No description provided for @scanResultCheckedInAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in at {time}'**
+  String scanResultCheckedInAt(String time);
+
+  /// No description provided for @scanResultCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled — do not admit'**
+  String get scanResultCanceled;
+
+  /// No description provided for @scanResultRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded — do not admit'**
+  String get scanResultRefunded;
+
+  /// No description provided for @scanResultWrongEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong event — do not admit'**
+  String get scanResultWrongEvent;
+
+  /// No description provided for @scanResultWrongEventDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'This ticket is for: {event}'**
+  String scanResultWrongEventDetail(String event);
+
+  /// No description provided for @scanResultInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid QR — no ticket found'**
+  String get scanResultInvalid;
+
+  /// No description provided for @scanResultOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — no answer from TKT House. Do not admit.'**
+  String get scanResultOffline;
+
+  /// No description provided for @scanResultTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time — do not admit yet. Scan again: if it then says “Already checked in” a moment ago, the first scan went through.'**
+  String get scanResultTimeout;
+
+  /// No description provided for @scanResultSessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanner session ended — sign in again'**
+  String get scanResultSessionExpired;
+
+  /// No description provided for @scanResultEventNotPermitted.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not scan for this event'**
+  String get scanResultEventNotPermitted;
+
+  /// No description provided for @scanResultRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many lookups — wait {seconds} seconds'**
+  String scanResultRateLimited(int seconds);
+
+  /// No description provided for @scanResultDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'The app scanner is switched off. Use the website scanner.'**
+  String get scanResultDisabled;
+
+  /// No description provided for @scanResultError.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong — do not admit. Scan again.'**
+  String get scanResultError;
+
+  /// No description provided for @scanHolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Holder'**
+  String get scanHolder;
+
+  /// No description provided for @scanTicketType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get scanTicketType;
+
+  /// No description provided for @scanTicketNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket'**
+  String get scanTicketNumber;
+
+  /// No description provided for @scanContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue scanning'**
+  String get scanContinue;
+
+  /// No description provided for @scanManualEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter ticket number'**
+  String get scanManualEntry;
+
+  /// No description provided for @scanManualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket number or code'**
+  String get scanManualHint;
+
+  /// No description provided for @scanCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check ticket'**
+  String get scanCheck;
+
+  /// No description provided for @scanTorch.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashlight'**
+  String get scanTorch;
+
+  /// No description provided for @scanSwitchCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch camera'**
+  String get scanSwitchCamera;
+
+  /// No description provided for @scanCameraDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off. Allow camera access for TKT House in your phone\'s Settings, or enter ticket numbers by hand.'**
+  String get scanCameraDenied;
+
+  /// No description provided for @scanCameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera could not start on this device. You can enter ticket numbers by hand.'**
+  String get scanCameraUnavailable;
+
+  /// No description provided for @scanAimHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the ticket QR code'**
+  String get scanAimHint;
+
+  /// No description provided for @scanChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking with TKT House…'**
+  String get scanChecking;
+
+  /// No description provided for @dashCheckedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in'**
+  String get dashCheckedIn;
+
+  /// No description provided for @dashRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet in'**
+  String get dashRemaining;
+
+  /// No description provided for @dashRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected scans'**
+  String get dashRejected;
+
+  /// No description provided for @dashCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get dashCanceled;
+
+  /// No description provided for @dashRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get dashRefunded;
+
+  /// No description provided for @dashRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent scans'**
+  String get dashRecent;
+
+  /// No description provided for @dashLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get dashLoadMore;
+
+  /// No description provided for @dashUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted by the server at {time}'**
+  String dashUpdatedAt(String time);
+
+  /// No description provided for @dashByMe.
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get dashByMe;
+
+  /// No description provided for @dashNoScans.
+  ///
+  /// In en, this message translates to:
+  /// **'No scans yet.'**
+  String get dashNoScans;
+
+  /// No description provided for @dashLastResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Last result on this phone'**
+  String get dashLastResult;
+
+  /// No description provided for @dashOpenScanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Open scanner'**
+  String get dashOpenScanner;
 }
 
 class _AppLocalizationsDelegate

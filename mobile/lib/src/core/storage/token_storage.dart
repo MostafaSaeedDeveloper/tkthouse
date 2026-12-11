@@ -9,13 +9,16 @@ abstract class TokenStorage {
 }
 
 class SecureTokenStorage implements TokenStorage {
-  SecureTokenStorage([FlutterSecureStorage? storage])
+  /// [key] separates the customer's token from the event-staff scanner token (`tkt.staff_token`): the two never mix.
+  SecureTokenStorage([FlutterSecureStorage? storage, this._key = customerKey])
       : _storage = storage ??
             const FlutterSecureStorage(
               iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
             );
 
-  static const _key = 'tkt.api_token';
+  static const customerKey = 'tkt.api_token';
+  static const staffKey = 'tkt.staff_token';
+  final String _key;
   final FlutterSecureStorage _storage;
 
   @override

@@ -943,4 +943,192 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get open => 'Open';
+
+  @override
+  String get staffEntry => 'Event staff';
+
+  @override
+  String get staffEntrySubtitle =>
+      'Scan tickets at the door (staff accounts only)';
+
+  @override
+  String get staffSignInTitle => 'Staff scanner sign-in';
+
+  @override
+  String get staffSignInHint =>
+      'Use your TKT House staff account. Only accounts an administrator has given scanner access can sign in.';
+
+  @override
+  String get staffLoginField => 'Username or e-mail';
+
+  @override
+  String get staffPasswordField => 'Password';
+
+  @override
+  String get staffNotPermitted =>
+      'This account does not have scanner access. Ask an administrator.';
+
+  @override
+  String get staffSignOut => 'Sign out of scanner';
+
+  @override
+  String get staffChooseEvent => 'Choose an event';
+
+  @override
+  String get staffNoEvents =>
+      'No events are open for scanning on your account. Ask an administrator.';
+
+  @override
+  String staffSignedInAs(String name) {
+    return 'Signed in as $name';
+  }
+
+  @override
+  String get staffSessionExpired =>
+      'Your scanner session ended. Please sign in again.';
+
+  @override
+  String get staffOfflineBanner =>
+      'Offline — not connected to TKT House. Do not admit anyone until the scanner is back online.';
+
+  @override
+  String get staffSwitchEvent => 'Switch event';
+
+  @override
+  String get staffDashboard => 'Door summary';
+
+  @override
+  String get scanResultAdmitted => 'Valid — admit';
+
+  @override
+  String get scanResultAlreadyCheckedIn => 'Already checked in — do not admit';
+
+  @override
+  String scanResultCheckedInAt(String time) {
+    return 'Checked in at $time';
+  }
+
+  @override
+  String get scanResultCanceled => 'Canceled — do not admit';
+
+  @override
+  String get scanResultRefunded => 'Refunded — do not admit';
+
+  @override
+  String get scanResultWrongEvent => 'Wrong event — do not admit';
+
+  @override
+  String scanResultWrongEventDetail(String event) {
+    return 'This ticket is for: $event';
+  }
+
+  @override
+  String get scanResultInvalid => 'Invalid QR — no ticket found';
+
+  @override
+  String get scanResultOffline =>
+      'Offline — no answer from TKT House. Do not admit.';
+
+  @override
+  String get scanResultTimeout =>
+      'No answer in time — do not admit yet. Scan again: if it then says “Already checked in” a moment ago, the first scan went through.';
+
+  @override
+  String get scanResultSessionExpired =>
+      'Scanner session ended — sign in again';
+
+  @override
+  String get scanResultEventNotPermitted => 'You may not scan for this event';
+
+  @override
+  String scanResultRateLimited(int seconds) {
+    return 'Too many lookups — wait $seconds seconds';
+  }
+
+  @override
+  String get scanResultDisabled =>
+      'The app scanner is switched off. Use the website scanner.';
+
+  @override
+  String get scanResultError =>
+      'Something went wrong — do not admit. Scan again.';
+
+  @override
+  String get scanHolder => 'Holder';
+
+  @override
+  String get scanTicketType => 'Type';
+
+  @override
+  String get scanTicketNumber => 'Ticket';
+
+  @override
+  String get scanContinue => 'Continue scanning';
+
+  @override
+  String get scanManualEntry => 'Enter ticket number';
+
+  @override
+  String get scanManualHint => 'Ticket number or code';
+
+  @override
+  String get scanCheck => 'Check ticket';
+
+  @override
+  String get scanTorch => 'Flashlight';
+
+  @override
+  String get scanSwitchCamera => 'Switch camera';
+
+  @override
+  String get scanCameraDenied =>
+      'Camera access is off. Allow camera access for TKT House in your phone\'s Settings, or enter ticket numbers by hand.';
+
+  @override
+  String get scanCameraUnavailable =>
+      'The camera could not start on this device. You can enter ticket numbers by hand.';
+
+  @override
+  String get scanAimHint => 'Point the camera at the ticket QR code';
+
+  @override
+  String get scanChecking => 'Checking with TKT House…';
+
+  @override
+  String get dashCheckedIn => 'Checked in';
+
+  @override
+  String get dashRemaining => 'Not yet in';
+
+  @override
+  String get dashRejected => 'Rejected scans';
+
+  @override
+  String get dashCanceled => 'Canceled';
+
+  @override
+  String get dashRefunded => 'Refunded';
+
+  @override
+  String get dashRecent => 'Recent scans';
+
+  @override
+  String get dashLoadMore => 'Load more';
+
+  @override
+  String dashUpdatedAt(String time) {
+    return 'Counted by the server at $time';
+  }
+
+  @override
+  String get dashByMe => 'you';
+
+  @override
+  String get dashNoScans => 'No scans yet.';
+
+  @override
+  String get dashLastResult => 'Last result on this phone';
+
+  @override
+  String get dashOpenScanner => 'Open scanner';
 }

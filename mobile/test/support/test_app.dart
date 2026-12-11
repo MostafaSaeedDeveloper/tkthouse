@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tkthouse_mobile/src/app.dart';
@@ -26,6 +27,7 @@ Future<ProviderContainer> pumpTktApp(
   Size size = const Size(390, 844),
   CheckoutDraftStore? draftStore,
   PaymentBrowser? browser,
+  List<Override> extraOverrides = const [],
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
@@ -38,6 +40,7 @@ Future<ProviderContainer> pumpTktApp(
       tokenStorageProvider.overrideWithValue(storage),
       checkoutDraftStoreProvider.overrideWithValue(draftStore ?? MemoryCheckoutDraftStore()),
       paymentBrowserProvider.overrideWithValue(browser ?? FakePaymentBrowser()),
+      ...extraOverrides,
       apiClientProvider.overrideWith((ref) {
         final client = ApiClient(
           baseUrl: testConfig.apiBaseUrl,

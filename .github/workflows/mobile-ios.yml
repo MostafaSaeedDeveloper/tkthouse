@@ -149,6 +149,12 @@ jobs:
           flutter drive -d "${{ steps.sim.outputs.udid }}" --dart-define-from-file=config/demo.json \
             --driver=test_driver/integration_test.dart --target=integration_test/demo_tour_test.dart
 
+      - name: Staff scanner on the simulator (native camera view; the simulator has no camera, so it must explain that)
+        run: |
+          xcrun simctl privacy "${{ steps.sim.outputs.udid }}" grant camera com.tkthouse.app || true
+          flutter drive -d "${{ steps.sim.outputs.udid }}" --dart-define-from-file=config/demo.json \
+            --driver=test_driver/integration_test.dart --target=integration_test/staff_scanner_device_test.dart
+
       - name: Tour evidence (screenshots)
         if: always()
         uses: actions/upload-artifact@v4

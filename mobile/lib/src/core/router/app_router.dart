@@ -22,6 +22,9 @@ import '../../features/checkout/presentation/payment_screen.dart';
 import '../../features/notifications/notification_settings_screen.dart';
 import '../../features/placeholders/coming_soon_screen.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/staff/presentation/staff_dashboard_screen.dart';
+import '../../features/staff/presentation/staff_home_screen.dart';
+import '../../features/staff/presentation/staff_scanner_screen.dart';
 import 'app_shell.dart';
 
 abstract final class Routes {
@@ -44,6 +47,15 @@ abstract final class Routes {
   static String pay(String orderNumber) => '/pay/${Uri.encodeComponent(orderNumber)}';
   static const notifications = '/notifications';
   static const profile = '/account/profile';
+  /// Event-staff scanner (sign-in and event choice). Not reachable by deep link.
+  static const staff = '/staff';
+  static String staffScan(int eventId) => '/staff/events/$eventId/scan';
+  static String staffDashboard(int eventId) => '/staff/events/$eventId';
+}
+
+/// GoRouter `extra` from the scanner to its dashboard.
+class FromScanner {
+  const FromScanner();
 }
 
 /// Passed as GoRouter `extra` by in-app buttons that should open the payment page immediately.
@@ -185,6 +197,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => PaymentScreen(orderNumber: s.pathParameters['number']!, start: s.extra is StartPayment),
       ),
       GoRoute(path: Routes.notifications, builder: (_, _) => const NotificationSettingsScreen()),
+      // Event staff. Separate session and token from the customer's; every right is checked by the server.
+      GoRoute(
+        path: Routes.staff,
+        builder: (_, _) => const StaffHomeScreen(),
+        routes: [
+          GoRoute(
+            path: 'events/:id',
+            builder: (_, s) => StaffDashboardScreen(eventId: int.tryParse(s.pathParameters['id']!) ?? -1, fromScanner: s.extra is FromScanner),
+            routes: [GoRoute(path: 'scan', builder: (_, s) => StaffScannerScreen(eventId: int.tryParse(s.pathParameters['id']!) ?? -1))],
+          ),
+        ],
+      ),
     ],
     errorBuilder: (context, state) => const ComingSoonScreen.notFound(),
   );
