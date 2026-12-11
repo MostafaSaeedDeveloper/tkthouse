@@ -13,6 +13,8 @@
                 <h1 class="tkt-h2">Get your ticket</h1>
                 @if($state === 'invalid')
                     <p>This download link has expired, was used too many times, or the ticket is no longer valid.</p>
+                @elseif($state === 'paused')
+                    <p>Ticket downloads by link are temporarily unavailable. Your ticket is still valid. Sign in to your account to download it, or contact support.</p>
                 @elseif($state === 'legacy')
                     <p>For your security, ticket download links now expire and are sent only to the e-mail address on the booking.</p>
                 @elseif($state === 'sent')

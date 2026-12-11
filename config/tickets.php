@@ -16,4 +16,11 @@ return [
     // S1 — the scanner refuses a ticket that HAS a secure payload when it is presented by its (guessable) number.
     // Tickets without a secure payload (everything issued before the switch) scan exactly as before.
     'scanner_require_secure_payload' => (bool) env('TICKET_SCANNER_STRICT', false),
+
+    // S2 emergency switch. false = anonymous grant downloads show "temporarily unavailable"; owners (signed in) and
+    // admins keep access. Turning it off never re-opens number-based downloads. Default: on.
+    'grant_downloads_enabled' => (bool) env('TICKET_GRANT_DOWNLOADS_ENABLED', true),
+
+    // How recovery e-mails are sent: "after_response" (default; no queue worker needed) or "queue".
+    'access_mail_delivery' => env('TICKET_ACCESS_MAIL_DELIVERY', 'after_response'),
 ];
