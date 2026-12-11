@@ -178,12 +178,12 @@ class TicketAccessSecurityTest extends TestCase
 
         $this->post(route('front.tickets.access.ticket', ['ticketNumber' => $ticket->ticket_number]))->assertOk()->assertSee('data-ticket-access="sent"', false);
 
-        Mail::assertQueued(TicketAccessLinksMail::class, 2);
-        Mail::assertQueued(TicketAccessLinksMail::class, fn ($m) => $m->hasTo($ticket->holder_email));
-        Mail::assertQueued(TicketAccessLinksMail::class, fn ($m) => $m->hasTo($buyer));
+        Mail::assertSent(TicketAccessLinksMail::class, 2);
+        Mail::assertSent(TicketAccessLinksMail::class, fn ($m) => $m->hasTo($ticket->holder_email));
+        Mail::assertSent(TicketAccessLinksMail::class, fn ($m) => $m->hasTo($buyer));
 
         // The mailed link works and is a grant, not a number.
-        $mail = Mail::queued(TicketAccessLinksMail::class)->first();
+        $mail = Mail::sent(TicketAccessLinksMail::class)->first();
         $this->assertCount(1, $mail->links);
         $this->assertStringContainsString('/tickets/download/', $mail->links[0]['url']);
         $this->get($mail->links[0]['url'])->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -198,14 +198,14 @@ class TicketAccessSecurityTest extends TestCase
         $this->assertSame(strip_tags((string) $unknown->getContent()) !== '', true);
         $unknown->assertSee('data-ticket-access="sent"', false);
         $known->assertSee('data-ticket-access="sent"', false);
-        Mail::assertQueued(TicketAccessLinksMail::class, 2); // only the real ticket's two addresses
+        Mail::assertSent(TicketAccessLinksMail::class, 2); // only the real ticket's two addresses
 
         // Per-ticket daily limit: 3 sends, then silently nothing (same page).
         $this->post(route('front.tickets.access.ticket', ['ticketNumber' => $ticket->ticket_number]))->assertOk();
         $this->post(route('front.tickets.access.ticket', ['ticketNumber' => $ticket->ticket_number]))->assertOk();
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.9'])
             ->post(route('front.tickets.access.ticket', ['ticketNumber' => $ticket->ticket_number]))->assertOk()->assertSee('data-ticket-access="sent"', false);
-        Mail::assertQueued(TicketAccessLinksMail::class, 6);
+        Mail::assertSent(TicketAccessLinksMail::class, 6);
     }
 
     public function test_s2_recovery_by_email_sends_only_to_that_address_and_only_its_tickets(): void
@@ -217,8 +217,8 @@ class TicketAccessSecurityTest extends TestCase
         $this->post(route('front.tickets.access.email'), ['email' => strtoupper($mine->holder_email)])->assertOk()->assertSee('data-ticket-access="sent"', false);
         $this->post(route('front.tickets.access.email'), ['email' => 'nobody@example.test'])->assertOk()->assertSee('data-ticket-access="sent"', false);
 
-        Mail::assertQueued(TicketAccessLinksMail::class, 1);
-        $mail = Mail::queued(TicketAccessLinksMail::class)->first();
+        Mail::assertSent(TicketAccessLinksMail::class, 1);
+        $mail = Mail::sent(TicketAccessLinksMail::class)->first();
         $this->assertTrue($mail->hasTo($mine->holder_email));
         $this->assertSame([$mine->ticket_number], array_column($mail->links, 'number'));
     }
@@ -277,6 +277,34 @@ class TicketAccessSecurityTest extends TestCase
 
         [, $otherToken] = $this->customerWithToken();
         $this->assertContains($this->bearer($otherToken)->get('/api/v1/me/tickets/'.$issued->uuid.'/pdf')->status(), [403, 404]);
+    }
+
+    public function test_s2_emergency_switch_pauses_grant_downloads_without_reopening_number_links(): void
+    {
+        $owner = $this->customer();
+        $issued = $this->issue($owner);
+        [, $token] = app(TicketAccess::class)->issue($this->dashboard($issued), 'checkout');
+
+        config(['tickets.grant_downloads_enabled' => false]);
+        $paused = $this->get('/tickets/download/'.$token)->assertStatus(503);
+        $this->assertNotSame('application/pdf', $paused->headers->get('Content-Type'));
+        $paused->assertSee('data-ticket-access="paused"', false);
+        $this->assertNotSame('application/pdf', $this->get('/t/'.$issued->ticket_number)->headers->get('Content-Type'));
+        $this->actingAs($owner)->get(route('front.tickets.download', $issued))->assertOk(); // the owner still downloads
+        $this->assertSame(0, TicketDownloadGrant::query()->value('uses'), 'a paused request does not use up the grant');
+
+        auth()->logout();
+        config(['tickets.grant_downloads_enabled' => true]);
+        $this->assertSame('application/pdf', $this->get('/tickets/download/'.$token)->assertOk()->headers->get('Content-Type'));
+    }
+
+    public function test_s2_recovery_mail_can_use_the_queue_when_configured(): void
+    {
+        $issued = $this->issue();
+        config(['tickets.access_mail_delivery' => 'queue']);
+
+        $this->post('/tickets/access/'.$issued->ticket_number)->assertOk();
+        Mail::assertQueued(TicketAccessLinksMail::class);
     }
 
     public function test_s2_revoke_command(): void

@@ -35,6 +35,12 @@ class TicketAccessController extends Controller
 
     public function download(string $token)
     {
+        // Emergency switch (TICKET_GRANT_DOWNLOADS_ENABLED=false): anonymous downloads pause; signed-in owners and admins
+        // keep access. It never brings back number-based downloads. The grant is not consumed while paused.
+        if (! config('tickets.grant_downloads_enabled', true)) {
+            return $this->page(['state' => 'paused'], 503);
+        }
+
         $ticket = $this->access->redeem($token);
         if (! $ticket) {
             return $this->page(['state' => 'invalid'], 410);
@@ -64,7 +70,7 @@ class TicketAccessController extends Controller
             $ticket = $this->downloadable(Ticket::query()->where('ticket_number', $ticketNumber))->first();
             if ($ticket) {
                 foreach ($this->addressesOnFile($ticket) as $email) {
-                    Mail::to($email)->queue(new TicketAccessLinksMail($this->links(collect([$ticket]))));
+                    $this->deliver($email, new TicketAccessLinksMail($this->links(collect([$ticket]))));
                 }
             }
         }
@@ -84,11 +90,26 @@ class TicketAccessController extends Controller
                 ->latest('id')->limit(30)->get();
 
             if ($tickets->isNotEmpty()) {
-                Mail::to($email)->queue(new TicketAccessLinksMail($this->links($tickets)));
+                $this->deliver($email, new TicketAccessLinksMail($this->links($tickets)));
             }
         }
 
         return $this->page(['state' => 'sent']);
+    }
+
+    /**
+     * Sends the links mail. By default right after the response is sent (no queue worker needed, and the reply takes
+     * the same time whether or not tickets were found); TICKET_ACCESS_MAIL_DELIVERY=queue uses the queue instead.
+     */
+    private function deliver(string $email, TicketAccessLinksMail $mail): void
+    {
+        if (config('tickets.access_mail_delivery') === 'queue') {
+            Mail::to($email)->queue($mail);
+
+            return;
+        }
+
+        \Illuminate\Support\defer(fn () => Mail::to($email)->send($mail));
     }
 
     /** Tickets that may still be downloaded: not canceled/refunded, not deleted, event not long over. */
