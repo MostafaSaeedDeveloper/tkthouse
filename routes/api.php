@@ -14,7 +14,10 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\OrderPaymentController;
 use App\Http\Controllers\Api\V1\TicketController;
+use App\Http\Controllers\Api\V1\Staff\StaffAuthController;
+use App\Http\Controllers\Api\V1\Staff\StaffScannerController;
 use App\Http\Middleware\EnsureApiCustomer;
+use App\Http\Middleware\EnsureApiStaffScanner;
 use App\Http\Middleware\EnsureMobileCheckoutEnabled;
 use App\Http\Middleware\OptionalApiCustomer;
 use Illuminate\Support\Facades\Route;
@@ -93,6 +96,20 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // ---------------------------------------------------------------- booking & checkout (Phase 2, feature-flagged)
+    // ---- Staff scanner (off unless MOBILE_STAFF_SCANNER_ENABLED). Staff tokens carry only the "staff-scanner" ability;
+    // every request re-checks the account and its scanner permission (EnsureApiStaffScanner). Admission is decided by
+    // App\Services\Tickets\TicketCheckIn, the website scanner's engine.
+    Route::prefix('staff')->name('staff.')->group(function () {
+        Route::post('auth/login', [StaffAuthController::class, 'login'])->middleware('throttle:10,1,api-staff-login')->name('auth.login');
+
+        Route::middleware(['auth:sanctum', EnsureApiStaffScanner::class])->group(function () {
+            Route::post('auth/logout', [StaffAuthController::class, 'logout'])->name('auth.logout');
+            Route::get('me', [StaffScannerController::class, 'me'])->middleware('throttle:60,1,api-staff')->name('me');
+            Route::get('events/{event:id}/summary', [StaffScannerController::class, 'summary'])->whereNumber('event')->middleware('throttle:60,1,api-staff')->name('events.summary');
+            Route::post('events/{event:id}/scan', [StaffScannerController::class, 'scan'])->whereNumber('event')->middleware('throttle:240,1,api-staff-scan')->name('events.scan');
+        });
+    });
+
     Route::middleware(EnsureMobileCheckoutEnabled::class)->group(function () {
         // Guests and customers: pricing and the buyer/e-mail verification step.
         Route::middleware(OptionalApiCustomer::class)->group(function () {

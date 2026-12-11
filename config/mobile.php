@@ -28,4 +28,15 @@ return [
         // How long an Idempotency-Key keeps answering with the order it created.
         'idempotency_ttl_hours' => 48,
     ],
+
+    /*
+    | Staff scanner in the app (/api/v1/staff/*). OFF unless explicitly enabled. It depends on the scanner engine from the
+    | separately approved security hotfix (App\Services\Tickets\TicketCheckIn): enable it only after that hotfix is
+    | deployed. The website scanner is never affected.
+    */
+    'staff_scanner' => [
+        'enabled' => (bool) env('MOBILE_STAFF_SCANNER_ENABLED', false),
+        // A staff token lasts one shift; the app asks staff to sign in again after this.
+        'token_ttl_hours' => (int) env('MOBILE_STAFF_TOKEN_TTL_HOURS', 12),
+    ],
 ];
