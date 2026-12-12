@@ -114,7 +114,7 @@ class FawaterakV3Client
         }
 
         $intent = data_get($json, 'data.intent_key');
-        if (! is_string($intent) || ! preg_match('/^[0-9a-fA-F-]{16,64}$/', $intent)) {
+        if (! is_string($intent) || ! preg_match('/^[A-Za-z0-9_-]{8,120}$/', $intent)) {
             Log::error('Fawaterk v3 createTransaction answered without a usable intent_key.', $this->responseShape($json));
             throw new FawaterakV3Exception('Fawaterk did not return a valid intent_key, so the payment cannot be verified later.');
         }
