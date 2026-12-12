@@ -5,8 +5,8 @@
     $refunded = $ticket->isRefundCanceled();
     $att = app(\App\Services\ScannerAttendance::class)->summary($ticket);
     $statusClass = $refunded ? 'refunded' : ($att['state'] === 'canceled' ? 'canceled' : $att['state']);
-    $statusLabel = $refunded ? 'Refunded / Canceled' : __('scanner.state.'.$att['state']);
-    $fmt = fn ($d) => $d?->format('j M Y, g:i A');
+    $statusLabel = __('scanner.state.'.$att['state']);
+    $fmt = fn ($d) => \App\Services\ScannerAttendance::display($d);
   @endphp
 
   <div class="sc-result {{ $refunded ? 'sc-result--refunded' : '' }}">
@@ -21,7 +21,7 @@
       </div>
     @endif
     <div class="sc-result-header">
-      <div class="sc-result-title">{{ $refunded ? 'Entry Denied' : 'Ticket Found' }}</div>
+      <div class="sc-result-title">{{ $att['state'] === 'canceled' ? __('scanner.state.canceled') : 'Ticket Found' }}</div>
       <span class="sc-status {{ $statusClass }}">
         @if($att['state'] === 'inside')
           <i class="fa fa-circle-check"></i>
@@ -62,19 +62,37 @@
         <span class="sc-info-label">Order #</span>
         <span class="sc-info-val">{{ $ticket->order?->order_number ?? '-' }}</span>
       </div>
+      <div class="sc-info-row">
+        <span class="sc-info-label">{{ __('scanner.validity') }}</span>
+        <span class="sc-info-val" style="color:var({{ $att['valid'] ? '--green' : '--red' }});">{{ $att['valid'] ? __('scanner.valid') : __('scanner.invalid') }}</span>
+      </div>
       @if($att['last_check_in'])
         <div class="sc-info-row">
           <span class="sc-info-label">{{ __('scanner.last_check_in') }}</span>
           <span class="sc-info-val" style="color:var(--green);"><bdi dir="ltr">{{ $fmt($att['last_check_in']) }}</bdi></span>
         </div>
       @endif
-      @if($att['last_check_out'])
+      @if(! is_null($att['total_check_ins']) && $att['total_check_ins'] > 0)
         <div class="sc-info-row">
-          <span class="sc-info-label">{{ __('scanner.last_check_out') }}</span>
-          <span class="sc-info-val" style="color:var(--amber);"><bdi dir="ltr">{{ $fmt($att['last_check_out']) }}</bdi></span>
+          <span class="sc-info-label">{{ __('scanner.total_check_ins') }}</span>
+          <span class="sc-info-val">{{ $att['total_check_ins'] }}</span>
+        </div>
+      @endif
+      @if($att['last_reset'])
+        <div class="sc-info-row">
+          <span class="sc-info-label">{{ __('scanner.last_reset') }}</span>
+          <span class="sc-info-val" style="color:var(--amber);"><bdi dir="ltr">{{ $fmt($att['last_reset']) }}</bdi></span>
         </div>
       @endif
     </div>
+
+    @if($att['state'] === 'inside' && $att['last_check_in'])
+      <div class="sc-prev-checkin" data-previous-check-in>
+        <span>{{ __('scanner.previous_check_in') }}</span>
+        <strong><bdi dir="ltr">{{ $fmt($att['last_check_in']) }}</bdi></strong>
+        @if($att['last_check_in_by'])<small>{{ __('scanner.check_in_by') }} {{ $att['last_check_in_by'] }}</small>@endif
+      </div>
+    @endif
 
     <details class="sc-history" open data-entry-history>
       <summary>{{ __('scanner.entry_history') }}</summary>
@@ -85,7 +103,7 @@
           @foreach($att['history'] as $h)
             <li>
               <span><bdi dir="ltr">{{ $fmt($h['at']) }}</bdi></span>
-              <span class="{{ $h['action'] === 'check_in' ? 'sc-h-in' : 'sc-h-out' }}">{{ __('scanner.'.$h['action']) }}</span>
+              <span class="{{ ['check_in' => 'sc-h-in', 'reset' => 'sc-h-out'][$h['action']] ?? 'sc-h-na' }}">{{ __('scanner.'.$h['action']) }}</span>
               <span>{{ $h['staff'] ?: '—' }}@if($h['event']) · {{ $h['event'] }}@endif</span>
             </li>
           @endforeach
@@ -102,9 +120,19 @@
         </form>
       @endif
       @if($att['can_check_out'])
-        <form method="POST" action="{{ route('admin.tickets.scanner.check-out', $ticket) }}" style="display:contents;" onsubmit="return confirm(@js(__('scanner.check_out_confirm')));">
+        <form method="POST" action="{{ route('admin.tickets.scanner.check-out', $ticket) }}" style="display:contents;" data-reset-form>
           @csrf
-          <button class="sc-act-btn sc-act-checkout" type="submit" data-check-out><i class="fa fa-right-from-bracket"></i> {{ __('scanner.check_out_button') }}</button>
+          <button class="sc-act-btn sc-act-checkout" type="button" data-check-out data-reset-open><i class="fa fa-right-from-bracket"></i> {{ __('scanner.check_out_button') }}</button>
+          <div class="sc-modal" data-reset-modal hidden role="dialog" aria-modal="true" aria-labelledby="sc-reset-title">
+            <div class="sc-modal-card">
+              <h3 id="sc-reset-title">{{ __('scanner.confirm_title') }}</h3>
+              <p>{{ __('scanner.confirm_text') }}</p>
+              <div class="sc-modal-actions">
+                <button type="button" class="sc-act-btn sc-act-view" data-reset-cancel>{{ __('scanner.confirm_cancel') }}</button>
+                <button type="submit" class="sc-act-btn sc-act-checkout" data-reset-confirm>{{ __('scanner.confirm_ok') }}</button>
+              </div>
+            </div>
+          </div>
         </form>
       @endif
     </div>
