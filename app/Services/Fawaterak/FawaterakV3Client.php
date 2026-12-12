@@ -115,6 +115,7 @@ class FawaterakV3Client
 
         $intent = data_get($json, 'data.intent_key');
         if (! is_string($intent) || ! preg_match('/^[0-9a-fA-F-]{16,64}$/', $intent)) {
+            Log::error('Fawaterk v3 createTransaction answered without a usable intent_key.', $this->responseShape($json));
             throw new FawaterakV3Exception('Fawaterk did not return a valid intent_key, so the payment cannot be verified later.');
         }
 
@@ -127,6 +128,7 @@ class FawaterakV3Client
             }
         }
         if ($url === null) {
+            Log::error('Fawaterk v3 createTransaction answered without a usable URL.', $this->responseShape($json));
             throw new FawaterakV3Exception('Fawaterk did not return a usable checkout URL.');
         }
 
@@ -176,6 +178,35 @@ class FawaterakV3Client
     public function refundIndex(FawaterakV3Credentials $c, int $page = 1): array
     {
         return $this->send($c, 'POST', '/api/v3/refund/index'.($page > 1 ? '?page='.$page : ''), [], idempotent: true);
+    }
+
+    /**
+     * Structure of an unexpected answer, for diagnosis: key names, value types and a character-class outline of intent_key only.
+     * No values are logged (payment_data can carry references, QR payloads or phone numbers).
+     */
+    private function responseShape(array $json): array
+    {
+        $types = fn ($v) => is_array($v) ? array_map(fn ($x) => get_debug_type($x), $v) : get_debug_type($v);
+        $outline = function ($v): ?string {
+            if (is_int($v) || is_float($v)) {
+                return 'number('.strlen((string) $v).')';
+            }
+            if (! is_string($v)) {
+                return $v === null ? null : get_debug_type($v);
+            }
+
+            return strlen($v).':'.preg_replace(['/[0-9]/', '/[a-f]/', '/[g-z]/', '/[A-F]/', '/[G-Z]/'], ['9', 'h', 'a', 'H', 'A'], mb_substr($v, 0, 64));
+        };
+        $data = $json['data'] ?? null;
+
+        return [
+            'status' => is_scalar($json['status'] ?? null) ? (string) $json['status'] : get_debug_type($json['status'] ?? null),
+            'message' => is_string($json['message'] ?? null) ? mb_substr($json['message'], 0, 200) : null,
+            'top_keys' => $types($json),
+            'data_keys' => is_array($data) ? $types($data) : get_debug_type($data),
+            'payment_data_keys' => is_array($data['payment_data'] ?? null) ? $types($data['payment_data']) : get_debug_type($data['payment_data'] ?? null),
+            'intent_key_outline' => $outline(data_get($json, 'data.intent_key')),
+        ];
     }
 
     // ------------------------------------------------------------------ transport
