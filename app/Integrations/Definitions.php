@@ -40,9 +40,12 @@ final class Definitions
             'fawaterak' => [
                 'label' => 'Fawaterak', 'icon' => 'fa-file-invoice-dollar', 'kind' => 'payment',
                 'fields' => [
-                    ['name' => 'api_key', 'label' => 'API key (Bearer token)', 'secret' => true, 'required' => true],
+                    ['name' => 'api_key', 'label' => 'API key (v2 Bearer token; also signs v3 webhooks)', 'secret' => true, 'required' => true],
                     ['name' => 'vendor_key', 'label' => 'Vendor key (webhook hash verification)', 'secret' => true],
-                    ['name' => 'api_url', 'label' => 'API base URL', 'secret' => false, 'default' => 'https://app.fawaterk.com/api/v2'],
+                    ['name' => 'api_version', 'label' => 'API version for NEW payments (v2 or v3)', 'secret' => false, 'default' => 'v2', 'hint' => 'Existing payments always keep the version they were opened with. Switch to v3 only after the v3 credentials below pass the connection test.'],
+                    ['name' => 'client_id', 'label' => 'v3 OAuth client ID', 'secret' => false, 'hint' => 'Fawaterk dashboard → Integrations → OAuth client credentials.'],
+                    ['name' => 'client_secret', 'label' => 'v3 OAuth client secret', 'secret' => true],
+                    ['name' => 'api_url', 'label' => 'API base URL', 'secret' => false, 'default' => 'https://app.fawaterk.com/api/v2', 'hint' => 'v2 base URL. For v3 only the host is used (https://app.fawaterk.com, or https://staging.fawaterk.com for the sandbox).'],
                     ['name' => 'provider_card', 'label' => 'Card provider key', 'secret' => false],
                     ['name' => 'provider_wallet', 'label' => 'Wallet provider key', 'secret' => false],
                     ['name' => 'provider_apple_pay', 'label' => 'Apple Pay provider key', 'secret' => false],

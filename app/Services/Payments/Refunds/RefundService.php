@@ -41,7 +41,7 @@ class RefundService
 
         $gateway = $this->gateways->for((string) $attempt->provider);
         if (! $gateway) {
-            // e.g. Fawaterak: no refund-creation API is documented, so the refund is carried out outside the system and recorded here.
+            // A provider with no refund API at all: the refund is carried out outside the system and recorded here.
             return new RefundCapability(RefundCapability::MANUAL, ucfirst((string) $attempt->provider).' has no documented refund API: the refund is done in the provider portal and recorded here (manual / external).');
         }
 

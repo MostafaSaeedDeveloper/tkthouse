@@ -21,6 +21,7 @@ class WebhookService
         'created_at', 'error_occured', 'order.id', 'order.merchant_order_id', 'parent_transaction', 'refunded_amount_cents',
         'invoice_id', 'invoice_key', 'invoice_status', 'payment_method', 'referenceNumber', 'amount', 'paidCurrency', 'errorMessage',
         'referenceId', 'status', 'paymentMethod', 'transactionId', 'transactionKey', 'reason', 'approvedAt',
+        'transaction_key', 'transaction_id', 'paidAmount',
     ];
 
     /** @return array{0: WebhookEvent, 1: bool} the event and whether this delivery was a duplicate */

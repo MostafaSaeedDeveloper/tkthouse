@@ -63,6 +63,29 @@ class PaymentMethodController extends Controller
     }
 
 
+    /**
+     * Fawaterk API v3: payment methods that are enabled for API integration on the merchant account (GET /api/v3/getTrPaymentmethods).
+     * Credentials are read server-side from the stored integration account and never reach the browser. v2 ids are NOT assumed valid in v3:
+     * use these ids (payment_method_id) for the account's provider_card / provider_wallet / provider_apple_pay fields, or leave a field blank
+     * to let the customer choose on Fawaterk's hosted checkout page.
+     */
+    public function fawaterakV3Methods(Request $request, \App\Services\FawaterakService $service, \App\Services\Fawaterak\FawaterakV3Client $client)
+    {
+        $account = \App\Models\IntegrationAccount::query()->where('provider', 'fawaterak')->whereNull('archived_at')->find((int) $request->query('account'));
+        if (! $account) {
+            return response()->json(['methods' => [], 'message' => 'Choose a Fawaterak merchant account.'], 422);
+        }
+        try {
+            $methods = $client->paymentMethods($service->v3Credentials($account));
+        } catch (\App\Services\Fawaterak\FawaterakV3Exception $e) {
+            return response()->json(['methods' => [], 'message' => $e->getMessage()], 502);
+        }
+
+        return response()->json(['methods' => array_map(fn ($m) => [
+            'id' => (string) $m['payment_method_id'], 'name' => $m['name_en'] ?: ($m['name_ar'] ?: 'Payment Method #'.$m['payment_method_id']), 'hosted_redirect' => $m['redirect'] === 'true',
+        ], $methods)]);
+    }
+
     public function fawaterakMethods(Request $request)
     {
         $apiKey = trim((string) $request->query('api_key', ''));

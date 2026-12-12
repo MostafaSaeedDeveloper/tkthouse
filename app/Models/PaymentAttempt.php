@@ -14,7 +14,7 @@ class PaymentAttempt extends Model
     protected $fillable = [
         'order_id', 'provider', 'method_code', 'reference', 'transaction_id', 'amount', 'currency',
         'status', 'failure_reason', 'meta', 'settled_at', 'integration_account_id', 'routing_snapshot',
-        'internal_reference', 'provider_order_id', 'provider_reference', 'paid_at', 'last_checked_at',
+        'internal_reference', 'provider_order_id', 'provider_reference', 'paid_at', 'last_checked_at', 'api_version',
     ];
 
     protected function casts(): array
@@ -34,7 +34,7 @@ class PaymentAttempt extends Model
         // Immutable attempt-to-merchant binding: once an attempt is opened with an account (or deliberately with none = legacy),
         // neither the account nor the audit snapshot can change. Money collected through it is verified with that account only.
         static::updating(function (PaymentAttempt $attempt) {
-            foreach (['integration_account_id', 'routing_snapshot'] as $field) {
+            foreach (['integration_account_id', 'routing_snapshot', 'api_version'] as $field) {
                 if ($attempt->isDirty($field) && $attempt->getOriginal($field) !== null) {
                     throw new \LogicException("Payment attempt {$field} is immutable once set.");
                 }
@@ -98,6 +98,15 @@ class PaymentAttempt extends Model
     public function order()
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * Which Fawaterk API this attempt was opened with. Attempts created before the v3 migration have no stored version and are v2
+     * by definition. The version never changes (see booted()): an attempt is always verified with the API that created it.
+     */
+    public function fawaterakApiVersion(): string
+    {
+        return $this->api_version === 'v3' ? 'v3' : 'v2';
     }
 
     public function isOpen(): bool

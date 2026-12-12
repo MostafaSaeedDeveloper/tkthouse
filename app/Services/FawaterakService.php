@@ -4,13 +4,140 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Services\Fawaterak\FawaterakV3Client;
+use App\Services\Fawaterak\FawaterakV3Credentials;
+use App\Services\Fawaterak\FawaterakV3Exception;
 use App\Support\PaymentEnvironment;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class FawaterakService
 {
+    public function __construct(private readonly ?FawaterakV3Client $v3 = null)
+    {
+    }
+
+    private function v3(): FawaterakV3Client
+    {
+        return $this->v3 ?? app(FawaterakV3Client::class);
+    }
+
+    /**
+     * API version to use for a NEW payment. Only an explicit "v3" (merchant account setting, else FAWATERAK_API_VERSION) selects v3;
+     * anything else stays on v2. Existing attempts never consult this: they carry their own api_version.
+     */
+    public function apiVersionForNewPayments(?\App\Models\IntegrationAccount $account = null): string
+    {
+        $configured = $account ? ($account->field('api_version') ?: config('services.fawaterak.api_version')) : config('services.fawaterak.api_version');
+
+        return strtolower(trim((string) $configured)) === 'v3' || $this->v2Retired() ? 'v3' : 'v2';
+    }
+
+    /** True once Fawaterk's published v2 end-of-life date has been reached: no NEW payment may rely on v2 any more. */
+    public function v2Retired(): bool
+    {
+        $date = trim((string) config('payments.fawaterak.v2_retirement_date', ''));
+        try {
+            return $date !== '' && now()->greaterThanOrEqualTo(\Illuminate\Support\Carbon::parse($date, 'Africa/Cairo')->startOfDay());
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public function v3Credentials(?\App\Models\IntegrationAccount $account = null): FawaterakV3Credentials
+    {
+        return FawaterakV3Credentials::forAccount($account);
+    }
+
+    /**
+     * v3: opens a payment (createTransaction) and returns the same shape as the v2 path, plus api_version = 'v3'.
+     * transaction_id is the intent_key: Fawaterk v3 creates no numeric transaction until the customer pays, so the intent_key is the only
+     * stable identifier of this attempt (it is also what the webhook calls transaction_key and what getTransactionData is queried with).
+     */
+    public function createCheckoutDataV3(Order $order, \App\Models\PaymentAttempt $attempt, ?\App\Models\IntegrationAccount $account, PaymentMethod $method): array
+    {
+        PaymentEnvironment::assertLiveGatewaysAllowed('fawaterak');
+
+        $creds = $this->v3Credentials($account);
+        if (! $creds->isComplete()) {
+            throw new RuntimeException('Fawaterak v3 is not configured: OAuth client ID, client secret and API URL are required.');
+        }
+
+        // Method ids: v2 ids are NOT assumed valid in v3. A stored id is used only when Fawaterk's own v3 list (getTrPaymentmethods) contains it;
+        // otherwise (or when no id is stored) the customer chooses on Fawaterk's hosted checkout (no payment_method_id), which is the documented default.
+        $providerKey = $account ? trim((string) $account->field($account->methodField($method->code))) : trim((string) ((is_array($method->config) ? $method->config : [])['provider_key'] ?? ''));
+        $methodId = (int) preg_replace('/[^0-9]/', '', $providerKey);
+        if ($methodId > 0 && ! $this->v3MethodAvailable($creds, $methodId)) {
+            Log::warning('Fawaterk v3: stored payment method id is not enabled for API integration; using hosted checkout.', ['method' => $method->code, 'payment_method_id' => $methodId]);
+            $methodId = 0;
+        }
+
+        $customer = $order->loadMissing('customer')->customer;
+        $total = round((float) $order->total_amount, 2);
+        $callback = fn (string $result) => route('front.fawaterak.callback', ['order' => $order, 'token' => $order->payment_link_token, 'result' => $result]);
+
+        $payload = [
+            'cartTotal' => $total,
+            'currency' => 'EGP',
+            'customer' => [
+                'first_name' => trim((string) ($customer->first_name ?? '')) ?: 'Customer',
+                'last_name' => trim((string) ($customer->last_name ?? '')) ?: '-',
+                'email' => trim((string) ($customer->email ?? '')) ?: 'customer@example.com',
+                'phone' => trim((string) ($customer->phone ?? '')) ?: '01000000000',
+                'address' => 'NA',
+            ],
+            'cartItems' => [['name' => 'Order #'.$order->order_number, 'price' => $total, 'quantity' => 1]],
+            // Echoed back verbatim in webhooks and in getTransactionData: lets us prove which attempt a notification belongs to.
+            'pay_load' => ['order_number' => (string) $order->order_number, 'attempt' => (string) $attempt->internal_reference],
+            'tr_number' => (string) $attempt->internal_reference,
+            'redirectionUrls' => [
+                'successUrl' => $callback('success'),
+                'failUrl' => $callback('failed'),
+                'pendingUrl' => $callback('pending'),
+                'backUrl' => $callback('back'),
+                // Per-transaction webhook: v3 payments report to this application even while v2 invoices use the dashboard default. Path ends in _json.
+                'webhookUrl' => route('front.fawaterak.webhook'),
+            ],
+            'sendEmail' => false,
+            'sendSMS' => false,
+        ];
+        if ($methodId > 0) {
+            $payload['payment_method_id'] = $methodId;
+            $payload['redirectOption'] = true; // documented: forces link mode, so every method returns a page to open
+        }
+
+        try {
+            $created = $this->v3()->createTransaction($creds, $payload);
+        } catch (FawaterakV3Exception $e) {
+            Log::error('Fawaterk v3 createTransaction failed.', ['order_id' => $order->id, 'attempt_id' => $attempt->id, 'http' => $e->httpStatus, 'error' => $e->getMessage()]);
+            throw new RuntimeException($e->getMessage());
+        }
+
+        return [
+            'url' => $created['url'],
+            'transaction_id' => $created['intent_key'],
+            'invoice_key' => '',
+            'transaction_url' => $created['url'],
+            'api_version' => 'v3',
+            'provider_payload' => ['intent_key' => $created['intent_key'], 'expires_in' => $created['expires_in'], 'data_fields' => $created['raw_keys'], 'payment_method_id' => $methodId ?: null],
+        ];
+    }
+
+    private function v3MethodAvailable(FawaterakV3Credentials $creds, int $methodId): bool
+    {
+        try {
+            $ids = Cache::remember('fawaterak:v3:methods:'.$creds->fingerprint(), 300, fn () => array_column($this->v3()->paymentMethods($creds), 'payment_method_id'));
+        } catch (\Throwable $e) {
+            Log::warning('Fawaterk v3 payment-method list unavailable.', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+
+        return in_array($methodId, $ids, true);
+    }
+
     public function createCheckoutData(Order $order, ?\App\Models\IntegrationAccount $account = null, ?PaymentMethod $paymentMethod = null): array
     {
         PaymentEnvironment::assertLiveGatewaysAllowed('fawaterak');

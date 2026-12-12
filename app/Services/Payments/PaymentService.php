@@ -135,6 +135,7 @@ class PaymentService
             'reference' => $init['reference'] ?? null,
             'transaction_id' => $init['transaction_id'] ?? null,
             'provider_order_id' => $init['provider_order_id'] ?? null,
+            'api_version' => $init['api_version'] ?? null, // set once, never changed (Fawaterk v2/v3: the attempt is always verified with the API that created it)
         ], fn ($v) => $v !== null && $v !== '') + ['meta' => array_merge($attempt->fresh()->meta ?? [], ['url' => (string) $init['url']])]);
 
         return (string) $init['url'];
@@ -258,6 +259,7 @@ class PaymentService
                 'invoice_id' => $scalar(data_get($raw, 'data.invoice_id')),
                 'paid' => $scalar(data_get($raw, 'data.paid')),
                 'paid_at' => $scalar(data_get($raw, 'data.paid_at')),
+                'status_text' => $scalar(data_get($raw, 'data.status_text')),
                 'total' => $scalar(data_get($raw, 'data.total')),
                 'currency' => $scalar(data_get($raw, 'data.currency')),
                 'data_fields' => is_array(data_get($raw, 'data')) ? implode(', ', array_slice(array_map('strval', array_keys(data_get($raw, 'data'))), 0, 40)) : null,
@@ -324,7 +326,7 @@ class PaymentService
                     'paid_at' => now(),
                     'transaction_id' => $result->transactionId,
                     'meta' => $meta,
-                ]);
+                ] + (filled($result->providerOrderId) ? ['provider_order_id' => $result->providerOrderId] : []));
             } catch (UniqueConstraintViolationException) {
                 // Lost a race: the same transaction id was just bound to another attempt.
                 throw new \App\Services\Payments\TransactionReused();
@@ -417,6 +419,12 @@ class PaymentService
             ->where('transaction_id', $result->transactionId)
             ->where('id', '!=', $attempt->id)
             ->exists();
+
+        if (! $boundElsewhere && filled($result->providerOrderId) && $attempt->provider === 'fawaterak') {
+            // Fawaterk v3: the numeric transaction id (needed for refunds) may be bound to one attempt only, too.
+            $boundElsewhere = PaymentAttempt::query()->where('provider', 'fawaterak')->where('provider_order_id', $result->providerOrderId)
+                ->where('api_version', 'v3')->where('id', '!=', $attempt->id)->exists();
+        }
 
         return $boundElsewhere ? 'transaction_reused' : null;
     }

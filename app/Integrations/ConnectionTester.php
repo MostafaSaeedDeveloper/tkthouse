@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Http;
  *  - Paymob:   authentication-token request (POST /auth/tokens) — validates the API key only.
  *  - UltraMsg: instance status (GET /{instance}/instance/status).
  *  - SMTP:     TCP connect + server greeting; with a recipient it sends one real test message.
- *  - Fawaterak: no read-only endpoint is confirmed in the project/docs, so the account is only checked for completeness and
+ *  - Fawaterak v2: no read-only endpoint is confirmed in the project/docs, so the account is only checked for completeness and
  *    stays "unverified"; real verification happens in the Stage E sandbox run. (Nothing is guessed.)
+ *  - Fawaterak v3: OAuth token request + GET /api/v3/getTrPaymentmethods (both read-only, documented). No transaction is created.
  */
 class ConnectionTester
 {
@@ -37,12 +38,47 @@ class ConnectionTester
                 'ultramsg' => $this->ultramsg($account),
                 'email' => $recipient ? $this->sendTestMail($account, $recipient) : $this->smtp($account),
                 'fake' => \App\Support\PaymentEnvironment::fakeGatewayAllowed() ? $this->result(true, true, 'Fake gateway: no external call is made.') : $this->result(false, false, 'The fake gateway is disabled in this environment.'),
-                'fawaterak' => $this->result(true, false, 'Fields are complete. Fawaterak has no confirmed read-only endpoint, so it stays "unverified" until a sandbox run (Stage E).'),
+                'fawaterak' => $this->fawaterak($account),
                 default => $this->result(false, false, 'Unsupported provider.'),
             };
         } catch (\Throwable $e) {
             return $this->result(false, false, 'Connection failed: '.$this->safe($e->getMessage(), $account));
         }
+    }
+
+    private function fawaterak(IntegrationAccount $a): array
+    {
+        $service = app(\App\Services\FawaterakService::class);
+        if ($service->apiVersionForNewPayments($a) !== 'v3') {
+            return $this->result(true, false, 'Fields are complete (API v2). Fawaterak v2 has no confirmed read-only endpoint, so it stays "unverified" until a sandbox run. v2 is retired by Fawaterk on 1 Jan 2027: plan the switch to v3.');
+        }
+        if (! PaymentEnvironment::liveGatewaysAllowed()) {
+            return $this->result(false, false, 'Live gateways are disabled in this environment (PAYMENTS_LIVE_GATEWAYS).');
+        }
+        $creds = $service->v3Credentials($a);
+        if (! $creds->isComplete()) {
+            return $this->result(false, false, 'Fawaterk v3 needs the OAuth client ID, client secret and an https fawaterk.com API URL.');
+        }
+
+        try {
+            $methods = app(\App\Services\Fawaterak\FawaterakV3Client::class)->paymentMethods($creds);
+        } catch (\App\Services\Fawaterak\FawaterakV3Exception $e) {
+            return $this->result(false, false, $this->safe($e->getMessage(), $a));
+        }
+
+        $ids = array_column($methods, 'payment_method_id');
+        $unknown = [];
+        foreach ($a->supportedMethods() as $code) {
+            $configured = trim((string) $a->field($a->methodField($code)));
+            $n = (int) preg_replace('/[^0-9]/', '', $configured);
+            if ($configured !== '' && ! in_array($n, $ids, true)) {
+                $unknown[] = $code.' = '.mb_substr($configured, 0, 20);
+            }
+        }
+
+        return $this->result(true, true, 'Authenticated with Fawaterk v3 (no payment was created). Methods enabled for API integration: '.($ids ? implode(', ', $ids) : 'none').'.'
+            .($unknown ? ' WARNING: these stored method ids are not enabled in v3 and will fall back to the hosted checkout page: '.implode('; ', $unknown).'.' : '')
+            .($a->secret('api_key') || $a->secret('vendor_key') ? '' : ' WARNING: no API key / vendor key stored: v3 webhooks cannot be signature-checked.'));
     }
 
     private function paymob(IntegrationAccount $a): array

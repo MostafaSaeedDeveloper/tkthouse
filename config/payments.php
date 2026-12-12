@@ -34,6 +34,18 @@ return [
         // sandbox run: set PAYMENTS_FAWATERAK_VERIFIED=true only after that.
         'invoice_status_path' => env('FAWATERAK_INVOICE_STATUS_PATH', 'getInvoiceData/{id}'),
         'verified' => filter_var(env('PAYMENTS_FAWATERAK_VERIFIED', false), FILTER_VALIDATE_BOOLEAN),
+        // Fawaterk API v3 (official reference: https://app.fawaterk.com/documentation, OpenAPI 3.1.0 "Fawaterak API 3.0.0").
+        // Fawaterk ends API v2 on this date (official notice in the v3 documentation: "API v2 will be deprecated on 1 Jan 2027"). From then on
+        // NEW payments are always opened through v3, whatever the version setting says. Existing v2 attempts are still checked best-effort.
+        'v2_retirement_date' => env('FAWATERAK_V2_RETIREMENT_DATE', '2027-01-01'),
+        'v3' => [
+            // Access tokens live a year (expires_in 31536000) but are cached for much less, so a revoked client stops working quickly.
+            'token_cache_seconds' => (int) env('FAWATERAK_V3_TOKEN_CACHE_SECONDS', 3600),
+            // The docs say a refund webhook is sent when a refund request is APPROVED but do not say that money has been returned.
+            // Off (default): a signed approval is recorded as evidence and staff confirm the refund. Turn on only after a sandbox run
+            // has shown that "approved" means the funds were returned.
+            'refund_approval_completes' => filter_var(env('FAWATERAK_V3_REFUND_APPROVAL_COMPLETES', false), FILTER_VALIDATE_BOOLEAN),
+        ],
         // Fawaterak publishes NO documented merchant-dashboard deep link to an invoice/transaction, so none is invented. Optionally set the
         // address of YOUR authenticated Fawaterak merchant dashboard (https only, no credentials or query) so staff can open it in one click
         // and paste the copied invoice id. Defaults to the merchant dashboard address given by the operator (https://app.fawaterk.com/); no .env change needed.
