@@ -45,13 +45,13 @@ class FawaterakService
      *
      * Existing attempts never consult this: they carry their own api_version for inquiry, webhooks and refunds.
      */
-    public function apiVersionForNewPayments(?\App\Models\IntegrationAccount $account = null): ?string
+    public function apiVersionForNewPayments(?\App\Models\IntegrationAccount $account = null, ?PaymentMethod $method = null): ?string
     {
-        return $this->newPaymentPolicy($account)['version'];
+        return $this->newPaymentPolicy($account, $method)['version'];
     }
 
     /** @return array{version: ?string, code: string, message: string} */
-    public function newPaymentPolicy(?\App\Models\IntegrationAccount $account = null): array
+    public function newPaymentPolicy(?\App\Models\IntegrationAccount $account = null, ?PaymentMethod $method = null): array
     {
         if (! config('payments.fawaterak.new_payments_enabled', true)) {
             return ['version' => null, 'code' => 'disabled', 'message' => 'New Fawaterk payments are switched off (FAWATERAK_NEW_PAYMENTS_ENABLED=false).'];
@@ -63,8 +63,10 @@ class FawaterakService
                 : ['version' => 'v2', 'code' => 'v2', 'message' => 'API v2 (retires '.config('payments.fawaterak.v2_retirement_date').' '.config('payments.fawaterak.v2_retirement_timezone', 'Africa/Cairo').').'];
         }
 
-        if (! $this->v3Credentials($account)->isComplete()) {
-            return ['version' => null, 'code' => 'v3_credentials_missing', 'message' => 'Fawaterk v3 is selected but its credentials are incomplete.'];
+        if (! $this->v3Credentials($account, $method)->isComplete()) {
+            return ['version' => null, 'code' => 'v3_credentials_missing', 'message' => $account || ! $method
+                ? 'Fawaterk v3 is selected but its credentials are incomplete.'
+                : 'Fawaterk v3 is selected but this payment method has no v3 client ID / secret of its own, and its API key is not the server\'s.'];
         }
 
         // An isolated SANDBOX account on Fawaterk's staging host may run synthetic payments before approval (that is how the evidence is produced);
@@ -88,9 +90,20 @@ class FawaterakService
         }
     }
 
-    public function v3Credentials(?\App\Models\IntegrationAccount $account = null): FawaterakV3Credentials
+    public function v3Credentials(?\App\Models\IntegrationAccount $account = null, ?PaymentMethod $method = null): FawaterakV3Credentials
     {
-        return FawaterakV3Credentials::forAccount($account);
+        return $account || ! $method ? FawaterakV3Credentials::forAccount($account) : FawaterakV3Credentials::forMethod($method);
+    }
+
+    /** The credentials that created an existing attempt: its merchant account, else its payment method, else the server's own. */
+    public function v3CredentialsForAttempt(\App\Models\PaymentAttempt $attempt): FawaterakV3Credentials
+    {
+        if ($attempt->integration_account_id) {
+            return FawaterakV3Credentials::forAccount($attempt->integrationAccount);
+        }
+        $method = PaymentMethod::query()->where('provider', 'fawaterak')->where('code', (string) $attempt->method_code)->first();
+
+        return $method ? FawaterakV3Credentials::forMethod($method) : FawaterakV3Credentials::forAccount(null);
     }
 
     /**
@@ -101,11 +114,11 @@ class FawaterakService
     public function createCheckoutDataV3(Order $order, \App\Models\PaymentAttempt $attempt, ?\App\Models\IntegrationAccount $account, PaymentMethod $method): array
     {
         PaymentEnvironment::assertLiveGatewaysAllowed('fawaterak');
-        if ($this->apiVersionForNewPayments($account) !== 'v3') {
+        if ($this->apiVersionForNewPayments($account, $method) !== 'v3') {
             throw new RuntimeException('Fawaterk v3 is not approved for new payments.');
         }
 
-        $creds = $this->v3Credentials($account);
+        $creds = $this->v3Credentials($account, $method);
         if (! $creds->isComplete()) {
             throw new RuntimeException('Fawaterak v3 is not configured: OAuth client ID, client secret and API URL are required.');
         }

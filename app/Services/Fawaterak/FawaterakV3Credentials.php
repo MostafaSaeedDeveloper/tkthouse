@@ -39,6 +39,39 @@ final class FawaterakV3Credentials
         );
     }
 
+    /**
+     * Credentials of a payment method that is NOT bound to a merchant account (Settings -> Payment Methods). Several such methods may belong to
+     * DIFFERENT Fawaterk accounts (each has its own API key), so v3 must use that method's own OAuth client:
+     *  - the method stores a v3 client id + secret            -> those, signed with the method's own API key (Fawaterk's "HASH API key")
+     *  - it stores none, and its API key is blank or the same as the server's FAWATERAK_API_KEY -> the server's .env v3 credentials
+     *  - it stores none and belongs to another account         -> incomplete: v3 is unavailable for it rather than charging the wrong account
+     */
+    public static function forMethod(\App\Models\PaymentMethod $method): self
+    {
+        $cfg = is_array($method->config) ? $method->config : [];
+        $client = trim((string) ($cfg['v3_client_id'] ?? ''));
+        $secret = '';
+        if (filled($cfg['v3_client_secret'] ?? null)) {
+            try {
+                $secret = trim(\Illuminate\Support\Facades\Crypt::decryptString((string) $cfg['v3_client_secret']));
+            } catch (\Throwable) {
+                $secret = ''; // undecryptable (APP_KEY changed): treated as missing
+            }
+        }
+        $methodKey = self::nullIfBlank($cfg['api_key'] ?? null);
+
+        if ($client !== '' || $secret !== '') {
+            return new self($client, $secret, self::normalizeBase((string) config('services.fawaterak.v3_url')), self::nullIfBlank($cfg['v3_webhook_key'] ?? null) ?? $methodKey);
+        }
+
+        $serverKey = self::nullIfBlank(config('services.fawaterak.api_key'));
+        if ($methodKey === null || ($serverKey !== null && hash_equals($serverKey, $methodKey))) {
+            return self::forAccount(null);
+        }
+
+        return new self('', '', '', null);
+    }
+
     public function isComplete(): bool
     {
         return $this->clientId !== '' && $this->clientSecret !== '' && $this->baseUrl !== '';

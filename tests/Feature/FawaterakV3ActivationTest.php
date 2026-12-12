@@ -441,7 +441,7 @@ class FawaterakV3ActivationTest extends TestCase
     private function legacyV3(): void
     {
         config(['services.fawaterak.api_version' => 'v3', 'services.fawaterak.client_id' => 'cid-ENV', 'services.fawaterak.client_secret' => 'cs-ENV',
-            'services.fawaterak.v3_url' => 'https://staging.fawaterk.com', 'services.fawaterak.api_key' => 'ENVKEY', 'payments.fawaterak.v3_approved' => true]);
+            'services.fawaterak.v3_url' => 'https://staging.fawaterk.com', 'services.fawaterak.api_key' => 'L', 'payments.fawaterak.v3_approved' => true]);
     }
 
     private function openLegacy(string $code): void
@@ -506,5 +506,90 @@ class FawaterakV3ActivationTest extends TestCase
 
         config(['services.fawaterak.client_secret' => '']);
         $this->actingAs($admin)->getJson(route('admin.payment-methods.fawaterak-v3-methods'))->assertStatus(422)->assertJsonFragment(['methods' => []]);
+    }
+
+    // ------------------------------------------------------------------ two Fawaterk accounts on the Payment Methods screen
+
+    private function secretOf(string $plain): string
+    {
+        return \Illuminate\Support\Facades\Crypt::encryptString($plain);
+    }
+
+    private function bearerOf(array $call): ?string
+    {
+        return collect($this->httpLog)->last(fn ($l) => str_ends_with($l['url'], '/api/v3/createTransaction'))['bearer'] ?? null;
+    }
+
+    public function test_each_payment_method_pays_into_its_own_fawaterk_account(): void
+    {
+        $this->legacyV3(); // server .env = account A (API key "L")
+        $this->makeMethod('fawaterak', 'fawaterak_wallet', ['api_key' => 'KEY-B', 'provider_key' => '4', 'v3_method_id' => '4', 'v3_client_id' => 'cid-B', 'v3_client_secret' => $this->secretOf('cs-B')]);
+
+        $this->openLegacy('fawaterak_card');   // account A, through the server's .env client
+        $this->assertSame('Bearer v3tok-cid-ENV', $this->bearerOf([]));
+        $this->openLegacy('fawaterak_wallet'); // account B, through its own client
+        $this->assertSame('Bearer v3tok-cid-B', $this->bearerOf([]));
+
+        // B's payment is verified with B's client and B's signing key (its API key), never A's.
+        $b = PaymentAttempt::where('method_code', 'fawaterak_wallet')->latest('id')->first();
+        $tx = $this->fawV3Pays($b);
+        $this->hook($this->fawV3Webhook($b, $tx, 'L'))->assertStatus(403);
+        $this->assertSame('initiated', $b->fresh()->status);
+        $this->hook($this->fawV3Webhook($b, $tx, 'KEY-B'))->assertOk()->assertJson(['authenticated' => true]);
+        $this->assertSame('paid', $b->fresh()->status);
+    }
+
+    public function test_a_method_of_another_account_without_its_own_v3_client_is_unavailable_never_charged_to_the_server_account(): void
+    {
+        $this->legacyV3();
+        $m = $this->makeMethod('fawaterak', 'fawaterak_wallet', ['api_key' => 'KEY-B', 'provider_key' => '4']);
+
+        $this->assertSame('v3_credentials_missing', app(FawaterakService::class)->newPaymentPolicy(null, $m)['code']);
+        $this->assertFalse(app(PaymentGatewayManager::class)->for('fawaterak')->isConfigured($m));
+        $this->assertTrue(app(PaymentGatewayManager::class)->for('fawaterak')->isConfigured(PaymentMethod::where('code', 'fawaterak_card')->first()), 'account A stays available');
+
+        $order = $this->makePendingOrder($this->customer, null, 1, 100, 'fawaterak_wallet');
+        try {
+            app(PaymentService::class)->start($order->fresh(), $m);
+            $this->fail('opened on the wrong account');
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame(0, $this->calls('createTransaction'));
+    }
+
+    public function test_the_payment_method_screen_stores_the_v3_client_encrypted_and_keeps_it_when_left_blank(): void
+    {
+        $this->legacyV3();
+        foreach (['payment-methods.view', 'payment-methods.create', 'payment-methods.update'] as $p) {
+            \Spatie\Permission\Models\Permission::findOrCreate($p, 'web');
+        }
+        $admin = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo(['payment-methods.view', 'payment-methods.create', 'payment-methods.update']));
+        $this->withoutMiddleware(\App\Http\Middleware\EnsureAdminPanelAccess::class);
+        $m = $this->makeMethod('fawaterak', 'fawaterak_wallet', ['api_key' => 'KEY-B', 'provider_key' => '4']);
+        $m->update(['name' => 'Wallet (account B)']);
+        $form = ['name' => 'Wallet (account B)', 'code' => 'fawaterak_wallet', 'provider' => 'fawaterak', 'is_active' => 1, 'fawaterak_provider_key' => '4'];
+
+        $page = $this->actingAs($admin)->get(route('admin.payment-methods.edit', $m))->assertOk();
+        $page->assertSee('v3 Client ID')->assertSee('v3 Client Secret');
+
+        // before the client is saved, loading v3 methods explains what to do
+        $this->actingAs($admin)->getJson(route('admin.payment-methods.fawaterak-v3-methods', ['method' => $m->id]))->assertStatus(422)->assertJsonFragment(['methods' => []]);
+
+        $this->actingAs($admin)->put(route('admin.payment-methods.update', $m), $form + ['fawaterak_v3_client_id' => 'cid-B', 'fawaterak_v3_client_secret' => 'cs-B'])->assertSessionHasNoErrors();
+        $raw = json_encode($m->fresh()->config);
+        $this->assertStringNotContainsString('cs-B', $raw, 'the secret is encrypted at rest');
+        $this->assertSame('cs-B', \App\Services\Fawaterak\FawaterakV3Credentials::forMethod($m->fresh())->clientSecret);
+
+        $this->actingAs($admin)->put(route('admin.payment-methods.update', $m), $form + ['fawaterak_v3_client_id' => 'cid-B', 'fawaterak_v3_client_secret' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('cs-B', \App\Services\Fawaterak\FawaterakV3Credentials::forMethod($m->fresh())->clientSecret, 'blank keeps the stored secret');
+        $this->assertSame('KEY-B', $m->fresh()->config['api_key'], 'the API key (v2 + webhook signing key) is kept');
+
+        $page = $this->actingAs($admin)->get(route('admin.payment-methods.edit', $m))->assertOk();
+        $this->assertStringNotContainsString('cs-B', $page->getContent());
+        $this->assertStringNotContainsString(\Illuminate\Support\Arr::get($m->fresh()->config, 'v3_client_secret'), $page->getContent());
+
+        // the v3 list is read with THIS method's client
+        $this->actingAs($admin)->getJson(route('admin.payment-methods.fawaterak-v3-methods', ['method' => $m->id]))->assertOk();
+        $this->assertSame('Bearer v3tok-cid-B', collect($this->httpLog)->last(fn ($l) => str_ends_with($l['url'], '/getTrPaymentmethods'))['bearer']);
     }
 }

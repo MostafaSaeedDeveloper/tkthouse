@@ -74,17 +74,20 @@ class PaymentMethodController extends Controller
         // With ?account=: that merchant account's v3 credentials. Without: the server's own v3 credentials (.env), used by payment methods that are not
         // bound to a merchant account. Either way the credentials stay on the server.
         $account = null;
+        $method = $request->filled('method') ? PaymentMethod::query()->where('provider', 'fawaterak')->find((int) $request->query('method')) : null;
         if ($request->filled('account')) {
             $account = \App\Models\IntegrationAccount::query()->where('provider', 'fawaterak')->whereNull('archived_at')->find((int) $request->query('account'));
             if (! $account) {
                 return response()->json(['methods' => [], 'message' => 'Choose a Fawaterak merchant account.'], 422);
             }
         }
-        $creds = $service->v3Credentials($account);
+        $creds = $service->v3Credentials($account, $method);
         if (! $creds->isComplete()) {
-            return response()->json(['methods' => [], 'message' => $account
-                ? 'This merchant account has no complete v3 OAuth credentials.'
-                : 'Fawaterk v3 credentials are not set on the server (FAWATERAK_CLIENT_ID, FAWATERAK_CLIENT_SECRET, FAWATERAK_V3_URL).'], 422);
+            return response()->json(['methods' => [], 'message' => match (true) {
+                $account !== null => 'This merchant account has no complete v3 OAuth credentials.',
+                $method !== null => 'Enter this method\'s v3 Client ID and Client Secret, press Save, then load the v3 methods.',
+                default => 'Fawaterk v3 credentials are not set on the server (FAWATERAK_CLIENT_ID, FAWATERAK_CLIENT_SECRET, FAWATERAK_V3_URL).',
+            }], 422);
         }
         try {
             $methods = $client->paymentMethods($creds);
@@ -211,6 +214,9 @@ class PaymentMethodController extends Controller
             'fawaterak_provider_key' => ['nullable', 'string', 'max:120'],
             // Fawaterk API v3 payment_method_id (from GET /api/v3/getTrPaymentmethods). Separate from the v2 key above, which is never reused for v3.
             'fawaterak_v3_method_id' => ['nullable', 'regex:/^[0-9]{1,10}$/'],
+            // Fawaterk API v3 OAuth client of THIS method's Fawaterk account (dashboard -> Integrations -> OAuth client credentials).
+            'fawaterak_v3_client_id' => ['nullable', 'string', 'max:191'],
+            'fawaterak_v3_client_secret' => ['nullable', 'string', 'max:500'],
         ]);
 
         // A blank secret keeps the stored one (secrets are never sent back to the browser).
@@ -227,6 +233,11 @@ class PaymentMethodController extends Controller
                 'api_key' => (string) (filled($validated['fawaterak_api_key'] ?? null) ? $validated['fawaterak_api_key'] : ($old['api_key'] ?? '')),
                 'provider_key' => (string) ($validated['fawaterak_provider_key'] ?? ''),
                 'v3_method_id' => (string) ($validated['fawaterak_v3_method_id'] ?? ''),
+                'v3_client_id' => trim((string) ($validated['fawaterak_v3_client_id'] ?? '')),
+                // Encrypted at rest; a blank field keeps the stored secret (it is never sent back to the browser).
+                'v3_client_secret' => filled($validated['fawaterak_v3_client_secret'] ?? null)
+                    ? \Illuminate\Support\Facades\Crypt::encryptString(trim((string) $validated['fawaterak_v3_client_secret']))
+                    : (string) ($old['v3_client_secret'] ?? ''),
             ];
         }
 

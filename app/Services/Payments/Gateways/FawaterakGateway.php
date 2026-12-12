@@ -51,7 +51,7 @@ class FawaterakGateway implements PaymentGateway
             if ($account->provider !== 'fawaterak') {
                 return false;
             }
-            $version = $this->fawaterak->apiVersionForNewPayments($account);
+            $version = $this->fawaterak->apiVersionForNewPayments($account, $method);
             if ($version === null) {
                 return false; // retired / not approved / switched off: unavailable, never another API
             }
@@ -64,12 +64,12 @@ class FawaterakGateway implements PaymentGateway
                 && (int) preg_replace('/[^0-9]/', '', (string) $account->field($account->methodField($method->code))) > 0;
         }
 
-        $version = $this->fawaterak->apiVersionForNewPayments();
+        $version = $this->fawaterak->apiVersionForNewPayments(null, $method);
         if ($version === null) {
-            return false;
+            return false; // includes: v3 credentials of this method's own Fawaterk account are missing
         }
         if ($version === 'v3') {
-            return $this->fawaterak->v3Credentials()->isComplete();
+            return true;
         }
 
         $config = is_array($method->config) ? $method->config : [];
@@ -84,7 +84,7 @@ class FawaterakGateway implements PaymentGateway
             throw new \RuntimeException('Fawaterak is not enabled in this environment.');
         }
 
-        $version = $this->fawaterak->apiVersionForNewPayments($attempt->integrationAccount);
+        $version = $this->fawaterak->apiVersionForNewPayments($attempt->integrationAccount, $method);
         if ($version === null) {
             // Never fall back to the other API: the customer sees a safe message, other gateways stay available.
             throw new \RuntimeException('Fawaterk is temporarily unavailable. Please choose another payment method.');
@@ -182,7 +182,7 @@ class FawaterakGateway implements PaymentGateway
      */
     private function inquireV3(PaymentAttempt $attempt, string $intentKey, ?\App\Models\IntegrationAccount $account): GatewayResult
     {
-        $creds = $this->fawaterak->v3Credentials($account);
+        $creds = $this->fawaterak->v3CredentialsForAttempt($attempt); // the Fawaterk account that created it, never another one
 
         try {
             $data = $this->v3()->transactionData($creds, $intentKey);

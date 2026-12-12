@@ -72,7 +72,7 @@ class FawaterakWebhookController extends Controller
         if ($isV3) {
             // Bound to the merchant account that CREATED the matched attempt (its own host, client and signing key): a webhook can never be
             // verified against another merchant's or another environment's key. Exactly one key; no alternatives.
-            $key = $attempt ? (string) FawaterakV3Credentials::forAccount($account)->webhookKey : '';
+            $key = $attempt ? (string) app(\App\Services\FawaterakService::class)->v3CredentialsForAttempt($attempt)->webhookKey : '';
             $received = (string) ($p['transactionHashKey'] ?? $p['hashKey'] ?? '');
             $expected = match ($type) {
                 'payment.succeeded', 'payment.pending', 'payment.failed' => 'TransactionId='.($p['transaction_id'] ?? '').'&TransactionKey='.($p['transaction_key'] ?? '').'&PaymentMethod='.($p['payment_method'] ?? ''),
