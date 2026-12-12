@@ -7,6 +7,7 @@ use App\Models\PaymentMethod;
 use App\Services\Fawaterak\FawaterakV3Client;
 use App\Services\Fawaterak\FawaterakV3Credentials;
 use App\Services\Fawaterak\FawaterakV3Exception;
+use App\Services\Fawaterak\FawaterakV3Readiness;
 use App\Support\PaymentEnvironment;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -24,23 +25,64 @@ class FawaterakService
         return $this->v3 ?? app(FawaterakV3Client::class);
     }
 
-    /**
-     * API version to use for a NEW payment. Only an explicit "v3" (merchant account setting, else FAWATERAK_API_VERSION) selects v3;
-     * anything else stays on v2. Existing attempts never consult this: they carry their own api_version.
-     */
-    public function apiVersionForNewPayments(?\App\Models\IntegrationAccount $account = null): string
+    /** The API version an administrator selected (account setting, else FAWATERAK_API_VERSION). Anything but an explicit "v3" means v2. */
+    public function configuredVersion(?\App\Models\IntegrationAccount $account = null): string
     {
         $configured = $account ? ($account->field('api_version') ?: config('services.fawaterak.api_version')) : config('services.fawaterak.api_version');
 
-        return strtolower(trim((string) $configured)) === 'v3' || $this->v2Retired() ? 'v3' : 'v2';
+        return strtolower(trim((string) $configured)) === 'v3' ? 'v3' : 'v2';
     }
 
-    /** True once Fawaterk's published v2 end-of-life date has been reached: no NEW payment may rely on v2 any more. */
+    /**
+     * THE version-selection policy for a NEW payment. Returns the API version to use, or null = "Fawaterk is unavailable for new payments".
+     * Dates never choose a version: the clock can only REMOVE v2, it can never ADD v3.
+     *
+     *  - kill switch off                      -> null  (emergency brake)
+     *  - v2 selected, before the cut-off      -> v2
+     *  - v2 selected, at/after the cut-off    -> null  (no silent switch to v3, no use of the retired API)
+     *  - v3 selected, not approved/verified   -> null  (before or after the cut-off; never a silent fall-back to v2)
+     *  - v3 selected, credentials complete and explicitly approved -> v3
+     *
+     * Existing attempts never consult this: they carry their own api_version for inquiry, webhooks and refunds.
+     */
+    public function apiVersionForNewPayments(?\App\Models\IntegrationAccount $account = null): ?string
+    {
+        return $this->newPaymentPolicy($account)['version'];
+    }
+
+    /** @return array{version: ?string, code: string, message: string} */
+    public function newPaymentPolicy(?\App\Models\IntegrationAccount $account = null): array
+    {
+        if (! config('payments.fawaterak.new_payments_enabled', true)) {
+            return ['version' => null, 'code' => 'disabled', 'message' => 'New Fawaterk payments are switched off (FAWATERAK_NEW_PAYMENTS_ENABLED=false).'];
+        }
+
+        if ($this->configuredVersion($account) === 'v2') {
+            return $this->v2Retired()
+                ? ['version' => null, 'code' => 'v2_retired', 'message' => 'Fawaterk API v2 is retired and v3 has not been selected and approved. New Fawaterk payments are unavailable.']
+                : ['version' => 'v2', 'code' => 'v2', 'message' => 'API v2 (retires '.config('payments.fawaterak.v2_retirement_date').' '.config('payments.fawaterak.v2_retirement_timezone', 'Africa/Cairo').').'];
+        }
+
+        if (! $this->v3Credentials($account)->isComplete()) {
+            return ['version' => null, 'code' => 'v3_credentials_missing', 'message' => 'Fawaterk v3 is selected but its credentials are incomplete.'];
+        }
+
+        // An isolated SANDBOX account on Fawaterk's staging host may run synthetic payments before approval (that is how the evidence is produced);
+        // a "sandbox" label on a live host (app.fawaterk.com) gets no such exemption.
+        $sandbox = $account && $account->environment === 'sandbox' && str_ends_with($this->v3Credentials($account)->baseUrl, '://staging.fawaterk.com');
+        $approved = $account ? ($sandbox || app(FawaterakV3Readiness::class)->isApproved($account)) : (bool) config('payments.fawaterak.v3_approved');
+
+        return $approved
+            ? ['version' => 'v3', 'code' => 'v3', 'message' => 'API v3 (explicitly approved).']
+            : ['version' => null, 'code' => 'v3_not_approved', 'message' => 'Fawaterk v3 is selected but has not been verified and approved for production use.'];
+    }
+
+    /** True once the published v2 end-of-life instant has been reached: no NEW payment may use v2 any more. Never selects v3. */
     public function v2Retired(): bool
     {
         $date = trim((string) config('payments.fawaterak.v2_retirement_date', ''));
         try {
-            return $date !== '' && now()->greaterThanOrEqualTo(\Illuminate\Support\Carbon::parse($date, 'Africa/Cairo')->startOfDay());
+            return $date !== '' && now()->greaterThanOrEqualTo(\Illuminate\Support\Carbon::parse($date, (string) config('payments.fawaterak.v2_retirement_timezone', 'Africa/Cairo'))->startOfDay());
         } catch (\Throwable) {
             return false;
         }
@@ -59,15 +101,19 @@ class FawaterakService
     public function createCheckoutDataV3(Order $order, \App\Models\PaymentAttempt $attempt, ?\App\Models\IntegrationAccount $account, PaymentMethod $method): array
     {
         PaymentEnvironment::assertLiveGatewaysAllowed('fawaterak');
+        if ($this->apiVersionForNewPayments($account) !== 'v3') {
+            throw new RuntimeException('Fawaterk v3 is not approved for new payments.');
+        }
 
         $creds = $this->v3Credentials($account);
         if (! $creds->isComplete()) {
             throw new RuntimeException('Fawaterak v3 is not configured: OAuth client ID, client secret and API URL are required.');
         }
 
-        // Method ids: v2 ids are NOT assumed valid in v3. A stored id is used only when Fawaterk's own v3 list (getTrPaymentmethods) contains it;
+        // Method ids: v2 ids are NOT assumed valid in v3. A v3-specific stored id is used only when Fawaterk's own v3 list (getTrPaymentmethods) contains it;
         // otherwise (or when no id is stored) the customer chooses on Fawaterk's hosted checkout (no payment_method_id), which is the documented default.
-        $providerKey = $account ? trim((string) $account->field($account->methodField($method->code))) : trim((string) ((is_array($method->config) ? $method->config : [])['provider_key'] ?? ''));
+        // v2 ids (provider_*) are NEVER reused: only ids an administrator entered for v3 (v3_provider_*) count. Without one: hosted checkout.
+        $providerKey = $account ? trim((string) $account->field('v3_'.$account->methodField($method->code))) : '';
         $methodId = (int) preg_replace('/[^0-9]/', '', $providerKey);
         if ($methodId > 0 && ! $this->v3MethodAvailable($creds, $methodId)) {
             Log::warning('Fawaterk v3: stored payment method id is not enabled for API integration; using hosted checkout.', ['method' => $method->code, 'payment_method_id' => $methodId]);
@@ -141,6 +187,9 @@ class FawaterakService
     public function createCheckoutData(Order $order, ?\App\Models\IntegrationAccount $account = null, ?PaymentMethod $paymentMethod = null): array
     {
         PaymentEnvironment::assertLiveGatewaysAllowed('fawaterak');
+        if ($this->v2Retired()) {
+            throw new RuntimeException('Fawaterk API v2 is retired; no new v2 payment may be created.');
+        }
 
         $method = $paymentMethod ?? PaymentMethod::query()
             ->where('code', (string) $order->payment_method)

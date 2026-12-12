@@ -128,6 +128,36 @@ class IntegrationController extends Controller
         return back()->with('success', $data['on'] ? 'Refunds confirmed for this account (the environment flag PAYMENTS_REFUNDS_LIVE is still required).' : 'Refunds disabled for this account.');
     }
 
+    /** Explicit, typed-confirmation approval of v3 for NEW payments. Needs readiness rungs 1-6; never enables the account by itself. */
+    public function approveV3(Request $request, IntegrationAccount $account, \App\Services\Fawaterak\FawaterakV3Readiness $readiness)
+    {
+        $this->guard($account->provider, 'manage');
+        abort_unless($account->provider === 'fawaterak', 404);
+        $data = $request->validate([
+            'note' => ['required', 'string', 'min:5', 'max:300'],
+            'confirm' => ['required', 'in:APPROVE V3'],
+            'evidence_account_id' => ['nullable', 'integer'],
+        ]);
+        $evidence = ($data['evidence_account_id'] ?? null) ? IntegrationAccount::query()->find($data['evidence_account_id']) : null;
+        try {
+            $readiness->approve($account, $data['note'], $request->user(), $evidence);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        return back()->with('success', 'v3 approved for this account. It is used for NEW payments only while "API version" is v3 and the account is enabled.');
+    }
+
+    public function revokeV3(Request $request, IntegrationAccount $account, \App\Services\Fawaterak\FawaterakV3Readiness $readiness)
+    {
+        $this->guard($account->provider, 'manage');
+        abort_unless($account->provider === 'fawaterak', 404);
+        $data = $request->validate(['note' => ['required', 'string', 'min:5', 'max:300']]);
+        $readiness->revoke($account, $request->user(), $data['note']);
+
+        return back()->with('success', 'v3 approval revoked: Fawaterk is now unavailable for NEW payments on this account (existing payments are unaffected).');
+    }
+
     public function archive(Request $request, IntegrationAccount $account)
     {
         $this->guard($account->provider, 'manage');

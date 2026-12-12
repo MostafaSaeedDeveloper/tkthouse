@@ -204,9 +204,9 @@ trait BuildsMerchantAccounts
     }
 
     /** A v3 merchant account (OAuth client credentials + the vendor API key that signs webhooks). */
-    protected function v3Account(string $name = 'V3', array $config = [], array $secrets = []): IntegrationAccount
+    protected function v3Account(string $name = 'V3', array $config = [], array $secrets = [], array $o = []): IntegrationAccount
     {
-        return $this->account('fawaterak', $name, $config + ['api_version' => 'v3', 'client_id' => 'cid-'.$name, 'api_url' => 'https://staging.fawaterk.com', 'provider_card' => '2'], $secrets + ['client_secret' => 'csecret-'.$name, 'api_key' => 'APIKEY-'.$name, 'vendor_key' => 'VENDOR-'.$name]);
+        return $this->account('fawaterak', $name, $config + ['api_version' => 'v3', 'client_id' => 'cid-'.$name, 'api_url' => 'https://staging.fawaterk.com', 'v3_provider_card' => '2'], $secrets + ['client_secret' => 'csecret-'.$name, 'api_key' => 'APIKEY-'.$name, 'v3_webhook_key' => 'VENDOR-'.$name], $o);
     }
 
     /** Makes the v3 double report this attempt's intent as paid (as Fawaterk does after the customer pays). */

@@ -37,7 +37,15 @@ return [
         // Fawaterk API v3 (official reference: https://app.fawaterk.com/documentation, OpenAPI 3.1.0 "Fawaterak API 3.0.0").
         // Fawaterk ends API v2 on this date (official notice in the v3 documentation: "API v2 will be deprecated on 1 Jan 2027"). From then on
         // NEW payments are always opened through v3, whatever the version setting says. Existing v2 attempts are still checked best-effort.
+        // Fawaterk's notice: "API v2 will be deprecated on 1 Jan 2027." (app.fawaterk.com/documentation). It names NO time and NO timezone, so the
+        // cut-off is taken as 00:00 on that date in the merchant's timezone (Africa/Cairo, UTC+2 in January) - the earliest plausible reading for an
+        // Egyptian provider. From that instant no NEW payment may use v2, and nothing ever switches to v3 by itself (see FawaterakService::newPaymentPolicy).
         'v2_retirement_date' => env('FAWATERAK_V2_RETIREMENT_DATE', '2027-01-01'),
+        'v2_retirement_timezone' => env('FAWATERAK_V2_RETIREMENT_TZ', 'Africa/Cairo'),
+        // Emergency brake: false = Fawaterak is offered for NO new payment (existing attempts still reconcile; Paymob is untouched).
+        'new_payments_enabled' => filter_var(env('FAWATERAK_NEW_PAYMENTS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        // Legacy (env-configured, no merchant account) setups only: v3 needs this explicit approval. Merchant accounts use the DB-backed readiness record.
+        'v3_approved' => filter_var(env('FAWATERAK_V3_APPROVED', false), FILTER_VALIDATE_BOOLEAN),
         'v3' => [
             // Access tokens live a year (expires_in 31536000) but are cached for much less, so a revoked client stops working quickly.
             'token_cache_seconds' => (int) env('FAWATERAK_V3_TOKEN_CACHE_SECONDS', 3600),

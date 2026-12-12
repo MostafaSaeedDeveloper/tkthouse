@@ -113,7 +113,7 @@ class FawaterakV3Test extends TestCase
 
     public function test_without_a_method_id_the_customer_gets_the_hosted_checkout_url(): void
     {
-        $acc = $this->v3Account('H', ['provider_card' => '']);
+        $acc = $this->v3Account('H', ['v3_provider_card' => '']);
         $a = $this->open($acc);
 
         $this->assertArrayNotHasKey('payment_method_id', $this->createCall()['data']);
@@ -123,7 +123,7 @@ class FawaterakV3Test extends TestCase
 
     public function test_card_and_wallet_use_their_own_v3_method_ids_and_an_unlisted_id_falls_back_to_hosted_checkout(): void
     {
-        $acc = $this->v3Account('M', ['supported_methods' => 'fawaterak_card,fawaterak_wallet,fawaterak_apple_pay', 'provider_wallet' => '4', 'provider_apple_pay' => '99']);
+        $acc = $this->v3Account('M', ['supported_methods' => 'fawaterak_card,fawaterak_wallet,fawaterak_apple_pay', 'v3_provider_wallet' => '4', 'v3_provider_apple_pay' => '99']);
 
         $this->open($acc, 'fawaterak_card');
         $this->assertSame(2, $this->createCall()['data']['payment_method_id']);
@@ -164,14 +164,25 @@ class FawaterakV3Test extends TestCase
         $this->assertSame('valid', WebhookEvent::query()->latest('id')->value('signature_status'));
     }
 
-    public function test_the_api_key_may_also_sign_v3_webhooks(): void
+    public function test_exactly_one_documented_key_signs_v3_webhooks_and_alternatives_are_refused(): void
     {
-        $acc = $this->v3Account('K');
+        // Dedicated v3 key set: only it is accepted; the API key and the v2 vendor key are refused.
+        $acc = $this->v3Account('K', [], ['vendor_key' => 'OLDV2']);
         $a = $this->open($acc);
         $tx = $this->fawV3Pays($a);
-
-        $this->hook($this->fawV3Webhook($a, $tx, 'APIKEY-K'))->assertOk()->assertJson(['authenticated' => true]);
+        foreach (['APIKEY-K', 'OLDV2', 'csecret-K'] as $wrong) {
+            $this->hook($this->fawV3Webhook($a, $tx, $wrong))->assertStatus(403);
+        }
+        $this->assertSame('initiated', $a->fresh()->status);
+        $this->hook($this->fawV3Webhook($a, $tx, 'VENDOR-K'))->assertOk()->assertJson(['authenticated' => true]);
         $this->assertSame('paid', $a->fresh()->status);
+
+        // No dedicated key: the stored API key (the spec's "vendor API key") is the one key.
+        $acc2 = $this->account('fawaterak', 'K2', ['api_version' => 'v3', 'client_id' => 'cid-K2', 'api_url' => 'https://staging.fawaterk.com', 'supported_methods' => 'fawaterak_card'], ['client_secret' => 'csecret-K2', 'api_key' => 'APIKEY-K2', 'vendor_key' => 'OLDV2']);
+        $b = $this->open($acc2);
+        $tx2 = $this->fawV3Pays($b);
+        $this->hook($this->fawV3Webhook($b, $tx2, 'OLDV2'))->assertStatus(403);
+        $this->hook($this->fawV3Webhook($b, $tx2, 'APIKEY-K2'))->assertOk()->assertJson(['authenticated' => true]);
     }
 
     public function test_the_browser_redirect_alone_never_marks_an_order_paid(): void
@@ -719,25 +730,9 @@ class FawaterakV3Test extends TestCase
         $this->assertSame('', \App\Services\Fawaterak\FawaterakV3Credentials::normalizeBase('https://fawaterk.com.evil.test'));
     }
 
-    public function test_after_the_v2_retirement_date_new_payments_use_v3_regardless_of_the_account_setting(): void
-    {
-        $acc = $this->v3Account('Late', ['api_version' => 'v2']);
-
-        $a = $this->open($acc);
-        $this->assertSame('v2', $a->api_version);
-
-        Carbon::setTestNow(Carbon::parse('2027-01-02 10:00:00', 'Africa/Cairo'));
-        try {
-            $b = $this->open($acc);
-            $this->assertSame('v3', $b->api_version);
-        } finally {
-            Carbon::setTestNow();
-        }
-    }
-
     public function test_the_connection_test_authenticates_and_flags_stale_v2_method_ids_without_creating_a_payment(): void
     {
-        $acc = $this->v3Account('Conn', ['supported_methods' => 'fawaterak_card,fawaterak_apple_pay', 'provider_apple_pay' => '99']);
+        $acc = $this->v3Account('Conn', ['supported_methods' => 'fawaterak_card,fawaterak_apple_pay', 'v3_provider_apple_pay' => '99']);
 
         $r = app(\App\Integrations\ConnectionTester::class)->test($acc);
 

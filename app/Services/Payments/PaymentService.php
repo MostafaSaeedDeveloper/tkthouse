@@ -262,6 +262,7 @@ class PaymentService
                 'status_text' => $scalar(data_get($raw, 'data.status_text')),
                 'total' => $scalar(data_get($raw, 'data.total')),
                 'currency' => $scalar(data_get($raw, 'data.currency')),
+                'commission' => $scalar(data_get($raw, 'data.commission')),
                 'data_fields' => is_array(data_get($raw, 'data')) ? implode(', ', array_slice(array_map('strval', array_keys(data_get($raw, 'data'))), 0, 40)) : null,
             ], fn ($v) => $v !== null && $v !== '');
 
@@ -309,6 +310,12 @@ class PaymentService
                     'expected_amount' => (float) $locked->amount, 'received_amount' => $result->amount,
                     'expected_currency' => $locked->currency, 'received_currency' => $result->currency,
                     'received_transaction_id' => $result->transactionId,
+                    'provider_financials' => array_filter([
+                        'commission' => data_get($result->raw, 'data.commission'),
+                        'original_amount' => data_get($result->raw, 'data.financial_breakdown.original_amount'),
+                        'fees' => data_get($result->raw, 'data.financial_breakdown.fees'),
+                        'settlement_amount' => data_get($result->raw, 'data.financial_breakdown.settlement_amount'),
+                    ], fn ($v) => is_scalar($v)),
                 ]);
 
                 return self::OUTCOME_MISMATCH;

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
  *  - failed: documented sample has no hashKey => informational, unauthenticated.   - refund: no hash.
  * v3 (app.fawaterk.com/documentation, "Webhooks"):
  *  - paid / pending: transactionHashKey = HMAC-SHA256("TransactionId=..&TransactionKey=..&PaymentMethod=..", vendor API key); status paid|pending.
+ *    The spec names ONE key for every webhook type ("your_vendor_api_key"): the account's `v3_webhook_key`, else its API key. Never both.
  *  - failed:         hashKey, same string to sign.   - cancel: hashKey over "referenceId=..&PaymentMethod=..".
  *  - refund:         hashKey over "transactionId=..&amount=..&currency=..".
  *
@@ -69,7 +70,9 @@ class FawaterakWebhookController extends Controller
 
         // ---- Authenticate
         if ($isV3) {
-            $keys = $attempt ? FawaterakV3Credentials::forAccount($account)->webhookKeys() : [];
+            // Bound to the merchant account that CREATED the matched attempt (its own host, client and signing key): a webhook can never be
+            // verified against another merchant's or another environment's key. Exactly one key; no alternatives.
+            $key = $attempt ? (string) FawaterakV3Credentials::forAccount($account)->webhookKey : '';
             $received = (string) ($p['transactionHashKey'] ?? $p['hashKey'] ?? '');
             $expected = match ($type) {
                 'payment.succeeded', 'payment.pending', 'payment.failed' => 'TransactionId='.($p['transaction_id'] ?? '').'&TransactionKey='.($p['transaction_key'] ?? '').'&PaymentMethod='.($p['payment_method'] ?? ''),
@@ -79,11 +82,11 @@ class FawaterakWebhookController extends Controller
             };
             $signature = match (true) {
                 $expected === null => 'unsupported',
-                $keys === [] => 'unverifiable',   // no vendor / API key stored for this account
+                $key === '' => 'unverifiable',    // unknown attempt, or no signing key stored for its account
                 $received === '' => 'missing',
-                default => collect($keys)->contains(fn ($k) => hash_equals(hash_hmac('sha256', $expected, $k), strtolower($received))) ? 'valid' : 'invalid',
+                default => hash_equals(hash_hmac('sha256', $expected, $key), strtolower($received)) ? 'valid' : 'invalid',
             };
-            $hasKey = $keys !== [];
+            $hasKey = $key !== '';
         } else {
             $vendorKey = (string) ($account?->secret('vendor_key') ?? '');
             $received = (string) ($p['hashKey'] ?? '');
@@ -108,11 +111,23 @@ class FawaterakWebhookController extends Controller
             PaymentAttempt::query()->whereKey($attempt->id)->update(['provider_reference' => mb_substr((string) $p['referenceNumber'], 0, 250)]);
         }
 
-        if ($signature === 'invalid' || $signature === 'missing' && $expected !== null && $hasKey) {
+        // v3: anything that is not provably signed by the account's own key is refused (no status change, nothing triggered).
+        $v3Unproven = $isV3 && $expected !== null && $signature !== 'valid' && $attempt !== null;
+
+        if ($signature === 'invalid' || $v3Unproven || $signature === 'missing' && $expected !== null && $hasKey) {
             Log::warning('Fawaterak webhook rejected: bad signature.', ['type' => $type, 'api' => $isV3 ? 'v3' : 'v2']);
             $webhooks->finish($event, 'failed', 'Invalid or missing signature');
 
             return response()->json(['received' => false], 403);
+        }
+
+        // A valid v3 signature proves URL + key + routing for this account: that is readiness rung 4.
+        if ($isV3 && $signature === 'valid' && $account) {
+            try {
+                app(\App\Services\Fawaterak\FawaterakV3Readiness::class)->mark($account, 'webhook', 'valid '.$type);
+            } catch (\Throwable $e) {
+                Log::debug('Could not record the webhook readiness step.', ['error' => class_basename($e)]);
+            }
         }
 
         if (! $attempt && $type !== 'refund') {

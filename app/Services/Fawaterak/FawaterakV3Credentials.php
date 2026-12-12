@@ -11,9 +11,12 @@ final class FawaterakV3Credentials
         public readonly string $clientId,
         public readonly string $clientSecret,
         public readonly string $baseUrl,
-        /** The vendor API key: the v3 webhook signatures are HMAC-SHA256 keyed with it (the OAuth credentials are not used for that). */
-        public readonly ?string $apiKey = null,
-        public readonly ?string $vendorKey = null,
+        /**
+         * The ONE key that signs v3 webhooks. The official spec says every v3 webhook (paid, failed, cancel, refund) is HMAC-SHA256 keyed with
+         * "your_vendor_api_key"; the OAuth client secret is never used for that. Account setting `v3_webhook_key` if filled, else the stored API key.
+         * Exactly one key is ever tried: no alternatives are accepted (the v2-only "vendor key" is not a v3 signing key).
+         */
+        public readonly ?string $webhookKey = null,
     ) {
     }
 
@@ -24,8 +27,7 @@ final class FawaterakV3Credentials
                 trim((string) $account->field('client_id')),
                 trim((string) $account->secret('client_secret')),
                 self::normalizeBase((string) $account->field('api_url')),
-                self::nullIfBlank($account->secret('api_key')),
-                self::nullIfBlank($account->secret('vendor_key')),
+                self::nullIfBlank($account->secret('v3_webhook_key') ?? $account->secret('api_key')),
             );
         }
 
@@ -33,7 +35,7 @@ final class FawaterakV3Credentials
             trim((string) config('services.fawaterak.client_id')),
             trim((string) config('services.fawaterak.client_secret')),
             self::normalizeBase((string) config('services.fawaterak.v3_url')),
-            self::nullIfBlank(config('services.fawaterak.api_key')),
+            self::nullIfBlank(config('services.fawaterak.v3_webhook_key') ?: config('services.fawaterak.api_key')),
         );
     }
 
@@ -42,10 +44,10 @@ final class FawaterakV3Credentials
         return $this->clientId !== '' && $this->clientSecret !== '' && $this->baseUrl !== '';
     }
 
-    /** Keys that may sign a v3 webhook (vendor key first, then the API key). */
-    public function webhookKeys(): array
+    /** Hash of everything a readiness verdict depends on (credentials, host, signing key). Never reversible. */
+    public function readinessFingerprint(): string
     {
-        return array_values(array_unique(array_filter([$this->vendorKey, $this->apiKey])));
+        return hash_hmac('sha256', implode('|', [$this->baseUrl, $this->clientId, $this->clientSecret, (string) $this->webhookKey]), (string) config('app.key'));
     }
 
     /** Stable id of this credential set for cache keys. Never reversible. */

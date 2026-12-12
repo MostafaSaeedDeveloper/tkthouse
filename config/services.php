@@ -55,6 +55,7 @@ return [
         'api_version' => env('FAWATERAK_API_VERSION', 'v2'),
         // v3 server-to-server auth: OAuth client credentials (dashboard -> Integrations -> OAuth client credentials). Host only, no path.
         'v3_url' => env('FAWATERAK_V3_URL', 'https://app.fawaterk.com'),
+        'v3_webhook_key' => env('FAWATERAK_V3_WEBHOOK_KEY'),
         'client_id' => env('FAWATERAK_CLIENT_ID'),
         'client_secret' => env('FAWATERAK_CLIENT_SECRET'),
         'provider_default' => env('FAWATERAK_PROVIDER_KEY'),

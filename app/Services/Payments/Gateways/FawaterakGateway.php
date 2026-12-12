@@ -51,7 +51,11 @@ class FawaterakGateway implements PaymentGateway
             if ($account->provider !== 'fawaterak') {
                 return false;
             }
-            if ($this->fawaterak->apiVersionForNewPayments($account) === 'v3') {
+            $version = $this->fawaterak->apiVersionForNewPayments($account);
+            if ($version === null) {
+                return false; // retired / not approved / switched off: unavailable, never another API
+            }
+            if ($version === 'v3') {
                 // v3: OAuth credentials are required; a payment method id is optional (without one the customer picks on the hosted page).
                 return $this->fawaterak->v3Credentials($account)->isComplete();
             }
@@ -60,7 +64,11 @@ class FawaterakGateway implements PaymentGateway
                 && (int) preg_replace('/[^0-9]/', '', (string) $account->field($account->methodField($method->code))) > 0;
         }
 
-        if ($this->fawaterak->apiVersionForNewPayments() === 'v3') {
+        $version = $this->fawaterak->apiVersionForNewPayments();
+        if ($version === null) {
+            return false;
+        }
+        if ($version === 'v3') {
             return $this->fawaterak->v3Credentials()->isComplete();
         }
 
@@ -76,7 +84,13 @@ class FawaterakGateway implements PaymentGateway
             throw new \RuntimeException('Fawaterak is not enabled in this environment.');
         }
 
-        if ($this->fawaterak->apiVersionForNewPayments($attempt->integrationAccount) === 'v3') {
+        $version = $this->fawaterak->apiVersionForNewPayments($attempt->integrationAccount);
+        if ($version === null) {
+            // Never fall back to the other API: the customer sees a safe message, other gateways stay available.
+            throw new \RuntimeException('Fawaterk is temporarily unavailable. Please choose another payment method.');
+        }
+
+        if ($version === 'v3') {
             $data = $this->fawaterak->createCheckoutDataV3($order->loadMissing('customer'), $attempt, $attempt->integrationAccount, $method);
 
             return [
@@ -189,6 +203,9 @@ class FawaterakGateway implements PaymentGateway
         $summary = ['status' => 'success', 'data' => [
             'invoice_id' => (string) ($data['intent_key'] ?? ''), 'paid' => $data['paid'] ?? null, 'paid_at' => $data['paid_at'] ?? null,
             'total' => $data['total'] ?? null, 'currency' => $data['currency'] ?? null, 'status_text' => $data['status_text'] ?? null, 'transaction_id' => $data['transaction_id'] ?? null,
+            // Evidence only, NEVER used to decide "paid": the spec does not say whether `total` includes a customer-borne commission.
+            'commission' => $data['commission'] ?? null,
+            'financial_breakdown' => is_array($data['financial_breakdown'] ?? null) ? array_intersect_key($data['financial_breakdown'], array_flip(['original_amount', 'original_currency', 'fees', 'fees_currency', 'settlement_amount', 'settlement_currency'])) : null,
         ]];
 
         // The response must describe the very intent we asked about, and (when echoed back) the very attempt that created it.
