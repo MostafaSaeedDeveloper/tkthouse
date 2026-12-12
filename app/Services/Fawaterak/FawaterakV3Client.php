@@ -195,7 +195,8 @@ class FawaterakV3Client
                 return $v === null ? null : get_debug_type($v);
             }
 
-            return strlen($v).':'.preg_replace(['/[0-9]/', '/[a-f]/', '/[g-z]/', '/[A-F]/', '/[G-Z]/'], ['9', 'h', 'a', 'H', 'A'], mb_substr($v, 0, 64));
+            // One pass, so a replacement is never replaced again: 9 = digit, a = lowercase letter, A = uppercase letter.
+            return strlen($v).':'.preg_replace_callback('/[0-9a-zA-Z]/', fn ($m) => ctype_digit($m[0]) ? '9' : (ctype_lower($m[0]) ? 'a' : 'A'), mb_substr($v, 0, 64));
         };
         $data = $json['data'] ?? null;
 
