@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -307,6 +307,30 @@ html, body {
 .sc-status.checked_in     { color: var(--green); background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.3); }
 .sc-status.not_checked_in { color: var(--amber); background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.3); }
 .sc-status.canceled       { color: var(--red);   background: rgba(232,68,90,.12);  border: 1px solid rgba(232,68,90,.3); }
+.sc-status.inside         { color: var(--amber); background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.4); }
+.sc-status.checked_out     { color: #60a5fa;      background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.3); }
+.sc-act-checkout { background: rgba(245,158,11,.12); color: var(--amber); border: 1px solid rgba(245,158,11,.3); }
+.sc-history { padding: 0 20px 14px; }
+.sc-history summary { cursor: pointer; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); padding: 8px 0; }
+.sc-history ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.sc-history li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--border); }
+.sc-history li > span:first-child { white-space: nowrap; }
+.sc-history li > span:nth-child(2) { text-align: end; white-space: nowrap; }
+.sc-history li > span:last-child { grid-column: 1 / -1; font-size: 12px; color: var(--muted, #9a9aa6); }
+.sc-history .sc-h-na { color: var(--muted, #9a9aa6); font-weight: 600; }
+.sc-status.ready { background: rgba(34,197,94,.12); color: var(--green); border-color: rgba(34,197,94,.4); }
+.sc-prev-checkin { margin: 12px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(245,158,11,.5); background: rgba(245,158,11,.10); display: flex; flex-direction: column; gap: 2px; }
+.sc-prev-checkin span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.sc-prev-checkin strong { font-size: 20px; color: #fff; }
+.sc-prev-checkin small { color: var(--muted, #9a9aa6); }
+.sc-modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.72); }
+.sc-modal[hidden] { display: none; }
+.sc-modal-card { width: 100%; max-width: 380px; background: #14141b; border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+.sc-modal-card h3 { margin: 0 0 8px; font-size: 18px; }
+.sc-modal-card p { margin: 0 0 16px; color: #c9c9d3; font-size: 14px; line-height: 1.5; }
+.sc-modal-actions { display: flex; gap: 10px; } .sc-modal-actions .sc-act-btn { flex: 1; }
+.sc-history .sc-h-in { color: var(--green); font-weight: 600; } .sc-history .sc-h-out { color: var(--amber); font-weight: 600; }
+.sc-history .sc-h-empty { color: var(--muted); padding: 6px 0; }
 .sc-status.refunded       { color: #fff;         background: var(--red);          border: 1px solid var(--red); }
 .sc-result--refunded { border-color: var(--red); }
 .sc-refund-banner { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; margin-bottom: 14px; border-radius: 12px; background: rgba(232,68,90,.14); border: 1px solid var(--red); color: var(--text); }
@@ -626,6 +650,18 @@ html, body {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     await lookupTicket(input.value.trim(), false);
+  });
+
+  // Check-out = administrative reset of the previous check-in: always behind an explicit confirmation.
+  document.addEventListener('click', (event) => {
+    const open = event.target.closest('[data-reset-open]');
+    const cancel = event.target.closest('[data-reset-cancel]');
+    if (open) open.closest('[data-reset-form]')?.querySelector('[data-reset-modal]')?.removeAttribute('hidden');
+    if (cancel) cancel.closest('[data-reset-modal]')?.setAttribute('hidden', '');
+  });
+  document.addEventListener('submit', (event) => {
+    const confirmBtn = event.target.querySelector?.('[data-reset-confirm]');
+    if (confirmBtn) confirmBtn.disabled = true; // one tap = one reset
   });
 
   document.addEventListener('click', async (event) => {

@@ -19,6 +19,8 @@ final class GatewayResult
         public readonly ?string $reference = null,
         public readonly ?string $message = null,
         public readonly array $raw = [],
+        /** Provider's own numeric transaction id when it differs from the id the attempt is keyed by (Fawaterk v3: transactions.id vs intent_key). */
+        public readonly ?string $providerOrderId = null,
     ) {
     }
 
