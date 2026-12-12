@@ -112,8 +112,10 @@ class FawaterakService
 
         // Method ids: v2 ids are NOT assumed valid in v3. A v3-specific stored id is used only when Fawaterk's own v3 list (getTrPaymentmethods) contains it;
         // otherwise (or when no id is stored) the customer chooses on Fawaterk's hosted checkout (no payment_method_id), which is the documented default.
-        // v2 ids (provider_*) are NEVER reused: only ids an administrator entered for v3 (v3_provider_*) count. Without one: hosted checkout.
-        $providerKey = $account ? trim((string) $account->field('v3_'.$account->methodField($method->code))) : '';
+        // v2 ids (provider_* / provider_key) are NEVER reused: only ids an administrator entered for v3 count. Without one: hosted checkout.
+        // Source: the merchant account's v3_provider_* field, else the payment method's own "v3 payment method" setting.
+        $methodConfig = is_array($method->config) ? $method->config : [];
+        $providerKey = ($account ? trim((string) $account->field('v3_'.$account->methodField($method->code))) : '') ?: trim((string) ($methodConfig['v3_method_id'] ?? ''));
         $methodId = (int) preg_replace('/[^0-9]/', '', $providerKey);
         if ($methodId > 0 && ! $this->v3MethodAvailable($creds, $methodId)) {
             Log::warning('Fawaterk v3: stored payment method id is not enabled for API integration; using hosted checkout.', ['method' => $method->code, 'payment_method_id' => $methodId]);

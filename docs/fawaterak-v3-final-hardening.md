@@ -42,6 +42,9 @@ Never re-versioned or recreated. `php artisan fawaterak:v2-outstanding` lists op
 ## 7. Dashboard configuration checklist
 API URL (`https://staging.fawaterk.com` sandbox / `https://app.fawaterk.com` live) · OAuth client id + secret · API key · optional v3 webhook key · `v3_provider_*` method ids (v2 `provider_*` ids are never reused; blank = hosted checkout) · webhook URLs in the Fawaterk dashboard (paid `…/fawaterak/webhook_json`, failed, cancellation, refund) · API version = v3 · enable account. Secrets are encrypted, masked, never logged.
 
+## 7b. Payment methods without a merchant account (Settings → Payment Methods → Edit)
+Each Fawaterak payment method has a **Fawaterak v3 Payment Method** dropdown ("Load v3 methods" reads Fawaterk's v3 list with the server's `.env` credentials). Choose the method so the customer goes straight to card / wallet / Apple Pay, exactly like v2; blank = Fawaterk hosted checkout. If nothing is chosen yet and the v2 method id is in the v3 list, it is pre-selected as a suggestion (it only counts after Save). The v2 id is never sent to v3 on its own, and a stored id that is not enabled in v3 falls back to the hosted page instead of failing.
+
 ## 8. Sandbox procedure (all steps BLOCKED until credentials exist)
 Synthetic orders only, staging host, sandbox account: Test connection → hosted-checkout card payment (test card in spec) → verify paid webhook (rung 4), inquiry, order paid, tickets once → failed card, cancelled reference (Aman/Meeza), pending (Fawry) → replay each webhook → wallet if enabled → refund request + status check (record what "approved" means) → fee case above.
 

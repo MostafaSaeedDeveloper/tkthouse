@@ -435,4 +435,76 @@ class FawaterakV3ActivationTest extends TestCase
         }
         $this->assertStringNotContainsString('VENDOR-Mask', json_encode(app(ConnectionTester::class)->test($acc)));
     }
+
+    // ------------------------------------------------------------------ payment methods without a merchant account (the "Payment Method" screen)
+
+    private function legacyV3(): void
+    {
+        config(['services.fawaterak.api_version' => 'v3', 'services.fawaterak.client_id' => 'cid-ENV', 'services.fawaterak.client_secret' => 'cs-ENV',
+            'services.fawaterak.v3_url' => 'https://staging.fawaterk.com', 'services.fawaterak.api_key' => 'ENVKEY', 'payments.fawaterak.v3_approved' => true]);
+    }
+
+    private function openLegacy(string $code): void
+    {
+        $order = $this->makePendingOrder($this->customer, null, 1, 100, $code);
+        app(PaymentService::class)->start($order->fresh(), PaymentMethod::where('code', $code)->first());
+    }
+
+    private function lastCreate(): array
+    {
+        return collect($this->httpLog)->last(fn ($l) => str_ends_with($l['url'], '/api/v3/createTransaction'))['data'];
+    }
+
+    public function test_a_payment_method_with_a_v3_method_id_pays_directly_without_a_merchant_account(): void
+    {
+        $this->legacyV3();
+        $this->makeMethod('fawaterak', 'fawaterak_wallet', ['api_key' => 'L', 'provider_key' => '4', 'v3_method_id' => '4']);
+
+        $this->openLegacy('fawaterak_wallet');
+        $this->assertSame(4, $this->lastCreate()['payment_method_id'], 'straight to the wallet, like v2');
+        $this->assertTrue($this->lastCreate()['redirectOption']);
+    }
+
+    public function test_without_a_v3_method_id_the_v2_key_is_not_reused_and_an_unlisted_id_falls_back_to_hosted_checkout(): void
+    {
+        $this->legacyV3();
+        // fawaterak_card from setUp: provider_key = 2 (v2), no v3_method_id
+        $this->openLegacy('fawaterak_card');
+        $this->assertArrayNotHasKey('payment_method_id', $this->lastCreate());
+
+        $this->makeMethod('fawaterak', 'fawaterak_apple_pay', ['api_key' => 'L', 'provider_key' => '99', 'v3_method_id' => '77']); // 77 not enabled in v3
+        $this->openLegacy('fawaterak_apple_pay');
+        $this->assertArrayNotHasKey('payment_method_id', $this->lastCreate(), 'never sent blindly: hosted checkout instead of a failed payment');
+    }
+
+    public function test_the_payment_method_screen_saves_the_v3_method_id_and_lists_v3_methods_with_server_credentials(): void
+    {
+        $this->legacyV3();
+        foreach (['payment-methods.view', 'payment-methods.create', 'payment-methods.update'] as $p) {
+            \Spatie\Permission\Models\Permission::findOrCreate($p, 'web');
+        }
+        $admin = tap(User::factory()->create(), fn ($u) => $u->givePermissionTo(['payment-methods.view', 'payment-methods.create', 'payment-methods.update']));
+        $this->withoutMiddleware(\App\Http\Middleware\EnsureAdminPanelAccess::class);
+        $method = PaymentMethod::where('code', 'fawaterak_card')->first();
+
+        $this->actingAs($admin)->get(route('admin.payment-methods.edit', $method))->assertOk()->assertSee('Fawaterak v3 Payment Method');
+
+        $this->actingAs($admin)->put(route('admin.payment-methods.update', $method), [
+            'name' => $method->name, 'code' => 'fawaterak_card', 'provider' => 'fawaterak', 'is_active' => 1,
+            'fawaterak_api_key' => '', 'fawaterak_provider_key' => '2', 'fawaterak_v3_method_id' => '2',
+        ])->assertSessionHasNoErrors();
+        $cfg = $method->fresh()->config;
+        $this->assertSame(['L', '2', '2'], [$cfg['api_key'], $cfg['provider_key'], $cfg['v3_method_id']], 'API key kept, v2 and v3 stored separately');
+
+        $this->actingAs($admin)->put(route('admin.payment-methods.update', $method), [
+            'name' => $method->name, 'code' => 'fawaterak_card', 'provider' => 'fawaterak', 'fawaterak_provider_key' => '2', 'fawaterak_v3_method_id' => 'abc',
+        ])->assertSessionHasErrors('fawaterak_v3_method_id');
+
+        $r = $this->actingAs($admin)->getJson(route('admin.payment-methods.fawaterak-v3-methods'))->assertOk();
+        $this->assertContains('2', array_column($r->json('methods'), 'id'));
+        $this->assertStringNotContainsString('cs-ENV', $r->getContent());
+
+        config(['services.fawaterak.client_secret' => '']);
+        $this->actingAs($admin)->getJson(route('admin.payment-methods.fawaterak-v3-methods'))->assertStatus(422)->assertJsonFragment(['methods' => []]);
+    }
 }
