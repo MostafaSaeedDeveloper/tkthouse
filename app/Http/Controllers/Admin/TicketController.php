@@ -340,7 +340,6 @@ class TicketController extends Controller
     public function scanner(Request $request)
     {
         $this->ensureScannerAccess();
-        $this->applyScannerLocale($request);
 
         $payload = trim((string) $request->input('code'));
         if ($payload === '') {
@@ -363,7 +362,6 @@ class TicketController extends Controller
             return response()->json([
                 'ok' => true,
                 'message' => 'Ticket found.',
-                'attendance' => app(\App\Services\ScannerAttendance::class)->toArray($ticket),
                 'html' => view('admin.tickets.partials.scanner-result', ['ticket' => $ticket])->render(),
             ]);
         }
@@ -374,7 +372,6 @@ class TicketController extends Controller
     public function scannerLookup(Request $request)
     {
         $this->ensureScannerAccess();
-        $this->applyScannerLocale($request);
 
         $payload = trim((string) $request->input('code'));
         $request->validate([
@@ -434,7 +431,6 @@ class TicketController extends Controller
             return response()->json([
                 'ok' => true,
                 'message' => 'Ticket found.',
-                'attendance' => app(\App\Services\ScannerAttendance::class)->toArray($ticket),
                 'html' => view('admin.tickets.partials.scanner-result', ['ticket' => $ticket])->render(),
             ]);
         }
@@ -456,25 +452,19 @@ class TicketController extends Controller
             // No status can be set on a refunded ticket: not check-in, not "not checked in". The attempt is recorded.
             $this->logRefundRejection($request, $ticket, (string) $ticket->ticket_number, 'status_update_rejected_refunded');
 
-            return $this->scannerActionResponse($request, $ticket, false, 'REFUNDED / CANCELED — '.$ticket->refundCancellationText().'. Entry is not allowed.', 409);
+            return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])->with('error', 'REFUNDED / CANCELED — '.$ticket->refundCancellationText().'. Entry is not allowed.');
         }
 
         $previousStatus = $ticket->status;
 
         // Check-in is atomic: the row is locked and re-read, so two scanners (or a double tap) cannot both admit the same ticket.
-        // Outcome: ok | duplicate | canceled (invalid ticket).
-        $outcome = DB::transaction(function () use ($ticket, $data, &$previousStatus) {
+        $alreadyCheckedIn = DB::transaction(function () use ($ticket, $data, &$previousStatus) {
             $current = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first();
 
-            if ($data['status'] === 'checked_in') {
-                if ($current->status === 'checked_in') {
-                    $ticket->setRawAttributes($current->getAttributes(), true);
+            if ($data['status'] === 'checked_in' && $current->status === 'checked_in') {
+                $ticket->setRawAttributes($current->getAttributes(), true);
 
-                    return 'duplicate';
-                }
-                if ($current->status === 'canceled') {
-                    return 'canceled'; // check-out / re-entry never makes a canceled ticket valid again
-                }
+                return true;
             }
 
             $previousStatus = $current->status;
@@ -485,16 +475,8 @@ class TicketController extends Controller
             ]);
             $ticket->setRawAttributes($current->getAttributes(), true);
 
-            return 'ok';
+            return false;
         });
-        $alreadyCheckedIn = $outcome === 'duplicate';
-
-        if ($outcome === 'canceled') {
-            $this->logRefundRejection($request, $ticket, (string) $ticket->ticket_number, 'check_in_rejected_canceled');
-            $this->applyScannerLocale($request);
-
-            return $this->scannerActionResponse($request, $ticket, false, __('scanner.canceled_denied'), 409);
-        }
 
         if ($alreadyCheckedIn) {
             ScanLog::create([
@@ -513,10 +495,10 @@ class TicketController extends Controller
                 'scanned_at' => now(),
             ]);
 
-            $this->applyScannerLocale($request);
-            $when = \App\Services\ScannerAttendance::display($ticket->checked_in_at);
+            $when = $ticket->checked_in_at?->format('d M Y, H:i');
 
-            return $this->scannerActionResponse($request, $ticket, false, __('scanner.already_checked_in').($when ? ' — '.$when : '').'.', 409);
+            return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])
+                ->with('error', 'ALREADY CHECKED IN'.($when ? ' at '.$when : '').'. Entry is not allowed twice.');
         }
 
         ScanLog::create([
@@ -535,79 +517,7 @@ class TicketController extends Controller
             'scanned_at' => now(),
         ]);
 
-        return $this->scannerActionResponse($request, $ticket, true, 'Ticket status updated successfully.');
-    }
-
-    /**
-     * "Check-out" = ADMINISTRATIVE CHECK-IN RESET (not a departure): staff clear the active check-in so the same ticket can be checked in again
-     * (e.g. a multi-day ticket on the next day). Same rules for the web scanner and the mobile app. Atomic (row lock + re-read): a double tap or two
-     * scanners record exactly one reset; a ticket that is not currently checked in is refused and audited without touching its history.
-     * It never changes validity (a canceled / refunded ticket is neither reactivated nor altered) and never checks anyone in by itself.
-     * `checked_in_at` is kept as the LAST historical check-in; the active state is `status`.
-     */
-    public function scannerCheckOut(Request $request, Ticket $ticket)
-    {
-        $this->abortIfTicketOutsideManagedEvent($request, $ticket);
-        $this->ensureScannerAccess();
-        $this->applyScannerLocale($request);
-
-        if ($ticket->isRefundCanceled()) {
-            $this->logRefundRejection($request, $ticket, (string) $ticket->ticket_number, 'check_in_reset_rejected_refunded');
-
-            return $this->scannerActionResponse($request, $ticket, false, 'REFUNDED / CANCELED — '.$ticket->refundCancellationText().'.', 409);
-        }
-
-        $done = DB::transaction(function () use ($ticket) {
-            $current = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first();
-            $ticket->setRawAttributes($current->getAttributes(), true);
-            if ($current->status !== 'checked_in') {
-                return false;
-            }
-            // checked_in_at is kept (the last historical check-in); only the active status moves. The reset time and staff live in the scan log.
-            $current->update(['status' => 'not_checked_in']);
-            $ticket->setRawAttributes($current->getAttributes(), true);
-
-            ScanLog::create([
-                'ticket_id' => $current->id, 'event_id' => $current->event_id, 'event_name' => $current->eventLabel(), 'ticket_number' => $current->ticket_number,
-                'action' => \App\Services\ScannerAttendance::ACTION_RESET, 'previous_status' => 'checked_in', 'new_status' => 'not_checked_in', 'payload' => $current->ticket_number,
-                'scanned_by_user_id' => auth()->id(), 'scanner_name' => auth()->user()?->name, 'ip_address' => request()->ip(), 'user_agent' => (string) request()->userAgent(), 'scanned_at' => now(),
-            ]);
-
-            return true;
-        });
-
-        if (! $done) {
-            $this->logRefundRejection($request, $ticket, (string) $ticket->ticket_number, 'check_in_reset_rejected_not_checked_in');
-
-            return $this->scannerActionResponse($request, $ticket, false, __('scanner.not_inside'), 409);
-        }
-
-        return $this->scannerActionResponse($request, $ticket, true, __('scanner.reset_ok'));
-    }
-
-    /** Web: back to the scan result with a flash message. Mobile / AJAX (Accept: application/json): the same outcome as JSON, with the refreshed result and attendance. */
-    private function scannerActionResponse(Request $request, Ticket $ticket, bool $ok, string $message, int $failStatus = 409)
-    {
-        if ($request->expectsJson()) {
-            $ticket = $ticket->fresh(['order']);
-
-            return response()->json([
-                'ok' => $ok, 'message' => $message, 'ticket_number' => $ticket->ticket_number,
-                'attendance' => app(\App\Services\ScannerAttendance::class)->toArray($ticket),
-                'html' => view('admin.tickets.partials.scanner-result', ['ticket' => $ticket])->render(),
-            ], $ok ? 200 : $failStatus);
-        }
-
-        return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])->with($ok ? 'success' : 'error', $message);
-    }
-
-    /** The app and the web scanner pick Arabic or English per request (?lang=ar|en or Accept-Language); everything else keeps the site locale. */
-    private function applyScannerLocale(Request $request): void
-    {
-        $lang = strtolower((string) ($request->input('lang') ?: substr((string) $request->header('Accept-Language'), 0, 2)));
-        if (in_array($lang, ['ar', 'en'], true)) {
-            app()->setLocale($lang);
-        }
+        return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])->with('success', 'Ticket status updated successfully.');
     }
 
 
@@ -641,7 +551,6 @@ class TicketController extends Controller
                 'admit' => false,
                 'code' => 'refunded',
                 'message' => $message,
-                'attendance' => app(\App\Services\ScannerAttendance::class)->toArray($ticket),
                 'html' => view('admin.tickets.partials.scanner-result', ['ticket' => $ticket])->render(),
             ], 409);
         }
