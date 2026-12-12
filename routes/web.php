@@ -168,6 +168,7 @@ Route::middleware(['auth', 'admin.panel', \App\Http\Middleware\AppMaintenance::c
     Route::post('scanner', [TicketController::class, 'scannerLookup'])->middleware('permission:scanner.access')->name('tickets.scanner.ajax');
     Route::post('scanner/lookup', [TicketController::class, 'scannerLookup'])->middleware('permission:scanner.access')->name('tickets.scanner.lookup');
     Route::post('scanner/{ticket}/status', [TicketController::class, 'scannerStatus'])->middleware('permission:scanner.access')->name('tickets.scanner.status');
+    Route::post('scanner/{ticket}/check-out', [TicketController::class, 'scannerCheckOut'])->middleware('permission:scanner.access')->name('tickets.scanner.check-out');
 
     Route::get('scanners', [ScannerUserController::class, 'index'])->middleware('permission:scanners.view')->name('scanners.index');
     Route::get('scanners/create', [ScannerUserController::class, 'create'])->middleware('permission:scanners.view')->name('scanners.create');

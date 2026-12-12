@@ -3,13 +3,10 @@
     $initials = collect(explode(' ', (string)($ticket->holder_name ?: 'NA')))
       ->filter()->map(fn($p) => mb_substr($p,0,1))->take(2)->implode('');
     $refunded = $ticket->isRefundCanceled();
-    $statusClass = $refunded ? 'refunded' : $ticket->status;
-    $statusLabel = $refunded ? 'Refunded / Canceled' : match($ticket->status) {
-      'checked_in'     => 'Checked In',
-      'not_checked_in' => 'Not Checked In',
-      'canceled'       => 'Canceled',
-      default          => str($ticket->status)->replace('_',' ')->title(),
-    };
+    $att = app(\App\Services\ScannerAttendance::class)->summary($ticket);
+    $statusClass = $refunded ? 'refunded' : ($att['state'] === 'canceled' ? 'canceled' : $att['state']);
+    $statusLabel = $refunded ? 'Refunded / Canceled' : __('scanner.state.'.$att['state']);
+    $fmt = fn ($d) => $d?->format('j M Y, g:i A');
   @endphp
 
   <div class="sc-result {{ $refunded ? 'sc-result--refunded' : '' }}">
@@ -26,9 +23,9 @@
     <div class="sc-result-header">
       <div class="sc-result-title">{{ $refunded ? 'Entry Denied' : 'Ticket Found' }}</div>
       <span class="sc-status {{ $statusClass }}">
-        @if($ticket->status === 'checked_in')
+        @if($att['state'] === 'inside')
           <i class="fa fa-circle-check"></i>
-        @elseif($ticket->status === 'canceled')
+        @elseif($att['state'] === 'canceled')
           <i class="fa fa-circle-xmark"></i>
         @else
           <i class="fa fa-clock"></i>
@@ -65,24 +62,52 @@
         <span class="sc-info-label">Order #</span>
         <span class="sc-info-val">{{ $ticket->order?->order_number ?? '-' }}</span>
       </div>
-      @if($ticket->checked_in_at)
+      @if($att['last_check_in'])
         <div class="sc-info-row">
-          <span class="sc-info-label">Checked In At</span>
-          <span class="sc-info-val" style="color:var(--green);">{{ $ticket->checked_in_at->format('d M, H:i') }}</span>
+          <span class="sc-info-label">{{ __('scanner.last_check_in') }}</span>
+          <span class="sc-info-val" style="color:var(--green);"><bdi dir="ltr">{{ $fmt($att['last_check_in']) }}</bdi></span>
+        </div>
+      @endif
+      @if($att['last_check_out'])
+        <div class="sc-info-row">
+          <span class="sc-info-label">{{ __('scanner.last_check_out') }}</span>
+          <span class="sc-info-val" style="color:var(--amber);"><bdi dir="ltr">{{ $fmt($att['last_check_out']) }}</bdi></span>
         </div>
       @endif
     </div>
 
+    <details class="sc-history" open data-entry-history>
+      <summary>{{ __('scanner.entry_history') }}</summary>
+      @if($att['history']->isEmpty())
+        <div class="sc-h-empty">{{ __('scanner.no_history') }}</div>
+      @else
+        <ul>
+          @foreach($att['history'] as $h)
+            <li>
+              <span><bdi dir="ltr">{{ $fmt($h['at']) }}</bdi></span>
+              <span class="{{ $h['action'] === 'check_in' ? 'sc-h-in' : 'sc-h-out' }}">{{ __('scanner.'.$h['action']) }}</span>
+              <span>{{ $h['staff'] ?: '—' }}@if($h['event']) · {{ $h['event'] }}@endif</span>
+            </li>
+          @endforeach
+        </ul>
+      @endif
+    </details>
+
     @unless($refunded)
-    <form method="POST" action="{{ route('admin.tickets.scanner.status', $ticket) }}">
-      @csrf
-      <div class="sc-actions">
-        @if($ticket->status !== 'checked_in')
-          <button name="status" value="checked_in" class="sc-act-btn sc-act-checkin" type="submit"><i class="fa fa-circle-check"></i> Check In</button>
-        @endif
-        {{-- The scanner "Cancel" button is removed for now (check-in only). --}}
-      </div>
-    </form>
+    <div class="sc-actions">
+      @if($att['can_check_in'])
+        <form method="POST" action="{{ route('admin.tickets.scanner.status', $ticket) }}" style="display:contents;">
+          @csrf
+          <button name="status" value="checked_in" class="sc-act-btn sc-act-checkin" type="submit"><i class="fa fa-circle-check"></i> {{ __('scanner.check_in_button') }}</button>
+        </form>
+      @endif
+      @if($att['can_check_out'])
+        <form method="POST" action="{{ route('admin.tickets.scanner.check-out', $ticket) }}" style="display:contents;" onsubmit="return confirm(@js(__('scanner.check_out_confirm')));">
+          @csrf
+          <button class="sc-act-btn sc-act-checkout" type="submit" data-check-out><i class="fa fa-right-from-bracket"></i> {{ __('scanner.check_out_button') }}</button>
+        </form>
+      @endif
+    </div>
     @endunless
 
     <a href="{{ route('admin.tickets.scanner') }}" class="sc-act-btn sc-act-view sc-scan-another" data-scan-another="true">

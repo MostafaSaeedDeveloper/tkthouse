@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -307,6 +307,16 @@ html, body {
 .sc-status.checked_in     { color: var(--green); background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.3); }
 .sc-status.not_checked_in { color: var(--amber); background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.3); }
 .sc-status.canceled       { color: var(--red);   background: rgba(232,68,90,.12);  border: 1px solid rgba(232,68,90,.3); }
+.sc-status.inside         { color: var(--green); background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.3); }
+.sc-status.checked_out     { color: #60a5fa;      background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.3); }
+.sc-act-checkout { background: rgba(245,158,11,.12); color: var(--amber); border: 1px solid rgba(245,158,11,.3); }
+.sc-history { padding: 0 20px 14px; }
+.sc-history summary { cursor: pointer; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); padding: 8px 0; }
+.sc-history ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.sc-history li { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border); }
+.sc-history li > span:last-child { text-align: end; min-width: 0; }
+.sc-history .sc-h-in { color: var(--green); font-weight: 600; } .sc-history .sc-h-out { color: var(--amber); font-weight: 600; }
+.sc-history .sc-h-empty { color: var(--muted); padding: 6px 0; }
 .sc-status.refunded       { color: #fff;         background: var(--red);          border: 1px solid var(--red); }
 .sc-result--refunded { border-color: var(--red); }
 .sc-refund-banner { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; margin-bottom: 14px; border-radius: 12px; background: rgba(232,68,90,.14); border: 1px solid var(--red); color: var(--text); }
