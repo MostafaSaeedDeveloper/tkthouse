@@ -101,6 +101,7 @@ class IntegrationAccount extends Model
 
     public static function fingerprint(array $config, array $secrets): string
     {
+        unset($config['v3_readiness']); // the verification record is evidence about the credentials, not part of them
         ksort($config);
         ksort($secrets);
 

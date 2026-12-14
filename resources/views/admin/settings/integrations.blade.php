@@ -35,6 +35,39 @@
                     <div class="a-form-actions"><button class="a-btn a-btn--primary" type="submit">Save account</button></div>
                 </form>
                 @endif
+                @if($provider === 'fawaterak')
+                    @php($rd = app(\App\Services\Fawaterak\FawaterakV3Readiness::class))
+                    @php($policy = app(\App\Services\FawaterakService::class)->newPaymentPolicy($account))
+                    <div class="a-m-readiness" style="margin:10px 0">
+                        <strong>v3 readiness</strong>
+                        <x-admin.badge :variant="$policy['version'] ? 'success' : 'warning'">NEW payments: {{ $policy['version'] ? strtoupper($policy['version']) : 'unavailable' }}</x-admin.badge>
+                        <p class="a-hint">{{ $policy['message'] }}</p>
+                        <ol class="a-hint" style="margin:6px 0 6px 18px">
+                            @foreach($rd->status($account) as $key => $step)
+                                <li>{{ $step['done'] ? '✔' : '○' }} <strong>{{ str_replace('_', ' ', $key) }}</strong>{{ $step['required'] ? '' : ' (optional)' }} — {{ $step['done'] ? ($step['at'] ? \Illuminate\Support\Carbon::parse($step['at'])->diffForHumans() : 'done') : $step['detail'] }}</li>
+                            @endforeach
+                        </ol>
+                        @if($canManage)
+                            @if($rd->isApproved($account))
+                                <form method="POST" action="{{ route('admin.integrations.v3-revoke', $account) }}" class="a-btn-group" data-a-confirm="Revoke v3 approval? New Fawaterk payments on this account become unavailable.">@csrf
+                                    <input class="form-control" name="note" placeholder="Why revoke? (required)" minlength="5" required aria-label="Revoke note">
+                                    <button class="a-btn a-btn--outline" type="submit">Revoke v3 approval</button>
+                                </form>
+                            @else
+                                <form method="POST" action="{{ route('admin.integrations.v3-approve', $account) }}" class="a-btn-group" style="flex-wrap:wrap">@csrf
+                                    @if($account->environment !== 'sandbox')
+                                        <select class="form-control" name="evidence_account_id" aria-label="Sandbox evidence account"><option value="">Sandbox evidence account…</option>
+                                            @foreach(($accounts->get('fawaterak', collect()))->where('environment', 'sandbox') as $sb)<option value="{{ $sb->id }}">{{ $sb->name }}</option>@endforeach
+                                        </select>
+                                    @endif
+                                    <input class="form-control" name="note" placeholder="Approval reference (required)" minlength="5" required aria-label="Approval note">
+                                    <input class="form-control" name="confirm" placeholder="Type APPROVE V3" required aria-label="Type APPROVE V3 to confirm" autocomplete="off">
+                                    <button class="a-btn a-btn--outline" type="submit">Approve v3 for new payments</button>
+                                </form>
+                            @endif
+                        @endif
+                    </div>
+                @endif
                 <div class="a-btn-group" style="margin-top:12px;flex-wrap:wrap">
                     @if($canTest)
                         @if($provider === 'email')

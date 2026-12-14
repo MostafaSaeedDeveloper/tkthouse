@@ -36,11 +36,11 @@ final class ProviderCapabilities
             ],
             'search_transactions' => [
                 'paymob' => [self::API, true, 'By transaction id, Paymob order id or merchant order id only (no date/status search).'],
-                'fawaterak' => [self::API, true, 'By invoice id only (getInvoiceData).'],
+                'fawaterak' => [self::API, true, 'v2: by invoice id (getInvoiceData). v3: by intent_key (getTransactionData).'],
             ],
             'transaction_details' => [
                 'paymob' => [self::API, true, 'GET /api/acceptance/transactions/{id}.'],
-                'fawaterak' => [self::API, true, 'GET /api/v2/getInvoiceData/{id}.'],
+                'fawaterak' => [self::API, true, 'v2: GET /api/v2/getInvoiceData/{id}. v3: POST /api/v3/getTransactionData {intent_key}.'],
             ],
             'status_inquiry' => [
                 'paymob' => [self::API, true, 'Server-to-server inquiry with the original merchant account.'],
@@ -48,11 +48,11 @@ final class ProviderCapabilities
             ],
             'refund' => [
                 'paymob' => [self::API, true, 'POST /api/acceptance/void_refund/refund (needs the account to be marked refund-verified and PAYMENTS_REFUNDS_LIVE).'],
-                'fawaterak' => [self::MAN, false, 'No refund-creation API: refund in the Fawaterak dashboard, then record it here with evidence.'],
+                'fawaterak' => [self::API, true, 'v3 payments: POST /api/v3/refund/create (needs the account refund-verified and PAYMENTS_REFUNDS_LIVE; completion confirmed from the signed refund webhook). v2 payments: no API, dashboard refund recorded here.'],
             ],
             'partial_refund' => [
                 'paymob' => [self::API, true, 'amount_cents up to the original amount.'],
-                'fawaterak' => [self::MAN, false, 'Dashboard only.'],
+                'fawaterak' => [self::API, true, 'v3: refundable_amount (>= 1.00) up to the remaining balance. v2 payments: dashboard only.'],
             ],
             'void' => [
                 'paymob' => [self::API, true, 'Card payments only, same business day, no fee.'],
@@ -76,7 +76,7 @@ final class ProviderCapabilities
             ],
             'webhooks' => [
                 'paymob' => [self::API, true, 'Processed callback with per-account HMAC.'],
-                'fawaterak' => [self::API, true, 'Paid / failed / cancel / refund (refund and failed are unsigned).'],
+                'fawaterak' => [self::API, true, 'v3: paid/pending, failed, cancel and refund are all HMAC-signed. v2: failed and refund are unsigned.'],
             ],
             'history' => [
                 'paymob' => [self::MAN, false, 'No history API: built from our attempts, webhook log and the provider flags.'],

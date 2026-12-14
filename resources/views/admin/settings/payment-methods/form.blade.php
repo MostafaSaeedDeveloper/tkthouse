@@ -67,6 +67,25 @@
                     <div id="fawaterak-method-hint" class="a-hint">The dropdown updates when API key changes.</div>
                     @error('fawaterak_provider_key')<div class="a-error" role="alert">{{ $message }}</div>@enderror
                 </div>
+                <x-admin.field label="v3 Client ID" name="fawaterak_v3_client_id" for="fawaterak-v3-client-id" hint="Fawaterak dashboard → Integrations → OAuth client credentials → Create client. Use the account that owns the API key above.">
+                    <input class="form-control" type="text" autocomplete="off" id="fawaterak-v3-client-id" name="fawaterak_v3_client_id" value="{{ old('fawaterak_v3_client_id', $cfg['v3_client_id'] ?? '') }}">
+                </x-admin.field>
+                <x-admin.field label="v3 Client Secret" name="fawaterak_v3_client_secret" for="fawaterak-v3-client-secret" :hint="!empty($cfg['v3_client_secret']) ? 'A secret is stored. Leave blank to keep it.' : 'Shown once by Fawaterak when the client is created.'">
+                    <input class="form-control" type="password" autocomplete="new-password" id="fawaterak-v3-client-secret" name="fawaterak_v3_client_secret" value="">
+                </x-admin.field>
+                @php($v3Current = old('fawaterak_v3_method_id', $cfg['v3_method_id'] ?? ''))
+                <div class="a-field">
+                    <label class="form-label" for="fawaterak-v3-method-select">Fawaterak v3 Payment Method</label>
+                    <select class="form-select" id="fawaterak-v3-method-select" name="fawaterak_v3_method_id" data-current="{{ $v3Current }}">
+                        <option value="">Hosted checkout (customer chooses on Fawaterak)</option>
+                        @if($v3Current !== '')<option value="{{ $v3Current }}" selected>Current: #{{ $v3Current }}</option>@endif
+                    </select>
+                    <div class="a-btn-group" style="margin-top:6px;gap:8px;align-items:center;flex-wrap:wrap">
+                        <button type="button" class="a-btn a-btn--outline a-btn--sm" id="fawaterak-v3-load">Load v3 methods</button>
+                        <span id="fawaterak-v3-hint" class="a-hint" style="margin:0">Used only by API v3. Save the Client ID / Secret first, then load. Pick the method so the customer goes straight to it, like v2.</span>
+                    </div>
+                    @error('fawaterak_v3_method_id')<div class="a-error" role="alert">{{ $message }}</div>@enderror
+                </div>
             </x-admin.form-section>
         </div>
 
@@ -128,6 +147,43 @@
       loading = false;
     }
   };
+
+  // Fawaterk API v3 methods (server-side credentials; nothing secret reaches the browser).
+  const v3Select = document.getElementById('fawaterak-v3-method-select');
+  const v3Hint = document.getElementById('fawaterak-v3-hint');
+  document.getElementById('fawaterak-v3-load')?.addEventListener('click', async () => {
+    v3Hint.textContent = 'Loading v3 methods...';
+    try {
+      const res = await fetch(`{{ route('admin.payment-methods.fawaterak-v3-methods') }}{{ $method->exists ? '?method='.$method->id : '' }}`, { headers: { 'Accept': 'application/json' } });
+      const data = await res.json();
+      if (!res.ok) { v3Hint.textContent = data.message || 'Could not load v3 methods.'; return; }
+      const current = v3Select.dataset.current || '';
+      v3Select.innerHTML = '';
+      const hosted = document.createElement('option');
+      hosted.value = ''; hosted.textContent = 'Hosted checkout (customer chooses on Fawaterak)';
+      v3Select.appendChild(hosted);
+      let found = current === '';
+      // Nothing chosen yet: suggest the same method as v2 when Fawaterk's v3 list contains that id. It is only a suggestion: it counts after Save.
+      const v2 = String(fMethodSelect?.value || '').replace(/[^0-9]/g, '');
+      let suggested = false;
+      (data.methods || []).forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = String(m.id); opt.textContent = `${m.name} (#${m.id})`;
+        if (String(m.id) === current) { opt.selected = true; found = true; }
+        else if (current === '' && v2 !== '' && String(m.id) === v2) { opt.selected = true; suggested = true; opt.textContent += ' (same as v2)'; }
+        v3Select.appendChild(opt);
+      });
+      if (!found) {
+        const opt = document.createElement('option');
+        opt.value = current; opt.selected = true; opt.textContent = `#${current} (not enabled in v3: customer will use the hosted page)`;
+        v3Select.appendChild(opt);
+      }
+      v3Hint.textContent = suggested ? 'Selected the same method as v2 (it is enabled in v3). Press Save to keep it.'
+        : ((data.methods || []).length ? 'v3 methods loaded from Fawaterak.' : 'Fawaterak returned no v3 methods enabled for API integration.');
+    } catch (e) {
+      v3Hint.textContent = 'Could not load v3 methods.';
+    }
+  });
 
   provider.addEventListener('change', toggle);
   fApiKey?.addEventListener('change', loadFawaterakMethods);
