@@ -106,7 +106,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('auth/logout', [StaffAuthController::class, 'logout'])->name('auth.logout');
             Route::get('me', [StaffScannerController::class, 'me'])->middleware('throttle:60,1,api-staff')->name('me');
             Route::get('events/{event:id}/summary', [StaffScannerController::class, 'summary'])->whereNumber('event')->middleware('throttle:60,1,api-staff')->name('events.summary');
-            Route::post('events/{event:id}/scan', [StaffScannerController::class, 'scan'])->whereNumber('event')->middleware('throttle:240,1,api-staff-scan')->name('events.scan');
+            // Approved two-step scanner workflow (as on the website): lookup changes nothing; check-in is an explicit staff action.
+            Route::post('events/{event:id}/lookup', [StaffScannerController::class, 'lookup'])->whereNumber('event')->middleware('throttle:240,1,api-staff-scan')->name('events.lookup');
+            Route::post('events/{event:id}/check-in', [StaffScannerController::class, 'checkIn'])->whereNumber('event')->middleware('throttle:240,1,api-staff-checkin')->name('events.check-in');
         });
     });
 

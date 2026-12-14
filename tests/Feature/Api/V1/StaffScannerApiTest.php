@@ -63,9 +63,14 @@ class StaffScannerApiTest extends TestCase
         return Ticket::query()->where('ticket_number', $order->fresh()->issuedTickets()->value('ticket_number'))->firstOrFail();
     }
 
-    private function scan(string $token, Event $event, string $code, string $source = 'camera')
+    private function lookup(string $token, Event $event, string $code, string $source = 'camera')
     {
-        return $this->bearer($token)->postJson("/api/v1/staff/events/{$event->id}/scan", ['code' => $code, 'source' => $source]);
+        return $this->bearer($token)->postJson("/api/v1/staff/events/{$event->id}/lookup", ['code' => $code, 'source' => $source]);
+    }
+
+    private function checkIn(string $token, Event $event, string $code, string $source = 'camera')
+    {
+        return $this->bearer($token)->postJson("/api/v1/staff/events/{$event->id}/check-in", ['code' => $code, 'source' => $source]);
     }
 
     public function test_the_scanner_api_is_off_unless_enabled(): void
@@ -112,7 +117,7 @@ class StaffScannerApiTest extends TestCase
 
         $staff->removeRole('scanner');
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->bearer($token)->postJson("/api/v1/staff/events/{$event->id}/scan", ['code' => '123'])->assertForbidden()->assertJson(['code' => 'scanner_not_permitted']);
+        $this->bearer($token)->postJson("/api/v1/staff/events/{$event->id}/lookup", ['code' => '123'])->assertForbidden()->assertJson(['code' => 'scanner_not_permitted']);
         $this->assertSame(0, $staff->tokens()->count(), 'the token is deleted');
 
         $other = $this->staff();
@@ -136,7 +141,8 @@ class StaffScannerApiTest extends TestCase
         $token = $this->staffToken($assigned);
         $this->assertSame([$mine->id], collect($this->bearer($token)->getJson('/api/v1/staff/me')->json('data.events'))->pluck('id')->all());
         $this->bearer($token)->getJson("/api/v1/staff/events/{$other->id}/summary")->assertForbidden()->assertJson(['code' => 'event_not_permitted']);
-        $this->scan($token, $other, '123456789012')->assertForbidden();
+        $this->lookup($token, $other, '123456789012')->assertForbidden();
+        $this->checkIn($token, $other, '123456789012')->assertForbidden();
 
         // Staff with no assigned events see current and upcoming events (as on the website: no assignment = no limit).
         $free = $this->staffToken($this->staff());
@@ -145,49 +151,88 @@ class StaffScannerApiTest extends TestCase
         $this->assertNotContains($past->id, $ids);
     }
 
-    public function test_scan_results_come_from_the_shared_engine(): void
+    public function test_lookup_changes_nothing_and_check_in_is_a_separate_staff_action(): void
+    {
+        $event = $this->makeEvent(['name' => 'Door Night']);
+        $token = $this->staffToken($this->staff());
+        $valid = $this->ticketFor($event);
+
+        // Step 1: reading the QR only looks the ticket up (as on the website scanner).
+        $response = $this->lookup($token, $event, $valid->qr_payload)->assertOk()
+            ->assertJsonPath('data.result', 'ready')->assertJsonPath('data.admitted', false)->assertJsonPath('data.can_check_in', true)
+            ->assertJsonPath('data.ticket.ticket_number', $valid->ticket_number)
+            ->assertJsonPath('data.ticket.holder_name', $valid->holder_name)
+            ->assertJsonPath('data.ticket.status', 'not_checked_in');
+        $this->assertArrayNotHasKey('holder_email', $response->json('data.ticket'));
+        $this->assertArrayNotHasKey('holder_phone', $response->json('data.ticket'));
+        $this->assertStringNotContainsString((string) $valid->holder_email, $response->getContent());
+        $this->assertSame('no-store', explode(',', (string) $response->headers->get('Cache-Control'))[0]);
+        $this->assertSame('not_checked_in', $valid->fresh()->status);
+        $this->assertNull($valid->fresh()->checked_in_at);
+        $this->lookup($token, $event, $valid->qr_payload)->assertJsonPath('data.result', 'ready');
+        $this->assertSame('not_checked_in', $valid->fresh()->status, 'looking up twice still changes nothing');
+        $this->assertSame(2, ScanLog::where('ticket_id', $valid->id)->where('action', 'lookup_success')->count());
+        $this->assertSame(0, ScanLog::where('ticket_id', $valid->id)->where('action', 'status_update')->count());
+
+        // Step 2: the staff member presses "Check in".
+        $this->checkIn($token, $event, $valid->qr_payload)->assertOk()
+            ->assertJsonPath('data.result', 'admitted')->assertJsonPath('data.admitted', true)->assertJsonPath('data.can_check_in', false)
+            ->assertJsonPath('data.ticket.status', 'checked_in');
+        $this->assertSame('checked_in', $valid->fresh()->status);
+        $this->assertNotNull($valid->fresh()->checked_in_at);
+
+        // Afterwards: lookup says already checked in (no button); a repeated check-in is refused and changes nothing.
+        $this->lookup($token, $event, $valid->ticket_number)->assertJsonPath('data.result', 'already_checked_in')->assertJsonPath('data.can_check_in', false);
+        $at = $valid->fresh()->checked_in_at;
+        $this->checkIn($token, $event, $valid->ticket_number)->assertJsonPath('data.result', 'already_checked_in')->assertJsonPath('data.admitted', false);
+        $this->assertEquals($at, $valid->fresh()->checked_in_at);
+        $this->assertSame(1, ScanLog::where('ticket_id', $valid->id)->where('action', 'status_update')->count());
+    }
+
+    public function test_refused_tickets_are_refused_at_lookup_and_at_check_in_without_changes(): void
     {
         $event = $this->makeEvent(['name' => 'Door Night']);
         $elsewhere = $this->makeEvent(['name' => 'Elsewhere Night']);
         $token = $this->staffToken($this->staff());
 
-        $valid = $this->ticketFor($event);
-        $response = $this->scan($token, $event, $valid->qr_payload)->assertOk()
-            ->assertJsonPath('data.result', 'admitted')->assertJsonPath('data.admitted', true)
-            ->assertJsonPath('data.ticket.ticket_number', $valid->ticket_number)
-            ->assertJsonPath('data.ticket.holder_name', $valid->holder_name);
-        $this->assertArrayNotHasKey('holder_email', $response->json('data.ticket'));
-        $this->assertArrayNotHasKey('holder_phone', $response->json('data.ticket'));
-        $this->assertStringNotContainsString((string) $valid->holder_email, $response->getContent());
-        $this->assertSame('no-store', explode(',', (string) $response->headers->get('Cache-Control'))[0]);
-        $this->assertSame('checked_in', $valid->fresh()->status);
-
-        $this->scan($token, $event, $valid->qr_payload)->assertJsonPath('data.result', 'already_checked_in')->assertJsonPath('data.admitted', false);
-
         $canceled = $this->ticketFor($event);
         $canceled->update(['status' => 'canceled', 'canceled_at' => now()]);
-        $this->scan($token, $event, $canceled->ticket_number)->assertJsonPath('data.result', 'canceled');
+        $this->lookup($token, $event, $canceled->ticket_number)->assertJsonPath('data.result', 'canceled')->assertJsonPath('data.can_check_in', false);
+        $this->checkIn($token, $event, $canceled->ticket_number)->assertJsonPath('data.result', 'canceled')->assertJsonPath('data.admitted', false);
         $this->assertSame('canceled', $canceled->fresh()->status);
 
         $refunded = $this->ticketFor($event);
         $refunded->update(['status' => 'canceled', 'cancellation_source' => Ticket::SOURCE_REFUND, 'canceled_at' => now()]);
-        $this->scan($token, $event, $refunded->ticket_number)->assertJsonPath('data.result', 'refunded')->assertJsonPath('data.ticket.status', 'refunded');
+        $this->lookup($token, $event, $refunded->ticket_number)->assertJsonPath('data.result', 'refunded')->assertJsonPath('data.ticket.status', 'refunded');
+        $this->checkIn($token, $event, $refunded->ticket_number)->assertJsonPath('data.result', 'refunded');
+        $this->assertSame('canceled', $refunded->fresh()->status);
 
         $foreign = $this->ticketFor($elsewhere);
-        $wrong = $this->scan($token, $event, $foreign->ticket_number)->assertJsonPath('data.result', 'wrong_event')->assertJsonPath('data.ticket.event_name', 'Elsewhere Night');
+        $wrong = $this->lookup($token, $event, $foreign->ticket_number)->assertJsonPath('data.result', 'wrong_event')
+            ->assertJsonPath('data.can_check_in', false)->assertJsonPath('data.ticket.event_name', 'Elsewhere Night');
         $this->assertArrayNotHasKey('holder_name', $wrong->json('data.ticket'));
+        $this->checkIn($token, $event, $foreign->ticket_number)->assertJsonPath('data.result', 'wrong_event');
         $this->assertSame('not_checked_in', $foreign->fresh()->status);
+        $this->assertTrue(ScanLog::where('ticket_id', $foreign->id)->where('action', 'lookup_rejected_wrong_event')->exists());
 
-        $this->scan($token, $event, '99999999999')->assertJsonPath('data.result', 'not_found');
-        $this->scan($token, $event, 'TKH-'.str_repeat('Q', 26))->assertJsonPath('data.result', 'not_found');
-        $this->scan($token, $event, '')->assertStatus(422);
-        $this->scan($token, $event, str_repeat('x', 1001))->assertStatus(422);
+        // A ticket canceled between lookup and "Check in" is refused at check-in.
+        $late = $this->ticketFor($event);
+        $this->lookup($token, $event, $late->ticket_number)->assertJsonPath('data.result', 'ready');
+        $late->update(['status' => 'canceled', 'canceled_at' => now()]);
+        $this->checkIn($token, $event, $late->ticket_number)->assertJsonPath('data.result', 'canceled')->assertJsonPath('data.admitted', false);
+
+        foreach (['lookup', 'checkIn'] as $step) {
+            $this->{$step}($token, $event, '99999999999')->assertJsonPath('data.result', 'not_found');
+            $this->{$step}($token, $event, 'TKH-'.str_repeat('Q', 26))->assertJsonPath('data.result', 'not_found');
+            $this->{$step}($token, $event, '')->assertStatus(422);
+            $this->{$step}($token, $event, str_repeat('x', 1001))->assertStatus(422);
+        }
 
         // The secret part of a scanned code is never stored for unknown codes.
         $this->assertFalse(ScanLog::query()->where('payload', 'like', 'TKH-%')->exists());
     }
 
-    public function test_legacy_and_secure_qr_codes_both_admit(): void
+    public function test_legacy_and_secure_qr_codes_both_work(): void
     {
         $event = $this->makeEvent();
         $token = $this->staffToken($this->staff());
@@ -196,21 +241,27 @@ class StaffScannerApiTest extends TestCase
         $secure = $this->ticketFor($event);
         $this->assertTrue(TicketLinks::isSecurePayload($secure->qr_payload));
 
-        $this->scan($token, $event, $legacy->ticket_number)->assertJsonPath('data.result', 'admitted');
-        $this->scan($token, $event, $secure->qr_payload)->assertJsonPath('data.result', 'admitted');
+        foreach ([$legacy->ticket_number, $secure->qr_payload] as $code) {
+            $this->lookup($token, $event, $code)->assertJsonPath('data.result', 'ready');
+            $this->checkIn($token, $event, $code)->assertJsonPath('data.result', 'admitted');
+        }
         $this->assertFalse(ScanLog::query()->where('payload', $secure->qr_payload)->exists(), 'the scan log keeps the ticket number, not the secure payload');
     }
 
-    public function test_two_devices_scanning_the_same_ticket_admit_it_once(): void
+    public function test_two_devices_checking_in_the_same_ticket_admit_it_once(): void
     {
         $event = $this->makeEvent();
         $ticket = $this->ticketFor($event);
         $a = $this->staffToken($this->staff());
         $b = $this->staffToken($this->staff());
 
+        // Both doors see "ready" before either presses the button.
+        $this->lookup($a, $event, $ticket->ticket_number)->assertJsonPath('data.result', 'ready');
+        $this->lookup($b, $event, $ticket->ticket_number)->assertJsonPath('data.result', 'ready');
+
         $results = [
-            $this->scan($a, $event, $ticket->ticket_number)->json('data.result'),
-            $this->scan($b, $event, $ticket->ticket_number)->json('data.result'),
+            $this->checkIn($a, $event, $ticket->ticket_number)->json('data.result'),
+            $this->checkIn($b, $event, $ticket->ticket_number)->json('data.result'),
         ];
         sort($results);
         $this->assertSame(['admitted', 'already_checked_in'], $results);
@@ -225,10 +276,10 @@ class StaffScannerApiTest extends TestCase
         RateLimiter::clear('staff-manual:'.$staff->id);
 
         for ($i = 0; $i < 30; $i++) {
-            $this->scan($token, $event, (string) (10000000000 + $i), 'manual')->assertOk();
+            $this->lookup($token, $event, (string) (10000000000 + $i), 'manual')->assertOk();
         }
-        $this->scan($token, $event, '10000000099', 'manual')->assertStatus(429);
-        $this->scan($token, $event, '10000000099', 'camera')->assertOk(); // camera scans are not slowed by typed ones
+        $this->lookup($token, $event, '10000000099', 'manual')->assertStatus(429)->assertJson(['code' => 'too_many_attempts']);
+        $this->lookup($token, $event, '10000000099', 'camera')->assertOk(); // camera scans are not slowed by typed ones
     }
 
     public function test_summary_counts_come_from_the_server(): void
@@ -241,9 +292,10 @@ class StaffScannerApiTest extends TestCase
         $canceled = $this->ticketFor($event);
         $canceled->update(['status' => 'canceled']);
 
-        $this->scan($token, $event, $in->ticket_number);
-        $this->scan($token, $event, $in->ticket_number);       // duplicate → rejected
-        $this->scan($token, $event, $canceled->ticket_number); // canceled → rejected
+        $this->lookup($token, $event, $in->ticket_number);         // ready: not a scan result in the list
+        $this->checkIn($token, $event, $in->ticket_number);        // admitted
+        $this->lookup($token, $event, $in->ticket_number);         // already checked in → refused entry
+        $this->lookup($token, $event, $canceled->ticket_number);   // canceled → refused entry
 
         $data = $this->bearer($token)->getJson("/api/v1/staff/events/{$event->id}/summary")->assertOk()->json('data');
         $this->assertSame(['checked_in' => 1, 'remaining' => 1, 'canceled' => 1, 'refunded' => 0, 'rejected_scans' => 2], $data['counts']);
@@ -254,5 +306,18 @@ class StaffScannerApiTest extends TestCase
 
         $this->bearer($token)->postJson('/api/v1/staff/auth/logout')->assertOk();
         $this->assertSame(0, $staff->tokens()->count());
+    }
+
+    public function test_there_is_no_check_out_or_reset_endpoint(): void
+    {
+        $event = $this->makeEvent();
+        $token = $this->staffToken($this->staff());
+        $ticket = $this->ticketFor($event);
+        $this->checkIn($token, $event, $ticket->ticket_number)->assertJsonPath('data.result', 'admitted');
+
+        foreach (['scan', 'check-out', 'checkout', 'reset'] as $path) {
+            $this->bearer($token)->postJson("/api/v1/staff/events/{$event->id}/{$path}", ['code' => $ticket->ticket_number])->assertNotFound();
+        }
+        $this->assertSame('checked_in', $ticket->fresh()->status);
     }
 }
