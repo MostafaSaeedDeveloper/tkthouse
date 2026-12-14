@@ -998,6 +998,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get staffDashboard => 'Door summary';
 
   @override
+  String get scanResultReady => 'Valid ticket — not checked in yet';
+
+  @override
+  String get scanCheckIn => 'Check in';
+
+  @override
+  String get scanNotNow => 'Don\'t check in — scan next';
+
+  @override
   String get scanResultAdmitted => 'Valid — admit';
 
   @override

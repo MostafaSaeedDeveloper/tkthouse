@@ -36,9 +36,12 @@ class StaffSession {
   StaffEvent? event(int id) => events.where((e) => e.id == id).firstOrNull;
 }
 
-/// What the door shows after a scan. The first six come from the server; the rest describe why there is no server
-/// answer — and in every one of those cases the person is NOT admitted.
+/// What the door shows. [ready] is the lookup answer for a valid ticket that is not checked in yet: nothing has
+/// changed on the server, and the staff member must press "Check in" (the same two steps as the website scanner).
+/// The next six come from the server; the rest describe why there is no server answer — and in every one of those
+/// cases the person is NOT admitted.
 enum ScanResultKind {
+  ready,
   admitted,
   alreadyCheckedIn,
   canceled,
@@ -60,6 +63,7 @@ enum ScanResultKind {
   bool get noServerAnswer => const {offline, timeout, error, scannerDisabled, rateLimited}.contains(this);
 
   static ScanResultKind fromServer(String? result) => switch (result) {
+        'ready' => ready,
         'admitted' => admitted,
         'already_checked_in' => alreadyCheckedIn,
         'canceled' => canceled,

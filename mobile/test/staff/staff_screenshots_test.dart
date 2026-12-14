@@ -92,17 +92,30 @@ void main() {
       await tester.pumpAndSettle();
       await shot(tester, '$lang-03-scanner');
 
+      // Step 1 (lookup) → "ready" card with the Check in button; step 2 → admitted.
+      api.on('POST staff/events/7/lookup', scanBody('ready'));
+      api.on('POST staff/events/7/check-in', scanBody('admitted'));
+      camera.present('00012300400');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await shot(tester, '$lang-04-ready');
+      await tester.tap(find.byKey(const Key('scan-check-in')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await shot(tester, '$lang-04b-valid');
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
       final results = {
-        'admitted': '04-valid',
         'already_checked_in': '05-already-checked-in',
         'canceled': '06-canceled',
         'refunded': '07-refunded',
         'wrong_event': '08-wrong-event',
         'not_found': '09-invalid',
       };
-      var n = 0;
+      var n = 1;
       for (final MapEntry(key: result, value: name) in results.entries) {
-        api.on('POST staff/events/7/scan', scanBody(result, ticket: result == 'wrong_event' ? {'ticket_number': '00055500101', 'event_name': 'Second Stage'} : null));
+        api.on('POST staff/events/7/lookup', scanBody(result, ticket: result == 'wrong_event' ? {'ticket_number': '00055500101', 'event_name': 'Second Stage'} : null));
         camera.present('0001230040${n++}');
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));

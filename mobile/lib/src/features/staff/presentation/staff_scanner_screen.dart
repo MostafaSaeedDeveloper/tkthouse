@@ -10,12 +10,15 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/tkt_tokens.dart';
 import '../../../demo/demo_notice.dart';
 import '../application/staff_controllers.dart';
+import '../data/staff_models.dart';
 import 'scan_result_card.dart';
 import 'staff_camera_view.dart';
 
-/// The door scanner for one event. Online only: each code goes to the server, which alone admits or rejects. While a
-/// request is in flight or a result is on screen, new camera frames are ignored. Admissions resume automatically after
-/// [autoResumeAfter]; every rejection or missing answer waits for "Continue", so it cannot be missed.
+/// The door scanner for one event, in the same two steps as the website scanner: reading a QR (or typing a number) only
+/// looks the ticket up; a valid ticket is checked in when staff press "Check in". Online only: the server alone
+/// decides. While a request is in flight or a result is on screen, new camera frames are ignored. After an admission
+/// scanning resumes automatically after [autoResumeAfter]; every rejection or missing answer waits for "Continue", so
+/// it cannot be missed.
 class StaffScannerScreen extends ConsumerStatefulWidget {
   const StaffScannerScreen({super.key, required this.eventId});
 
@@ -38,9 +41,18 @@ class _StaffScannerScreenState extends ConsumerState<StaffScannerScreen> {
   }
 
   Future<void> _submit(String code, {bool manual = false}) async {
-    final outcome = await ref.read(scanControllerProvider(widget.eventId).notifier).submit(code, manual: manual);
+    _feedback(await ref.read(scanControllerProvider(widget.eventId).notifier).submit(code, manual: manual));
+  }
+
+  Future<void> _checkIn() async {
+    _feedback(await ref.read(scanControllerProvider(widget.eventId).notifier).checkIn());
+  }
+
+  void _feedback(ScanOutcome? outcome) {
     if (outcome == null || !mounted) return;
-    if (outcome.kind.admits) {
+    if (outcome.kind == ScanResultKind.ready) {
+      unawaited(HapticFeedback.selectionClick());
+    } else if (outcome.kind.admits) {
       unawaited(HapticFeedback.heavyImpact());
       _resume?.cancel();
       _resume = Timer(StaffScannerScreen.autoResumeAfter, () {
@@ -137,7 +149,7 @@ class _StaffScannerScreenState extends ConsumerState<StaffScannerScreen> {
                       child: Material(
                         color: TktColors.background,
                         borderRadius: BorderRadius.circular(TktRadius.lg),
-                        child: ScanResultCard(outcome: scan.outcome!, onContinue: _continue),
+                        child: ScanResultCard(outcome: scan.outcome!, onContinue: _continue, onCheckIn: _checkIn, busy: scan.busy),
                       ),
                     ),
                   ),

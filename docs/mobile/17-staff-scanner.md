@@ -11,19 +11,28 @@ codes with the phone's own camera. The scanner is native: CameraX + ML Kit on An
 through the maintained `mobile_scanner` 7.5.0 plugin. There is no WebView and no redirect to the website. The website
 scanner (`/admin/tickets/scanner`) is unchanged and remains the fallback.
 
+**Same two steps as the website scanner.** On the website, reading a QR calls `scannerLookup`, which changes nothing
+and shows the ticket with a **Check In** button. Pressing the button calls `scannerStatus` → `TicketCheckIn::apply`.
+The app does exactly that. Reading a QR never admits anyone by itself.
+
 ```
-Phone (Flutter)                             Laravel (same server as the website)
-───────────────                             ─────────────────────────────────────
-camera → QR text ──POST /api/v1/staff/events/{id}/scan──▶ StaffScannerController
-                                                             │  authorise: staff-scanner token, scanner.access,
-                                                             │  event permitted for this account
-                                                             ▼
-                                                   App\Services\Tickets\TicketCheckIn   ◀── website scanner uses
-                                                     find()  → legacy number / legacy QR / secure TKH- payload
-                                                     admit() → row lock, refund / canceled / duplicate / wrong event
-                                                             ▼
-result card ◀──────── { result, admitted, ticket{minimal} } ─┘   scan_logs row (same table as the website)
+Phone (Flutter)                                   Laravel (same server as the website)
+───────────────                                   ─────────────────────────────────────
+1. camera → QR text ──POST /staff/events/{id}/lookup──▶ StaffScannerController::lookup
+                                                          │  authorise: staff-scanner token, scanner.access, event
+                                                          ▼  TicketCheckIn::find (legacy / secure TKH- / strict mode)
+   ticket card ◀── { result: ready | already_checked_in | canceled | refunded | wrong_event | not_found,
+                     can_check_in, ticket{minimal} }     no change to the ticket; scan_logs lookup_* row
+
+2. staff press "Check in" ──POST /staff/events/{id}/check-in──▶ StaffScannerController::checkIn
+                                                          │  find again with the same code and rules
+                                                          ▼  TicketCheckIn::admit → row lock (website engine)
+   result card ◀── { result: admitted | already_checked_in | canceled | refunded | wrong_event, admitted }
+                                                             scan_logs status_update row (same table as the website)
 ```
+
+There is **no check-out, undo or reset** of a check-in, in the app or the API (that proposal was canceled). A
+checked-in ticket stays checked in.
 
 There is **one check-in engine**: `App\Services\Tickets\TicketCheckIn`. It came in with the hotfix and is shared with
 the website scanner. The app API adds authentication, event authorisation and a response shape on top of it. It has
@@ -39,9 +48,9 @@ no admission rules of its own. The app records nothing locally and never decides
 | Staff only see and scan the events assigned to them (`user_managed_events`); other events get 403 `event_not_permitted`. Accounts with no assignments get current events, like the website scanner | `StaffScannerAccess::events / mayScanFor / lookupScope` |
 | Short-lived tokens: 12 h (`MOBILE_STAFF_TOKEN_TTL_HOURS`) | `StaffScannerAccess::issue` |
 | The app cannot grant scanner rights: nothing in Flutter config, no hard-coded e-mails | server-only roles and permissions |
-| Rate limits: login 10/min/IP plus 5 failures per account+IP; scans 240/min per token; manual lookups 30/min per account | `routes/api.php`, controllers |
-| Responses carry only what the door needs: holder name, ticket type, ticket number, event name, check-in time. No e-mail, phone or order data | `StaffScannerController::scan` |
-| The scanned value is never written to application logs. Unknown codes are logged without it; check-ins log the ticket number, as the website does | `StaffScannerController::scan`, `TicketCheckIn::log` |
+| Rate limits: login 10/min/IP plus 5 failures per account+IP; lookups and check-ins 240/min per token each; manual lookups 30/min per account | `routes/api.php`, controllers |
+| Responses carry only what the door needs: holder name, ticket type, ticket number, event name, check-in time. No e-mail, phone or order data | `StaffScannerController::ticket` |
+| The scanned value is never written to application logs. Unknown codes are logged without it; check-ins log the ticket number, as the website does | `StaffScannerController::notFound`, `TicketCheckIn::log` |
 | The staff token is in its own keystore slot (`tkt.staff_token`), never mixed with the customer token. Its own API client, so a staff 401 never signs the customer out | `staff_controllers.dart` |
 | Kill switch: `MOBILE_STAFF_SCANNER_ENABLED=false` (default) → every staff endpoint returns 503 `staff_scanner_disabled` and the app tells staff to use the website scanner | `config/mobile.php` |
 
@@ -63,10 +72,14 @@ conflict-resolution scheme, and that was explicitly out of scope.
 - **Scanner:**
   - live preview with a scan frame (only QR codes inside it are read), flashlight and front/rear switch;
   - "Checking with TKT House…" while a request is in flight;
-  - big result card over the preview; haptics (strong for valid, vibrate for refusals).
+  - a scanned valid ticket shows **"Valid ticket — not checked in yet"** (blue, not green) with holder, type and
+    ticket number, and two buttons: **Check in** and **Don't check in — scan next**. Nothing changes until staff
+    press Check in; the card does not time out into an admission. A second press while the first is in flight is
+    ignored;
+  - big result card over the preview; haptics (strong for admitted, vibrate for refusals).
 - **Duplicate frames:** ignored while a request is in flight and while a result is shown. The same code is also
   ignored for 3 s after resuming, because the QR is usually still in front of the camera. Typed codes are always sent.
-- **Resume:** valid tickets resume scanning automatically after 1.8 s. Every refusal waits for "Continue scanning", so
+- **Resume:** after a server `admitted`, scanning resumes automatically after 1.8 s. Every refusal waits for "Continue scanning", so
   it cannot be missed.
 - **Manual entry:** ticket number or code. Typed lookups are rate-limited on the server. When the camera is denied or
   unavailable, manual entry becomes the main button.
@@ -74,11 +87,12 @@ conflict-resolution scheme, and that was explicitly out of scope.
 - **Session expiry or permission removed:** back to sign-in with "Your scanner session ended".
 
 **Result cards** (EN/AR, RTL supported). Green appears only for a server `admitted` that also carries
-`admitted: true`.
+`admitted: true`; `ready` is shown only when the server also sends `can_check_in: true`.
 
 | Server `result` / condition | Card |
 |---|---|
-| `admitted` | **Valid — admit** (green): holder, type, ticket number |
+| `ready` (lookup) | **Valid ticket — not checked in yet** (blue): holder, type, ticket number, **Check in** button |
+| `admitted` (check-in) | **Valid — admit** (green): holder, type, ticket number |
 | `already_checked_in` | Already checked in — do not admit (amber), with check-in time |
 | `canceled` | Canceled — do not admit (red) |
 | `refunded` | Refunded — do not admit (red), with refund note |
@@ -158,10 +172,10 @@ check-in API.
 | What | Evidence | Status |
 |---|---|---|
 | MariaDB: all branch migrations up/down; scanner race, admission, ticket-access and staff API suites (61) | local MariaDB 10.11 + CI MariaDB job on `4488219` | passed |
-| Laravel staff API (9 tests: off by default, token separation, permission removal/disable/expiry, event scoping, shared-engine results, legacy + secure, two devices, manual rate limit, summary/logout) | `tests/Feature/Api/V1/StaffScannerApiTest.php` | passing locally |
+| Laravel staff API (11 tests: off by default, token separation, permission removal/disable/expiry, event scoping, lookup changes nothing, check-in only by the separate call, refused at lookup and at check-in, cancel between lookup and check-in, legacy + secure, two devices, manual rate limit, summary/logout, no check-out/reset/scan route) | `tests/Feature/Api/V1/StaffScannerApiTest.php` | passing locally (SQLite and MariaDB) |
 | Shared engine (canceled/refunded/duplicate/wrong event/race) | hotfix `ScannerAdmissionTest`, MySQL race test | passing locally (see hotfix docs) |
-| Flutter scan logic (all results, never-green-without-server, in-flight lock, duplicate frames, offline, timeout, 401, 403 variants, 429, 503, oversized code, token separation, pagination) | `test/staff/staff_scan_controller_test.dart` (12) | passing locally |
-| Flutter UI (sign-in, selector, auto-select, results, auto-resume vs Continue, offline banner, camera denied → manual, session expiry, not-permitted sign-in, dashboard + load more, Arabic RTL) | `test/staff/staff_scanner_widget_test.dart` (9) | passing locally |
+| Flutter scan logic (lookup results, check-in only after `ready`, single press, dismiss without check-in, inconsistent answers never valid, in-flight lock, duplicate frames, offline, timeout, 401, 403 variants, 429, 503, oversized code, token separation, pagination) | `test/staff/staff_scan_controller_test.dart` (14) | passing locally |
+| Flutter UI (sign-in, selector, auto-select, ready card → Check in → admitted, ready card dismissed without check-in, results, auto-resume vs Continue, offline banner, camera denied → manual, session expiry, not-permitted sign-in, dashboard + load more, Arabic RTL) | `test/staff/staff_scanner_widget_test.dart` (10) | passing locally |
 | Demo backend contract | `test/staff/staff_demo_test.dart` | passing locally |
 | Native build with the plugin | `flutter build apk --release --flavor demo` | built locally; CAMERA permission and ML Kit libraries verified in the APK |
 | Real native camera view on the iOS simulator | `integration_test/staff_scanner_device_test.dart`, iOS CI job: passed on `a9d0827` and `4488219`. The simulator has no camera; `mobile_scanner` reported it and the app showed "camera could not start", with manual entry as the main action. The demo flow (valid, already in, canceled, wrong event, dashboard) ran through the real app. Screenshots: `screenshots/staff-scanner/ios-simulator-*.png` | passed in CI |

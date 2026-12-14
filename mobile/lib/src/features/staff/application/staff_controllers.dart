@@ -144,9 +144,11 @@ class ScanState {
   bool get showingResult => outcome != null;
 }
 
-/// One scan at a time, always online. The app never records a check-in itself and never shows "admitted" without the
-/// server saying so. Duplicate camera frames are dropped: while a request is in flight, while a result is on screen,
-/// and for [repeatWindow] after continuing with the same code.
+/// One scan at a time, always online, in the same two steps as the website scanner: a scanned or typed code is only
+/// looked up (nothing changes), and a valid ticket is checked in when the staff member presses "Check in". The app
+/// never records a check-in itself and never shows "admitted" without the server saying so. Duplicate camera frames
+/// are dropped: while a request is in flight, while a result is on screen, and for [repeatWindow] after continuing
+/// with the same code.
 class ScanController extends Notifier<ScanState> {
   ScanController(this.eventId);
 
@@ -159,10 +161,15 @@ class ScanController extends Notifier<ScanState> {
   DateTime? _resumedAt;
   DateTime Function() now = DateTime.now;
 
+  /// The code behind a [ScanResultKind.ready] answer, kept in memory only until it is checked in or dismissed.
+  String? _readyCode;
+  bool _readyManual = false;
+
   @override
   ScanState build() => const ScanState();
 
-  /// Returns the outcome, or null when the code was dropped (busy, result on screen, same code repeated).
+  /// Step 1: look the code up. Returns the outcome, or null when the code was dropped (busy, result on screen, same
+  /// code repeated).
   Future<ScanOutcome?> submit(String raw, {bool manual = false}) async {
     final code = raw.trim();
     if (code.isEmpty || state.busy || state.showingResult) return null;
@@ -173,10 +180,27 @@ class ScanController extends Notifier<ScanState> {
       return _show(ScanOutcome(ScanResultKind.invalid, at: now()), offline: false);
     }
 
-    state = ScanState(busy: true, offline: state.offline);
+    final outcome = await _call((repo) => repo.lookup(eventId, code, manual: manual));
+    if (outcome?.kind == ScanResultKind.ready) {
+      _readyCode = code;
+      _readyManual = manual;
+    }
+    return outcome;
+  }
+
+  /// Step 2: the staff member pressed "Check in" for the ticket on screen. Only possible while a [ScanResultKind.ready]
+  /// answer is shown; a second press while the first is in flight is ignored.
+  Future<ScanOutcome?> checkIn() async {
+    final code = _readyCode;
+    if (code == null || state.busy || state.outcome?.kind != ScanResultKind.ready) return null;
+    _readyCode = null;
+    return _call((repo) => repo.checkIn(eventId, code, manual: _readyManual), keep: state.outcome);
+  }
+
+  Future<ScanOutcome?> _call(Future<ScanOutcome> Function(StaffRepository repo) request, {ScanOutcome? keep}) async {
+    state = ScanState(busy: true, outcome: keep, offline: state.offline);
     try {
-      final outcome = await ref.read(staffRepositoryProvider).scan(eventId, code, manual: manual);
-      return _show(outcome, offline: false);
+      return _show(await request(ref.read(staffRepositoryProvider)), offline: false);
     } on ApiException catch (e) {
       final kind = switch (e.kind) {
         ApiErrorKind.network => ScanResultKind.offline,
@@ -203,9 +227,11 @@ class ScanController extends Notifier<ScanState> {
     return outcome;
   }
 
-  /// Back to scanning (button, or the automatic resume after an admission).
+  /// Back to scanning (button, or the automatic resume after an admission). A "ready" ticket that was not checked in
+  /// stays unchanged on the server.
   void resume() {
     _resumedAt = now();
+    _readyCode = null;
     state = ScanState(offline: state.offline);
   }
 }

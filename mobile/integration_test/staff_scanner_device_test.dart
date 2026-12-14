@@ -76,8 +76,11 @@ void main() {
       await tapAndWait(tester, find.byKey(const Key('scan-manual-submit')), find.byKey(Key(resultKey)));
     }
 
-    await manual('DEMO-0005', 'scan-result-admitted');
-    await shot('04-valid');
+    // Two steps, as on the website scanner: the lookup shows the ticket; "Check in" admits it.
+    await manual('DEMO-0005', 'scan-result-ready');
+    await shot('04-ready');
+    await tapAndWait(tester, find.byKey(const Key('scan-check-in')), find.byKey(const Key('scan-result-admitted')));
+    await shot('04b-valid');
     await waitFor(tester, find.byKey(const Key('scan-result-admitted')), gone: true); // auto-resume
     await manual('DEMO-0005', 'scan-result-alreadyCheckedIn');
     await shot('05-already');

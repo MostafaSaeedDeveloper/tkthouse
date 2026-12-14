@@ -32,16 +32,29 @@ class StaffRepository {
     return StaffSummary.fromJson((json['data'] as Map).cast());
   }
 
-  /// Sends the scanned (or typed) code. The server finds the ticket, checks it and records the check-in atomically.
-  /// The code itself is never logged by the app.
-  Future<ScanOutcome> scan(int eventId, String code, {required bool manual}) async {
-    final json = await _api.post('staff/events/$eventId/scan', body: {'code': code, 'source': manual ? 'manual' : 'camera'});
+  /// Step 1 (the camera read a code, or staff typed one): the server looks the ticket up and changes nothing. A valid
+  /// ticket that is not checked in comes back as [ScanResultKind.ready]. The code itself is never logged by the app.
+  Future<ScanOutcome> lookup(int eventId, String code, {required bool manual}) =>
+      _send('staff/events/$eventId/lookup', code, manual: manual);
+
+  /// Step 2 (staff pressed "Check in"): the server finds the ticket again and checks it in under a row lock, so two
+  /// devices cannot both admit it.
+  Future<ScanOutcome> checkIn(int eventId, String code, {required bool manual}) =>
+      _send('staff/events/$eventId/check-in', code, manual: manual);
+
+  Future<ScanOutcome> _send(String path, String code, {required bool manual}) async {
+    final json = await _api.post(path, body: {'code': code, 'source': manual ? 'manual' : 'camera'});
     final data = (json['data'] as Map).cast<String, dynamic>();
     final kind = ScanResultKind.fromServer(data['result'] as String?);
     final ticket = data['ticket'] is Map ? ScannedTicket.fromJson((data['ticket'] as Map).cast()) : null;
-    // Defence in depth: "admitted" only counts when the server also says admitted: true.
-    final admitted = kind == ScanResultKind.admitted && data['admitted'] == true;
-    return ScanOutcome(admitted || kind != ScanResultKind.admitted ? kind : ScanResultKind.error, ticket: ticket, at: DateTime.now());
+    // Defence in depth: "admitted" only counts when the server also says admitted: true, and "ready" only when the
+    // server also says can_check_in: true. Anything inconsistent is shown as an error (do not admit).
+    final consistent = switch (kind) {
+      ScanResultKind.admitted => data['admitted'] == true,
+      ScanResultKind.ready => data['can_check_in'] == true && data['admitted'] != true,
+      _ => data['admitted'] != true,
+    };
+    return ScanOutcome(consistent ? kind : ScanResultKind.error, ticket: ticket, at: DateTime.now());
   }
 
   Future<void> logout() async {

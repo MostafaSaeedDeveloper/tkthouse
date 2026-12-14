@@ -1817,6 +1817,24 @@ abstract class AppLocalizations {
   /// **'Door summary'**
   String get staffDashboard;
 
+  /// No description provided for @scanResultReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid ticket — not checked in yet'**
+  String get scanResultReady;
+
+  /// No description provided for @scanCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check in'**
+  String get scanCheckIn;
+
+  /// No description provided for @scanNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t check in — scan next'**
+  String get scanNotNow;
+
   /// No description provided for @scanResultAdmitted.
   ///
   /// In en, this message translates to:

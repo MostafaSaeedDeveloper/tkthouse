@@ -329,7 +329,9 @@ class DemoBackend implements HttpClientAdapter {
         },
       });
     }
-    if (method == 'POST' && seg[3] == 'scan') {
+    // Two steps, as on the server: "lookup" changes nothing; "check-in" admits a ticket that is still not checked in.
+    if (method == 'POST' && (seg[3] == 'lookup' || seg[3] == 'check-in')) {
+      final checkIn = seg[3] == 'check-in';
       final code = '${body['code'] ?? ''}'.trim().toUpperCase();
       final t = _staffTickets[code];
       String result;
@@ -343,17 +345,22 @@ class DemoBackend implements HttpClientAdapter {
         result = 'canceled';
       } else if (t['status'] == 'checked_in') {
         result = 'already_checked_in';
+      } else if (!checkIn) {
+        result = 'ready';
       } else {
         t['status'] = 'checked_in';
         t['checked_in_at'] = DateTime.now();
         result = 'admitted';
       }
-      if (result != 'not_found') _staffLog.add({'id': _staffLog.length + 1, 'event': eventId, 'result': result, 'ticket_number': code, 'at': DateTime.now()});
+      if (result != 'not_found' && result != 'ready') {
+        _staffLog.add({'id': _staffLog.length + 1, 'event': eventId, 'result': result, 'ticket_number': code, 'at': DateTime.now()});
+      }
       final event = t == null ? null : _staffEvents.firstWhere((e) => e['id'] == t['event']);
       return (200, {
         'data': {
           'result': result,
           'admitted': result == 'admitted',
+          'can_check_in': result == 'ready',
           'ticket': t == null
               ? null
               : result == 'wrong_event'

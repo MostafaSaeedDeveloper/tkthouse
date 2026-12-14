@@ -38,10 +38,11 @@ void stubStaff(FakeApiAdapter api, {List<Map<String, Object?>>? events}) {
   api.on('POST staff/auth/logout', {'data': {'signed_out': true}});
 }
 
-Map<String, Object?> scanBody(String result, {bool? admitted, Map<String, Object?>? ticket}) => {
+Map<String, Object?> scanBody(String result, {bool? admitted, bool? canCheckIn, Map<String, Object?>? ticket}) => {
       'data': {
         'result': result,
         'admitted': admitted ?? result == 'admitted',
+        'can_check_in': canCheckIn ?? result == 'ready',
         'ticket': ticket ??
             (result == 'not_found'
                 ? null
@@ -50,8 +51,8 @@ Map<String, Object?> scanBody(String result, {bool? admitted, Map<String, Object
                     'holder_name': 'Synthetic Guest',
                     'ticket_type': 'VIP',
                     'event_name': 'Synthetic Night',
-                    'status': result == 'refunded' ? 'refunded' : (result == 'canceled' ? 'canceled' : 'checked_in'),
-                    'checked_in_at': '2026-12-11T20:15:00+00:00',
+                    'status': result == 'refunded' ? 'refunded' : (result == 'canceled' ? 'canceled' : (result == 'ready' ? 'not_checked_in' : 'checked_in')),
+                    'checked_in_at': result == 'ready' ? null : '2026-12-11T20:15:00+00:00',
                     'refund_note': result == 'refunded' ? 'Refunded on 10 Dec.' : null,
                   }),
       },

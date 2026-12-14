@@ -853,16 +853,71 @@ paths:
                       counted_at: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { description: 'Not permitted for this event (`event_not_permitted`) or no scanner access' }
-  /staff/events/{eventId}/scan:
+  /staff/events/{eventId}/lookup:
     post:
       tags: [staff-scanner]
-      summary: Check a scanned or typed code and, if valid, record the check-in (atomic, row-locked)
+      summary: 'Step 1 — look a scanned or typed code up (changes nothing)'
       description: >-
-        One request = lookup + check-in by TicketCheckIn::find and TicketCheckIn::admit (same rules as the website
-        scanner). Accepts legacy ticket numbers / legacy QR values and secure `TKH-` payloads; with
-        TICKET_SCANNER_REQUIRE_SECURE_PAYLOAD=true a ticket that has a secure payload must be presented by it. Always
-        200 with a `result`; only `admitted` with `admitted: true` lets someone in. Unknown codes are logged without the
-        scanned value. Throttled 240/min per staff token; `source: manual` additionally 30/min per account.
+        Same two-step workflow as the website scanner (scannerLookup → "Check In" button → scannerStatus). Finds the
+        ticket with TicketCheckIn::find (legacy ticket numbers / legacy QR values and secure `TKH-` payloads; with
+        TICKET_SCANNER_REQUIRE_SECURE_PAYLOAD=true a ticket that has a secure payload must be presented by it) and
+        reports its state. Never changes the ticket. `ready` with `can_check_in: true` means a valid ticket for this
+        event that is not checked in yet; staff then call /check-in. Wrong-event, canceled and refunded tickets are
+        refused here. Logged as lookup_success / lookup_failed / lookup_rejected_* (unknown codes without the scanned
+        value). Throttled 240/min per staff token; `source: manual` additionally 30/min per account.
+      security: [{ staffBearer: [] }]
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 1000 }
+                source: { type: string, enum: [camera, manual], default: camera }
+      responses:
+        '200':
+          description: The server's decision (Cache-Control no-store)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      result: { type: string, enum: [ready, admitted, already_checked_in, canceled, refunded, wrong_event, not_found] }
+                      admitted: { type: boolean, description: 'always false for lookup' }
+                      can_check_in: { type: boolean, description: 'true only with result ready' }
+                      ticket:
+                        nullable: true
+                        description: 'null for not_found; only ticket_number and event_name for wrong_event; no e-mail, phone or order data'
+                        type: object
+                        properties:
+                          ticket_number: { type: string }
+                          holder_name: { type: string, nullable: true }
+                          ticket_type: { type: string, nullable: true }
+                          event_name: { type: string, nullable: true }
+                          status: { type: string, enum: [not_checked_in, checked_in, canceled, refunded] }
+                          checked_in_at: { type: string, format: date-time, nullable: true }
+                          refund_note: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { description: '`event_not_permitted` or `scanner_not_permitted`' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Too many manual lookups (`too_many_attempts`), Retry-After header }
+        '503': { description: Staff scanner switched off (`staff_scanner_disabled`) }
+  /staff/events/{eventId}/check-in:
+    post:
+      tags: [staff-scanner]
+      summary: 'Step 2 — staff pressed "Check in": record the check-in (atomic, row-locked)'
+      description: >-
+        The same code is sent again and found again under the same rules, then TicketCheckIn::admit decides under a
+        row lock (the engine behind the website's scannerStatus). A ticket checked in by another device, canceled or
+        refunded since the lookup is refused. Only `admitted` with `admitted: true` lets someone in. There is no
+        check-out, undo or reset endpoint. Throttled 240/min per staff token.
       security: [{ staffBearer: [] }]
       parameters:
         - { name: eventId, in: path, required: true, schema: { type: integer } }
@@ -889,6 +944,7 @@ paths:
                     properties:
                       result: { type: string, enum: [admitted, already_checked_in, canceled, refunded, wrong_event, not_found] }
                       admitted: { type: boolean }
+                      can_check_in: { type: boolean, description: 'always false for check-in' }
                       ticket:
                         nullable: true
                         description: 'null for not_found; only ticket_number and event_name for wrong_event; no e-mail, phone or order data'

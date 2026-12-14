@@ -993,6 +993,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get staffDashboard => 'ملخص الدخول';
 
   @override
+  String get scanResultReady => 'تذكرة صالحة — لم يتم تسجيل دخولها بعد';
+
+  @override
+  String get scanCheckIn => 'تسجيل الدخول';
+
+  @override
+  String get scanNotNow => 'بدون تسجيل — مسح التذكرة التالية';
+
+  @override
   String get scanResultAdmitted => 'صالحة — اسمح بالدخول';
 
   @override

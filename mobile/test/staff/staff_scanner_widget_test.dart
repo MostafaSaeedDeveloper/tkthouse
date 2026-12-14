@@ -50,16 +50,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('fake-camera')), findsOneWidget);
 
-    api.on('POST staff/events/7/scan', scanBody('admitted'));
+    // Step 1: reading the QR only looks the ticket up.
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
+    api.on('POST staff/events/7/check-in', scanBody('admitted'));
     camera.present('00012300401');
     await tester.pump();
     expect(find.byKey(const Key('scan-checking')), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump();
-    expect(find.byKey(const Key('scan-result-admitted')), findsOneWidget);
-    expect(find.text('Valid — admit'), findsOneWidget);
+    expect(find.byKey(const Key('scan-result-ready')), findsOneWidget);
+    expect(find.text('Valid ticket — not checked in yet'), findsOneWidget);
     expect(find.text('Synthetic Guest'), findsOneWidget);
     expect(find.text('VIP'), findsOneWidget);
+    expect(api.calls('POST staff/events/7/check-in'), isEmpty);
+    // A "ready" card waits for staff: it never turns into an admission on its own.
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('scan-result-ready')), findsOneWidget);
+    expect(api.calls('POST staff/events/7/check-in'), isEmpty);
+
+    // Step 2: staff press "Check in".
+    await tester.tap(find.byKey(const Key('scan-check-in')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    expect(find.byKey(const Key('scan-result-admitted')), findsOneWidget);
+    expect(find.text('Valid — admit'), findsOneWidget);
+    expect(api.calls('POST staff/events/7/check-in'), hasLength(1));
+    expect((api.calls('POST staff/events/7/check-in').single.data as Map)['code'], '00012300401');
 
     // Admissions resume on their own.
     await tester.pump(StaffScannerScreen.autoResumeAfter + const Duration(milliseconds: 100));
@@ -70,10 +87,10 @@ void main() {
     // The same QR still in front of the camera right after resuming is ignored (no second request)…
     camera.present('00012300401');
     await tester.pumpAndSettle();
-    expect(api.calls('POST staff/events/7/scan'), hasLength(1));
+    expect(api.calls('POST staff/events/7/lookup'), hasLength(1));
 
     // …another ticket the server reports as already used must be dismissed by hand.
-    api.on('POST staff/events/7/scan', scanBody('already_checked_in'));
+    api.on('POST staff/events/7/lookup', scanBody('already_checked_in'));
     camera.present('TKH-ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('scan-result-alreadyCheckedIn')), findsOneWidget);
@@ -99,7 +116,7 @@ void main() {
     };
     var n = 0;
     for (final MapEntry(key: result, value: (key, title)) in cases.entries) {
-      api.on('POST staff/events/7/scan', scanBody(result, ticket: result == 'wrong_event' ? {'ticket_number': '00055500101', 'event_name': 'Other Night'} : null));
+      api.on('POST staff/events/7/lookup', scanBody(result, ticket: result == 'wrong_event' ? {'ticket_number': '00055500101', 'event_name': 'Other Night'} : null));
       camera.present('0001230040${n++}');
       await tester.pumpAndSettle();
       expect(find.byKey(Key(key)), findsOneWidget, reason: result);
@@ -134,14 +151,21 @@ void main() {
     expect(find.byKey(const Key('fake-camera-denied')), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Enter ticket number'), findsOneWidget, reason: 'manual entry becomes the main action');
 
-    api.on('POST staff/events/7/scan', scanBody('admitted'));
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
+    api.on('POST staff/events/7/check-in', scanBody('admitted'));
     await tester.tap(find.byKey(const Key('scan-manual')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('scan-manual-field')), '00012300401');
     await tester.tap(find.byKey(const Key('scan-manual-submit')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('scan-result-ready')), findsOneWidget);
+    expect((api.calls('POST staff/events/7/lookup').single.data as Map)['source'], 'manual');
+    await tester.tap(find.byKey(const Key('scan-check-in')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
     expect(find.byKey(const Key('scan-result-admitted')), findsOneWidget);
-    final body = api.calls('POST staff/events/7/scan').single.data as Map;
+    final body = api.calls('POST staff/events/7/check-in').single.data as Map;
     expect(body['source'], 'manual');
     await tester.pump(const Duration(seconds: 3));
   });
@@ -152,7 +176,7 @@ void main() {
     await tester.tap(find.byKey(const Key('staff-event-7')));
     await tester.pumpAndSettle();
 
-    api.on('POST staff/events/7/scan', {'message': 'Unauthenticated.', 'code': 'unauthenticated'}, status: 401);
+    api.on('POST staff/events/7/lookup', {'message': 'Unauthenticated.', 'code': 'unauthenticated'}, status: 401);
     camera.present('00012300401');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('staff-session-expired')), findsOneWidget);
@@ -200,7 +224,7 @@ void main() {
     await signIn(tester);
     await tester.tap(find.byKey(const Key('staff-event-7')));
     await tester.pumpAndSettle();
-    api.on('POST staff/events/7/scan', scanBody('refunded'));
+    api.on('POST staff/events/7/lookup', scanBody('refunded'));
     camera.present('00012300401');
     await tester.pumpAndSettle();
 
@@ -234,10 +258,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(Directionality.of(tester.element(find.byKey(const Key('fake-camera')))), TextDirection.rtl);
 
-    api.on('POST staff/events/7/scan', scanBody('canceled'));
+    api.on('POST staff/events/7/lookup', scanBody('canceled'));
     camera.present('TKH-ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     await tester.pumpAndSettle();
     expect(find.text('ملغاة — لا تسمح بالدخول'), findsOneWidget);
     expect(find.text('متابعة المسح'), findsOneWidget);
+  });
+
+  testWidgets('a "ready" ticket can be dismissed without checking it in', (tester) async {
+    await openStaff(tester);
+    await signIn(tester);
+    await tester.tap(find.byKey(const Key('staff-event-7')));
+    await tester.pumpAndSettle();
+
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
+    camera.present('00012300401');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('scan-result-ready')), findsOneWidget);
+    expect(find.text("Don't check in — scan next"), findsOneWidget);
+    await tester.tap(find.byKey(const Key('scan-continue')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('scan-result-ready')), findsNothing);
+    expect(api.calls('POST staff/events/7/check-in'), isEmpty);
   });
 }

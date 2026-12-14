@@ -5,8 +5,10 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../core/theme/tkt_tokens.dart';
 import '../data/staff_models.dart';
 
-/// Colour, icon and headline per result. Green appears ONLY for a server "admitted".
+/// Colour, icon and headline per result. Green appears ONLY for a server "admitted"; "ready" (found, not checked in
+/// yet) is blue, so nobody mistakes a lookup for an admission.
 ({Color color, IconData icon, String title}) scanResultStyle(AppLocalizations l10n, ScanOutcome o) => switch (o.kind) {
+      ScanResultKind.ready => (color: TktColors.info, icon: Icons.confirmation_number_rounded, title: l10n.scanResultReady),
       ScanResultKind.admitted => (color: TktColors.success, icon: Icons.check_circle_rounded, title: l10n.scanResultAdmitted),
       ScanResultKind.alreadyCheckedIn => (color: TktColors.warning, icon: Icons.replay_circle_filled_rounded, title: l10n.scanResultAlreadyCheckedIn),
       ScanResultKind.canceled => (color: TktColors.danger, icon: Icons.block_rounded, title: l10n.scanResultCanceled),
@@ -24,10 +26,16 @@ import '../data/staff_models.dart';
 
 /// The answer for the person at the door: big, coloured, minimal data (name, type, ticket number).
 class ScanResultCard extends StatelessWidget {
-  const ScanResultCard({super.key, required this.outcome, this.onContinue});
+  const ScanResultCard({super.key, required this.outcome, this.onContinue, this.onCheckIn, this.busy = false});
 
   final ScanOutcome outcome;
   final VoidCallback? onContinue;
+
+  /// Shown only for a [ScanResultKind.ready] answer: the explicit staff action that checks the ticket in.
+  final VoidCallback? onCheckIn;
+
+  /// A check-in request is in flight: both buttons are disabled.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -82,13 +90,32 @@ class ScanResultCard extends StatelessWidget {
                 Expanded(child: Text(value, style: theme.textTheme.bodyLarge, textDirection: label == l10n.scanTicketNumber ? TextDirection.ltr : null)),
               ]),
             ),
-          if (onContinue != null) ...[
+          if (outcome.kind == ScanResultKind.ready && onCheckIn != null) ...[
+            const SizedBox(height: TktSpace.md),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const Key('scan-check-in'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: busy ? null : onCheckIn,
+                icon: const Icon(Icons.how_to_reg_rounded),
+                label: Text(l10n.scanCheckIn),
+              ),
+            ),
+            if (onContinue != null) ...[
+              const SizedBox(height: TktSpace.xs),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(key: const Key('scan-continue'), onPressed: busy ? null : onContinue, child: Text(l10n.scanNotNow)),
+              ),
+            ],
+          ] else if (onContinue != null) ...[
             const SizedBox(height: TktSpace.md),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
                 key: const Key('scan-continue'),
-                onPressed: onContinue,
+                onPressed: busy ? null : onContinue,
                 icon: const Icon(Icons.qr_code_scanner_rounded),
                 label: Text(l10n.scanContinue),
               ),

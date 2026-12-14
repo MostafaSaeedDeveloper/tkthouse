@@ -30,10 +30,10 @@ class _SlowAdapter implements HttpClientAdapter {
 
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
-    if (options.uri.path.endsWith('/scan')) calls++;
+    if (options.uri.path.endsWith('/lookup')) calls++;
     await gate.future;
     if (timeout) throw DioException(requestOptions: options, type: DioExceptionType.receiveTimeout);
-    return ResponseBody.fromString(jsonEncode(scanBody('admitted')), 200, headers: {
+    return ResponseBody.fromString(jsonEncode(scanBody('ready')), 200, headers: {
       Headers.contentTypeHeader: ['application/json'],
     });
   }
@@ -50,11 +50,11 @@ void main() {
     stubStaff(api);
   });
 
-  test('every server result maps to its own outcome; legacy and secure codes are sent verbatim', () async {
+  test('reading a code only looks it up; each lookup result maps to its own outcome; codes are sent verbatim', () async {
     final c = keepAlive(staffContainer(api, staffToken: 'staff-token'));
     addTearDown(c.dispose);
     final expected = {
-      'admitted': ScanResultKind.admitted,
+      'ready': ScanResultKind.ready,
       'already_checked_in': ScanResultKind.alreadyCheckedIn,
       'canceled': ScanResultKind.canceled,
       'refunded': ScanResultKind.refunded,
@@ -64,26 +64,74 @@ void main() {
     final codes = ['00012300401', 'TKH-ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
     var i = 0;
     for (final entry in expected.entries) {
-      api.on('POST staff/events/7/scan', scanBody(entry.key));
+      api.on('POST staff/events/7/lookup', scanBody(entry.key));
       final ctl = c.read(scanControllerProvider(7).notifier);
       final code = codes[i++ % 2];
       final outcome = await ctl.submit(code);
       expect(outcome!.kind, entry.value, reason: entry.key);
-      expect(outcome.kind.admits, entry.key == 'admitted');
-      final sent = jsonDecode(jsonEncode(api.calls('POST staff/events/7/scan').last.data)) as Map;
+      expect(outcome.kind.admits, isFalse, reason: 'a lookup never admits');
+      final sent = jsonDecode(jsonEncode(api.calls('POST staff/events/7/lookup').last.data)) as Map;
       expect(sent['code'], code);
       expect(sent['source'], 'camera');
       ctl.resume();
     }
-    final last = api.calls('POST staff/events/7/scan').last;
+    expect(api.calls('POST staff/events/7/check-in'), isEmpty, reason: 'nothing is checked in without the staff action');
+    final last = api.calls('POST staff/events/7/lookup').last;
     expect(last.headers['Authorization'], 'Bearer staff-token', reason: 'staff calls carry the staff token, never the customer token');
   });
 
-  test('"admitted" without admitted:true from the server is never shown as valid', () async {
+  test('"Check in" sends the same code once and only after a "ready" lookup', () async {
     final c = keepAlive(staffContainer(api, staffToken: 'staff-token'));
     addTearDown(c.dispose);
-    api.on('POST staff/events/7/scan', scanBody('admitted', admitted: false));
-    final outcome = await c.read(scanControllerProvider(7).notifier).submit('00012300401');
+    final ctl = c.read(scanControllerProvider(7).notifier);
+
+    expect(await ctl.checkIn(), isNull, reason: 'nothing on screen to check in');
+
+    api.on('POST staff/events/7/lookup', scanBody('canceled'));
+    await ctl.submit('00012300301');
+    expect(await ctl.checkIn(), isNull, reason: 'a refused ticket has no check-in');
+    ctl.resume();
+
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
+    api.on('POST staff/events/7/check-in', scanBody('admitted'));
+    await ctl.submit('TKH-ABCDEFGHIJKLMNOPQRSTUVWXYZ', manual: true);
+    expect(c.read(scanControllerProvider(7)).outcome!.kind, ScanResultKind.ready);
+    final pressed = ctl.checkIn();
+    expect(await ctl.checkIn(), isNull, reason: 'a second press while the first is in flight is ignored');
+    final outcome = await pressed;
+    expect(outcome!.kind, ScanResultKind.admitted);
+    expect(outcome.kind.admits, isTrue);
+    final sent = api.calls('POST staff/events/7/check-in').single.data as Map;
+    expect(sent['code'], 'TKH-ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    expect(sent['source'], 'manual');
+    expect(await ctl.checkIn(), isNull, reason: 'after the answer there is nothing left to check in');
+
+    // A "ready" ticket that staff dismiss stays unchanged: no check-in request.
+    ctl.resume();
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
+    await ctl.submit('00099900101');
+    ctl.resume();
+    expect(await ctl.checkIn(), isNull);
+    expect(api.calls('POST staff/events/7/check-in'), hasLength(1));
+
+    // Another device checked it in between lookup and the button: the server says so, the app shows it.
+    api.on('POST staff/events/7/check-in', scanBody('already_checked_in'));
+    await ctl.submit('00088800101', manual: true);
+    expect((await ctl.checkIn())!.kind, ScanResultKind.alreadyCheckedIn);
+  });
+
+  test('inconsistent server answers are never shown as valid or ready', () async {
+    final c = keepAlive(staffContainer(api, staffToken: 'staff-token'));
+    addTearDown(c.dispose);
+    final ctl = c.read(scanControllerProvider(7).notifier);
+    api.on('POST staff/events/7/lookup', scanBody('ready', canCheckIn: false));
+    expect((await ctl.submit('00012300401'))!.kind, ScanResultKind.error);
+    ctl.resume();
+
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
+    api.on('POST staff/events/7/check-in', scanBody('admitted', admitted: false));
+    await ctl.submit('00099900101');
+    final outcome = await ctl.checkIn();
     expect(outcome!.kind, ScanResultKind.error);
     expect(outcome.kind.admits, isFalse);
   });
@@ -100,7 +148,7 @@ void main() {
     expect(await ctl.submit('00012300401'), isNull);
     expect(await ctl.submit('00099900101'), isNull);
     gate.complete();
-    expect((await first)!.kind, ScanResultKind.admitted);
+    expect((await first)!.kind, ScanResultKind.ready);
     expect(slow.calls, 1);
 
     // Result on screen: the camera keeps seeing codes, nothing is sent.
@@ -111,7 +159,7 @@ void main() {
   test('the same code right after "continue" is ignored for a moment (the QR is still in front of the camera)', () async {
     final c = keepAlive(staffContainer(api, staffToken: 'staff-token'));
     addTearDown(c.dispose);
-    api.on('POST staff/events/7/scan', scanBody('admitted'));
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
     final ctl = c.read(scanControllerProvider(7).notifier);
     var clock = DateTime(2026, 12, 11, 20);
     ctl.now = () => clock;
@@ -119,17 +167,17 @@ void main() {
     await ctl.submit('00012300401');
     ctl.resume();
     expect(await ctl.submit('00012300401'), isNull);
-    expect(api.calls('POST staff/events/7/scan'), hasLength(1));
+    expect(api.calls('POST staff/events/7/lookup'), hasLength(1));
 
     // Typed by hand on purpose: always sent.
-    api.on('POST staff/events/7/scan', scanBody('already_checked_in'));
+    api.on('POST staff/events/7/lookup', scanBody('already_checked_in'));
     expect((await ctl.submit('00012300401', manual: true))!.kind, ScanResultKind.alreadyCheckedIn);
     ctl.resume();
 
     clock = clock.add(const Duration(seconds: 4));
     expect((await ctl.submit('00012300401'))!.kind, ScanResultKind.alreadyCheckedIn);
-    expect(api.calls('POST staff/events/7/scan'), hasLength(3));
-    final manual = api.calls('POST staff/events/7/scan')[1].data as Map;
+    expect(api.calls('POST staff/events/7/lookup'), hasLength(3));
+    final manual = api.calls('POST staff/events/7/lookup')[1].data as Map;
     expect(manual['source'], 'manual');
   });
 
@@ -147,7 +195,7 @@ void main() {
     ctl.resume();
     expect(c.read(scanControllerProvider(7)).offline, isTrue, reason: 'the banner stays until the server answers');
     api.offline = false;
-    api.on('POST staff/events/7/scan', scanBody('admitted'));
+    api.on('POST staff/events/7/lookup', scanBody('ready'));
     await ctl.submit('00099900101');
     expect(c.read(scanControllerProvider(7)).offline, isFalse);
   });
@@ -168,7 +216,7 @@ void main() {
     await c.read(staffSessionProvider.notifier).restore();
     expect(c.read(staffSessionProvider), isA<StaffSignedIn>());
 
-    api.on('POST staff/events/7/scan', {'message': 'Unauthenticated.', 'code': 'unauthenticated'}, status: 401);
+    api.on('POST staff/events/7/lookup', {'message': 'Unauthenticated.', 'code': 'unauthenticated'}, status: 401);
     final outcome = await c.read(scanControllerProvider(7).notifier).submit('00012300401');
     expect(outcome!.kind, ScanResultKind.sessionExpired);
     await Future<void>.delayed(Duration.zero);
@@ -184,11 +232,11 @@ void main() {
     addTearDown(c.dispose);
     await c.read(staffSessionProvider.notifier).restore();
 
-    api.on('POST staff/events/9/scan', {'message': 'You may not scan for this event.', 'code': 'event_not_permitted'}, status: 403);
+    api.on('POST staff/events/9/lookup', {'message': 'You may not scan for this event.', 'code': 'event_not_permitted'}, status: 403);
     expect((await c.read(scanControllerProvider(9).notifier).submit('00012300401'))!.kind, ScanResultKind.eventNotPermitted);
     expect(c.read(staffSessionProvider), isA<StaffSignedIn>());
 
-    api.on('POST staff/events/7/scan', {'message': 'No scanner access.', 'code': 'scanner_not_permitted'}, status: 403);
+    api.on('POST staff/events/7/lookup', {'message': 'No scanner access.', 'code': 'scanner_not_permitted'}, status: 403);
     expect((await c.read(scanControllerProvider(7).notifier).submit('00012300401'))!.kind, ScanResultKind.sessionExpired);
     expect(c.read(staffSessionProvider), isA<StaffSignedOut>());
   });
@@ -198,11 +246,11 @@ void main() {
     addTearDown(c.dispose);
     final ctl = c.read(scanControllerProvider(7).notifier);
 
-    api.on('POST staff/events/7/scan', {'message': 'Too many manual lookups.', 'code': 'too_many_attempts'}, status: 429);
+    api.on('POST staff/events/7/lookup', {'message': 'Too many manual lookups.', 'code': 'too_many_attempts'}, status: 429);
     expect((await ctl.submit('00012300401', manual: true))!.kind, ScanResultKind.rateLimited);
     ctl.resume();
 
-    api.on('POST staff/events/7/scan', {'message': 'Off.', 'code': 'staff_scanner_disabled'}, status: 503);
+    api.on('POST staff/events/7/lookup', {'message': 'Off.', 'code': 'staff_scanner_disabled'}, status: 503);
     expect((await ctl.submit('00099900101'))!.kind, ScanResultKind.scannerDisabled);
     ctl.resume();
 
@@ -252,9 +300,11 @@ void main() {
     expect(all.hasMore, isFalse);
   });
 
-  test('"admitted" only ever comes from the server answer', () {
-    // ScanResultKind.admitted can only come from ScanResultKind.fromServer.
+  test('"admitted" and "ready" only ever come from the server answer', () {
+    // ScanResultKind.admitted / ready can only come from ScanResultKind.fromServer.
     expect(ScanResultKind.fromServer('admitted'), ScanResultKind.admitted);
+    expect(ScanResultKind.fromServer('ready'), ScanResultKind.ready);
+    expect(ScanResultKind.ready.admits, isFalse);
     expect(ScanResultKind.fromServer(null), ScanResultKind.error);
     expect(ScanResultKind.fromServer('updated'), ScanResultKind.error);
   });

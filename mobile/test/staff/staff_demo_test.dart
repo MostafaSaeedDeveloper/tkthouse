@@ -36,7 +36,10 @@ void main() {
       return o!.kind;
     }
 
-    expect(await s('DEMO-0005'), ScanResultKind.admitted);
+    // Two steps, as on the server: lookup changes nothing; "Check in" admits.
+    expect(await scan.submit('DEMO-0005', manual: true).then((o) => o!.kind), ScanResultKind.ready);
+    expect((await scan.checkIn())!.kind, ScanResultKind.admitted);
+    scan.resume();
     expect(await s('DEMO-0005'), ScanResultKind.alreadyCheckedIn);
     expect(await s('DEMO-0003'), ScanResultKind.canceled);
     expect(await s('DEMO-0004'), ScanResultKind.refunded);
