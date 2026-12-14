@@ -278,6 +278,8 @@ Route::middleware(['auth', 'admin.panel', \App\Http\Middleware\AppMaintenance::c
     Route::post('settings/integrations/accounts/{account}/enable', [IntegrationController::class, 'enable'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.enable');
     Route::post('settings/integrations/accounts/{account}/disable', [IntegrationController::class, 'disable'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.disable');
     Route::post('settings/integrations/accounts/{account}/attest', [IntegrationController::class, 'attest'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.attest');
+    Route::post('settings/integrations/accounts/{account}/v3-approve', [IntegrationController::class, 'approveV3'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.v3-approve');
+    Route::post('settings/integrations/accounts/{account}/v3-revoke', [IntegrationController::class, 'revokeV3'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.v3-revoke');
     Route::post('settings/integrations/accounts/{account}/refund-verified', [IntegrationController::class, 'refundVerified'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.refund-verified');
     Route::post('settings/integrations/accounts/{account}/archive', [IntegrationController::class, 'archive'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.archive');
     Route::delete('settings/integrations/accounts/{account}', [IntegrationController::class, 'destroy'])->middleware('permission:payments.accounts.manage|settings.integrations.manage')->name('integrations.destroy');
@@ -294,6 +296,7 @@ Route::middleware(['auth', 'admin.panel', \App\Http\Middleware\AppMaintenance::c
         ->middlewareFor(['edit', 'update'], 'permission:payment-methods.update')
         ->middlewareFor('destroy', 'permission:payment-methods.delete');
     Route::post('payment-methods/{payment_method}/default', [PaymentMethodController::class, 'toggleDefault'])->middleware('permission:payment-methods.update')->name('payment-methods.default');
+    Route::get('payment-methods/fawaterak/v3-methods', [PaymentMethodController::class, 'fawaterakV3Methods'])->middleware('permission:payment-methods.view')->name('payment-methods.fawaterak-v3-methods');
     Route::get('payment-methods/fawaterak/methods', [PaymentMethodController::class, 'fawaterakMethods'])->middleware('permission:payment-methods.view')->name('payment-methods.fawaterak-methods');
 
     Route::resource('promo-codes', PromoCodeController::class)->except('show')

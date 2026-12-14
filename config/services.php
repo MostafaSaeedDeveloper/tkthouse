@@ -50,6 +50,14 @@ return [
     'fawaterak' => [
         'api_url' => env('FAWATERAK_API_URL', 'https://app.fawaterk.com/api/v2'),
         'api_key' => env('FAWATERAK_API_KEY'),
+        // API version used for NEW payments only (v2 | v3). Every payment attempt records the version it was opened with and is always
+        // verified with that same version, so changing this never affects payments already in flight. v2 is retired by Fawaterk on 1 Jan 2027.
+        'api_version' => env('FAWATERAK_API_VERSION', 'v2'),
+        // v3 server-to-server auth: OAuth client credentials (dashboard -> Integrations -> OAuth client credentials). Host only, no path.
+        'v3_url' => env('FAWATERAK_V3_URL', 'https://app.fawaterk.com'),
+        'v3_webhook_key' => env('FAWATERAK_V3_WEBHOOK_KEY'),
+        'client_id' => env('FAWATERAK_CLIENT_ID'),
+        'client_secret' => env('FAWATERAK_CLIENT_SECRET'),
         'provider_default' => env('FAWATERAK_PROVIDER_KEY'),
         'provider_card' => env('FAWATERAK_PROVIDER_CARD'),
         'provider_wallet' => env('FAWATERAK_PROVIDER_WALLET'),
