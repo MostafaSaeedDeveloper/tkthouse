@@ -1,8 +1,8 @@
 # TKT House app: final release readiness (authoritative)
 
-**Date of this audit:** 2026-12-10, updated after "Close all critical launch blockers".
+**Date of this audit:** 2026-12-10. Updated 2026-12-15 after "Mobile application finalization, integration, QA and release readiness" (gap analysis: `docs/mobile/18-finalization-gap-analysis.md`).
 
-**Branch:** `claude/adoring-allen-ypn81a`. **PR:** 176 (Draft). **`main`:** untouched at `1eb09c8b`. **Production:** untouched: nothing deployed, no flag enabled, no live QR or scanner change, no real customer data, no real messages, no store submission.
+**Branch:** `claude/adoring-allen-ypn81a`. **PR:** 176 (Draft). **`main`:** `1ce4cb7` (Fawaterk API v3), merged into this branch; `main` itself is not changed by this PR. **Production:** untouched: nothing deployed, no flag enabled, no live QR or scanner change, no real customer data, no real messages, no store submission.
 
 This file is the single place for the launch verdict and the launch blockers. Detail lives in these docs:
 
@@ -14,6 +14,8 @@ This file is the single place for the launch verdict and the launch blockers. De
 | Account deletion; its website release package | `docs/mobile/14`, `docs/store-compliance/ACCOUNT_DELETION_RELEASE_PACKAGE.md` |
 | Privacy, deletion, terms, refunds, support drafts (EN/AR); "TicketEasy" | `docs/legal-drafts/` |
 | Store setup, signing, TestFlight | `docs/mobile/13` |
+| Native staff scanner (two-step lookup → Check in) | `docs/mobile/17-staff-scanner.md` |
+| Finalization gap analysis | `docs/mobile/18-finalization-gap-analysis.md` |
 
 **Evidence rules used throughout:**
 
@@ -45,6 +47,8 @@ Legend: ✅ done and observed · ⚪ not done · ⛔ blocked on an external inpu
 | Flutter staging config (no production fallback) | ✅ | ✅ Flutter unit test; `build_android.sh staging` refuses production | ✅ analyze/test job | ⛔ staging APK/ZIP needs `STAGING_API_BASE_URL` | n/a | n/a |
 | Payments: logic (fake gateway, steps 1–15) | ✅ (engine unchanged) | ✅ lifecycle test + 100+ payment tests | ✅ | ⛔ | live today (unchanged) | n/a |
 | Payments: Paymob/Fawaterak **sandbox** | n/a | **⛔ not run** | ⛔ | ⛔ no credentials | — | — |
+| Payments: app orders through a Fawaterk **v3** merchant (mock of the documented contract) | ✅ (website `PaymentService`; no app change) | ✅ `MobileFawaterakV3Test` 2 | ✅ (Laravel regression job) | ⛔ | v3 live on the website per `main` | n/a |
+| Native staff scanner (two-step, like the website; switch **off**) | ✅ | ✅ `StaffScannerApiTest` 11 (SQLite + MariaDB), Flutter 25 | ✅ emulator (live CameraX preview) + simulator (no camera → manual) | ⛔ | ⚪ `MOBILE_STAFF_SCANNER_ENABLED=false` | ⚪ |
 | Account deletion (app, web page, admin, freeze) | ✅ | ✅ 38 tests | ✅ | ⛔ | ⚪ **`/account/delete` NOT live** | ⚪ |
 | Privacy / deletion / terms / refund / support texts | ✅ drafts EN+AR | n/a | n/a | n/a | ⚪ needs legal approval | ⚪ |
 | Android app | ✅ | ✅ analyze, 93 tests, release APK checks | ✅ build, emulator tour, real-API journey | ⛔ | n/a | ⚪ not submitted |
@@ -63,8 +67,8 @@ Legend: ✅ done and observed · ⚪ not done · ⛔ blocked on an external inpu
 | B5 | No physical-device test | High | Both | Owner (devices) + developer | Staging build on 1 Android phone and 1 iPhone; scan with the real scanner | Screenshots + scan log | Open (needs staging) |
 | B6 | `.well-known` (App/Universal Links) not deployed | Low | Both | Developer + owner | Templates in `docs/mobile/well-known/` | `pm verify-app-links` | Open (optional) |
 | B7 | iOS `aps-environment` = development | Low | iOS | Developer at signing | Check the exported IPA | `codesign -d --entitlements` | Open (at signing) |
-| B8 | Scanner page loads `html5-qrcode` from unpkg, unpinned and without SRI (S3b) | Medium | Website scanner | Developer + owner approval | Vendor a pinned copy or add `integrity=`; test on the real device | Scanner works offline from the CDN | Open (**not changed**: it touches the live scanner) |
-| B9 | Staff can check in a ticket that staff (not a refund) canceled (S6) | Low | Website scanner | Owner decision | Keep as a staff override, or refuse | Scanner test | Open (decision) |
+| B8 | Scanner page loaded `html5-qrcode` from unpkg, unpinned and without SRI (S3b) | Medium | Website scanner | Developer + owner approval | Pinned local copy 2.3.9 with `integrity=` (hotfix PR #178, also in this branch) | Real scanner device | **Code complete; not deployed (needs approval)** |
+| B9 | Staff could check in a ticket that staff (not a refund) canceled (S6) | Low | Website scanner | Developer | Refused by the shared `TicketCheckIn` engine (hotfix PR #178, also in this branch) | `ScannerAdmissionTest` | **Code complete; not deployed (needs approval)** |
 | B10 | Legacy tickets (issued before `TICKET_SECURE_QR_PAYLOAD`) stay guessable for admission until their events end | High (residual) | Website | Owner | Turn on S1 step 1 as early as approved; strict mode after old events | Doc 12 §1.3 | Open (rollout) |
 | — | ~~iOS demo-tour flake~~, ~~frozen-account gaps~~, ~~no privacy manifest~~ | — | — | — | Fixed in this PR | Previous round | Fixed (not deployed) |
 
@@ -93,7 +97,7 @@ Requirements were checked on 2026-12-10 against official Google pages.
 | Target API level 36 (required since 31 Aug 2026) | `aapt2 dump badging` of the release APK: `targetSdkVersion:'36'`, compileSdk 36 |
 | 64-bit | `native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'` |
 | **16 KB page size** (updates must support it from **1 Feb 2027**, [developer.android.com](https://developer.android.com/guide/practices/page-sizes)) | Every `lib/arm64-v8a/*.so` and `lib/x86_64/*.so` has LOAD alignment ≥ 16384 (`libflutter.so`/`libapp.so` 65536). `zipalign -c -P 16 -v 4` → "Verification successful". |
-| Permissions minimal | INTERNET, POST_NOTIFICATIONS, plus WAKE_LOCK, ACCESS_NETWORK_STATE and C2DM RECEIVE from Firebase Messaging. No location, contacts, camera or storage. |
+| Permissions minimal | INTERNET, POST_NOTIFICATIONS, **CAMERA** (only for the staff ticket scanner; asked at first use; `uses-feature camera required=false`, so the app installs on devices without a camera), plus WAKE_LOCK, ACCESS_NETWORK_STATE and C2DM RECEIVE from Firebase Messaging. No location, contacts or storage. Camera frames are decoded on the device and never stored or uploaded; only the decoded ticket code is sent to TKT House. |
 | Account deletion in the app **and** via a web link | Profile → Delete account; `/account/delete` (built; **not live**, B3) |
 | **Payments policy: Play Billing not required** | [Play Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738): "Google Play's billing system must not be used in cases where … payment is primarily … for the purchase of physical services (such as … tickets for live events)". The app sells tickets to physical live events. It has no digital goods, subscriptions or tips. **Do not add Play Billing.** |
 | AAB build path | `flutter build appbundle --flavor prod` (CI path); **unsigned** until the upload key exists |
@@ -113,6 +117,7 @@ Requirements were checked on 2026-12-10 against official Google pages.
 | Financial info → Purchase history | Collected; App functionality |
 | Financial info → Payment info | **Not collected by the app.** Card data is entered on the gateway's page. Confirm with counsel how the gateway hand-off should be declared. |
 | Device or other IDs | Collected (FCM installation/registration token) if notifications are enabled; App functionality |
+| Photos and videos | **Not collected.** The camera (staff scanner only) is processed on the device; no image leaves the phone |
 | Shared | Payment providers receive buyer details during payment (on the website page). Firebase acts as a service provider. Counsel to confirm "shared" vs "service provider" treatment. |
 
 **Store listing draft (owner to edit):**
@@ -121,7 +126,7 @@ Requirements were checked on 2026-12-10 against official Google pages.
 - Short description:
   - EN: "Book tickets to TKT House events and keep them on your phone."
   - AR: "احجز تذاكر فعاليات TKT House واحتفظ بها على هاتفك."
-- Full description: the same points as the website's about page, plus: book in a few steps, pay securely on the payment provider's page, QR tickets and PDF, order history and invoices, booking notifications, account deletion.
+- Full description: the same points as the website's about page, plus: book in a few steps, pay securely on the payment provider's page, QR tickets and PDF, order history and invoices, booking notifications, account deletion, and a ticket scanner for authorised event staff (sign-in with a staff account).
 
 ## 5. Apple App Store
 
@@ -138,6 +143,7 @@ Requirements were checked on 2026-12-10 against official Google pages.
 | **Payments (3.1.3(e))** | Tickets to physical events are "goods and services outside of the app". In-app purchase must **not** be used; the website's card gateways are used. |
 | APNs | `aps-environment` entitlement and `remote-notification` background mode (B7 at signing) |
 | Export compliance | `ITSAppUsesNonExemptEncryption = false` (HTTPS only) |
+| Camera | `NSCameraUsageDescription` (EN) explains the staff ticket scanner. No image is collected (not a privacy-label data type) |
 | Review demo | Offline demo build is for internal QA and Appetize only. **The store build is production**, and reviewers use L5. |
 
 **App Privacy answers draft:** the same data types as the manifest; nothing used for tracking. Firebase states that FirebaseMessaging "records the APNs token and associates it with a collected app installation ID" ([Firebase](https://firebase.google.com/docs/ios/app-store-data-collection)).
@@ -163,7 +169,7 @@ Details: `docs/mobile/12-security-findings.md` §1. Evidence: `tests/Feature/Tic
 3. Account-deletion system and frozen account. Package: `ACCOUNT_DELETION_RELEASE_PACKAGE.md`.
 4. No Google/Meta tags on the ticket-access pages.
 5. `id="refunds"` anchor on the Terms page (text unchanged).
-6. Mobile API, push and checkout services (flagged **off**).
+6. Mobile API, push, checkout and staff scanner services (flagged **off**: `MOBILE_CHECKOUT_ENABLED`, `MOBILE_STAFF_SCANNER_ENABLED`).
 7. S1 switches (code present, **off**).
 
 None of these is deployed. The policy texts in `docs/legal-drafts` are proposals: they are not wired into any page.
@@ -200,6 +206,20 @@ None of these is deployed. The policy texts in `docs/legal-drafts` are proposals
 | iOS release build (no code signing) | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149613261823) | ✅ success |
 | Signed IPA → TestFlight | [48675453950](https://github.com/MostafaSaeedDeveloper/tkthouse/actions/runs/48675453950/job/149616926696) | ⏭ skipped (manual; secrets not provided) |
 
+
+## 9a. Test results (2026-12-15, finalization round)
+
+| Category | Result |
+|---|---|
+| Laravel full suite, branch vs pristine `main` `1ce4cb7` (separate worktree, own `composer install`) | Branch **1056** tests, `main` **859**. Both: 55 failures + 6 errors = **61 failing, the identical set** (0 new, 0 fixed). They are pre-existing: `ExpressCheckoutTest` 25, `ExpressCheckoutIdentityTest` 12, `CheckoutWizardTest` 8, `FrontendV2Test` 4, `CheckoutBuyerValidationTest` 3, promo/ticket-rules 4, and 5 single tests. All **197** branch-only tests pass. |
+| Staff scanner API (two-step) | `StaffScannerApiTest` 11/11 on SQLite. On local MariaDB 10.11, with `ScannerAdmissionTest`, `ScannerHardeningTest` and the MySQL race suite: 50/50 |
+| Fawaterk v3 through the app (mock) | `MobileFawaterakV3Test` 2/2 (52 assertions). **Not a sandbox test.** |
+| `tests/Feature/Api` | 120/120 before the v3 test was added |
+| Flutter analyze / test | No issues / **117 passed**, 11 skipped (`real_api` + screenshot generators), 0 failed |
+| l10n | EN and AR key sets identical; no untranslated value |
+| Android demo release APK (local) | `com.tkthouse.app.demo`, targetSdk 36, 3 ABIs, CAMERA permission present, `zipalign -c -P 16` OK, 77.5 MB, sha256 `1d746420c14f6112…` |
+| Production AAB | **Refused by design:** "Production release builds must be signed with the TKT House upload key" (no key, L8) |
+| Gateway sandbox, staging, physical devices | **Not run** (B2, B5) |
 
 ## 9. Test results (2026-12-10, this round)
 
