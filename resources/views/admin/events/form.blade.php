@@ -588,7 +588,7 @@
                     if (!t) { t = document.createElement('span'); t.className = 'a-ev-row__label'; h.prepend(t); }
                     t.textContent = word + ' ' + (i + 1) + (sold ? ' · ' + sold + ' sold' : '');
                     const grip = el.querySelector('.a-ev-handle'); // ticket rows: the drag handle sits beside the title
-                    if (grip && grip.parentElement !== h) h.appendChild(grip);
+                    if (grip && !h.contains(grip)) h.appendChild(grip);
                 });
                 let empty = container.parentElement.querySelector('.a-ev-empty');
                 if (!rows.length && !empty) {
@@ -597,7 +597,85 @@
                     container.after(empty);
                 } else if (rows.length && empty) { empty.remove(); }
             });
+            enhanceTickets();
         }
+
+        /* Ticket rows are accordions: a compact line (name · price · status) that opens into the full form; search + expand/collapse all. */
+        const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        function ticketSummary(row) {
+            const val = (k) => row.querySelector('[name$="[' + k + ']"]');
+            const name = (val('name')?.value || '').trim(), price = (val('price')?.value || '').trim();
+            const status = val('status'), couple = row.querySelector('input[type=checkbox][name$="[is_couple]"]')?.checked;
+            const disc = val('discount_type')?.value;
+            const chips = [];
+            if (status && status.value !== 'active') chips.push('<span class="a-ev-chip a-ev-chip--' + esc(status.value) + '">' + esc(status.selectedOptions[0].textContent) + '</span>');
+            if (couple) chips.push('<span class="a-ev-chip">Couple</span>');
+            if (disc) chips.push('<span class="a-ev-chip">Discount</span>');
+            const color = val('color')?.value || '#0d6efd';
+            return '<span class="a-ev-tdot" style="background:' + esc(color) + '"></span><strong class="a-ev-tname">' + (name ? esc(name) : '<em>New ticket (no name yet)</em>') + '</strong>'
+                + '<span class="a-ev-tprice">' + (price ? esc(price) + ' EGP' : '') + '</span>' + chips.join('');
+        }
+        function setCollapsed(row, collapsed) { row.classList.toggle('is-collapsed', collapsed); row.querySelector('.a-ev-chev')?.setAttribute('aria-expanded', collapsed ? 'false' : 'true'); }
+        function enhanceTickets() {
+            const box = document.getElementById('ticket-rows');
+            if (!box) return;
+            box.querySelectorAll('.ticket-row').forEach((row) => {
+                const h = row.querySelector(':scope > .a-ev-row__title');
+                if (!h) return;
+                if (!row.dataset.enh) {
+                    row.dataset.enh = '1';
+                    const chev = document.createElement('button');
+                    chev.type = 'button'; chev.className = 'a-ev-chev'; chev.setAttribute('aria-label', 'Show / hide details'); chev.innerHTML = '<i class="fa fa-chevron-down"></i>';
+                    const sum = document.createElement('span'); sum.className = 'a-ev-tsum';
+                    h.append(sum);
+                    h.prepend(chev);
+                    const tools = row.querySelector(':scope > .a-ev-row__tools');
+                    if (tools) h.append(tools);
+                    const name = (row.querySelector('[name$="[name]"]')?.value || '').trim(), price = (row.querySelector('[name$="[price]"]')?.value || '').trim();
+                    setCollapsed(row, !!(name && price));   // saved tickets start closed, a brand-new empty one starts open
+                }
+                const sum = h.querySelector('.a-ev-tsum');
+                if (sum) sum.innerHTML = ticketSummary(row);
+            });
+            let bar = document.getElementById('ticket-toolbar');
+            if (!bar) {
+                bar = document.createElement('div'); bar.id = 'ticket-toolbar'; bar.className = 'a-ev-ttoolbar';
+                bar.innerHTML = '<input type="search" class="form-control" id="ticket-search" placeholder="Search tickets by name…" autocomplete="off"><span class="a-hint" id="ticket-count"></span>'
+                    + '<button type="button" class="a-btn a-btn--ghost a-btn--sm" data-ticket-all="open">Expand all</button><button type="button" class="a-btn a-btn--ghost a-btn--sm" data-ticket-all="close">Collapse all</button>';
+                box.before(bar);
+            }
+            applyTicketFilter();
+        }
+        function applyTicketFilter() {
+            const q = (document.getElementById('ticket-search')?.value || '').trim().toLowerCase();
+            const rows = [...document.querySelectorAll('#ticket-rows .ticket-row')];
+            let shown = 0;
+            rows.forEach((row) => {
+                const name = (row.querySelector('[name$="[name]"]')?.value || '').toLowerCase();
+                const hit = !q || name.includes(q) || !name;   // an unnamed (new) row is never hidden
+                row.hidden = !hit; if (hit) shown++;
+            });
+            const c = document.getElementById('ticket-count');
+            if (c) c.textContent = q ? shown + ' of ' + rows.length + ' tickets' : rows.length + ' tickets';
+        }
+        document.addEventListener('input', (e) => {
+            if (e.target.id === 'ticket-search') return applyTicketFilter();
+            const row = e.target.closest?.('.ticket-row');
+            if (row) { const sum = row.querySelector(':scope > .a-ev-row__title .a-ev-tsum'); if (sum) sum.innerHTML = ticketSummary(row); }
+        });
+        document.addEventListener('change', (e) => {
+            const row = e.target.closest?.('.ticket-row');
+            if (row) { const sum = row.querySelector(':scope > .a-ev-row__title .a-ev-tsum'); if (sum) sum.innerHTML = ticketSummary(row); }
+        });
+        document.addEventListener('click', (e) => {
+            const all = e.target.closest('[data-ticket-all]');
+            if (all) { document.querySelectorAll('#ticket-rows .ticket-row').forEach((r) => setCollapsed(r, all.dataset.ticketAll === 'close')); return; }
+            const h = e.target.closest('.ticket-row > .a-ev-row__title');
+            if (!h || e.target.closest('.a-ev-row__tools')) return;
+            const row = h.parentElement; setCollapsed(row, !row.classList.contains('is-collapsed'));
+        });
+        // a row that fails browser validation must be visible, not hidden inside a closed accordion
+        document.addEventListener('invalid', (e) => { const row = e.target.closest?.('.ticket-row'); if (row) { setCollapsed(row, false); row.hidden = false; } }, true);
         renumber();
 
         // Reorder ticket types (position is sent explicitly so the order never depends on field indexes)
