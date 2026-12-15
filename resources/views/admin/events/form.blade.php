@@ -284,7 +284,7 @@
                 </div>
                 <div class="a-ev-row__tools a-ev-span-6">
                     <span class="a-ev-handle" title="Drag to reorder" aria-label="Drag to reorder" role="img"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.6"/><circle cx="10.5" cy="3" r="1.6"/><circle cx="3.5" cy="9" r="1.6"/><circle cx="10.5" cy="9" r="1.6"/><circle cx="3.5" cy="15" r="1.6"/><circle cx="10.5" cy="15" r="1.6"/></svg></span>
-                    <button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
+                    <button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="-1" aria-label="Move artist up"><i class="fa fa-arrow-up"></i></button><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="1" aria-label="Move artist down"><i class="fa fa-arrow-down"></i></button><button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
                 </div>
             </div>
         @endforeach
@@ -321,7 +321,7 @@
         </div>
         <div class="a-ev-row__tools a-ev-span-6">
             <span class="a-ev-handle" title="Drag to reorder" aria-label="Drag to reorder" role="img"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.6"/><circle cx="10.5" cy="3" r="1.6"/><circle cx="3.5" cy="9" r="1.6"/><circle cx="10.5" cy="9" r="1.6"/><circle cx="3.5" cy="15" r="1.6"/><circle cx="10.5" cy="15" r="1.6"/></svg></span>
-            <button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
+            <button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="-1" aria-label="Move artist up"><i class="fa fa-arrow-up"></i></button><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="1" aria-label="Move artist down"><i class="fa fa-arrow-down"></i></button><button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
         </div>
     </div>
 </template>
@@ -600,26 +600,53 @@
             enhanceTickets();
         }
 
-        /* Ticket rows are accordions: a compact line (name · price · status) that opens into the full form; search + expand/collapse all. */
+        /* Ticket and artist rows are accordions: a compact line that opens into the full form; search + expand/collapse all. */
         const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        function ticketSummary(row) {
-            const val = (k) => row.querySelector('[name$="[' + k + ']"]');
-            const name = (val('name')?.value || '').trim(), price = (val('price')?.value || '').trim();
-            const status = val('status'), couple = row.querySelector('input[type=checkbox][name$="[is_couple]"]')?.checked;
-            const disc = val('discount_type')?.value;
-            const chips = [];
-            if (status && status.value !== 'active') chips.push('<span class="a-ev-chip a-ev-chip--' + esc(status.value) + '">' + esc(status.selectedOptions[0].textContent) + '</span>');
-            if (couple) chips.push('<span class="a-ev-chip">Couple</span>');
-            if (disc) chips.push('<span class="a-ev-chip">Discount</span>');
-            const color = val('color')?.value || '#0d6efd';
-            return '<span class="a-ev-tdot" style="background:' + esc(color) + '"></span><strong class="a-ev-tname">' + (name ? esc(name) : '<em>New ticket (no name yet)</em>') + '</strong>'
-                + '<span class="a-ev-tprice">' + (price ? esc(price) + ' EGP' : '') + '</span>' + chips.join('');
+        const ACC = {
+            ticket: {
+                box: 'ticket-rows', row: '.ticket-row', noun: 'tickets', empty: 'New ticket (no name yet)', placeholder: 'Search tickets by name…',
+                filled: (r) => !!((r.querySelector('[name$="[name]"]')?.value || '').trim() && (r.querySelector('[name$="[price]"]')?.value || '').trim()),
+                name: (r) => r.querySelector('[name$="[name]"]')?.value || '',
+                summary(row) {
+                    const val = (k) => row.querySelector('[name$="[' + k + ']"]');
+                    const price = (val('price')?.value || '').trim(), status = val('status');
+                    const chips = [];
+                    if (status && status.value !== 'active') chips.push('<span class="a-ev-chip a-ev-chip--' + esc(status.value) + '">' + esc(status.selectedOptions[0].textContent) + '</span>');
+                    if (row.querySelector('input[type=checkbox][name$="[is_couple]"]')?.checked) chips.push('<span class="a-ev-chip">Couple</span>');
+                    if (val('discount_type')?.value) chips.push('<span class="a-ev-chip">Discount</span>');
+                    return '<span class="a-ev-tdot" style="background:' + esc(val('color')?.value || '#0d6efd') + '"></span>' + '%NAME%'
+                        + '<span class="a-ev-tprice">' + (price ? esc(price) + ' EGP' : '') + '</span>' + chips.join('');
+                },
+            },
+            lineup: {
+                box: 'lineup-rows', row: '.lineup-row', noun: 'artists', empty: 'New artist (no name yet)', placeholder: 'Search artists by name…',
+                filled: (r) => !!(r.querySelector('[name$="[artist_name]"]')?.value || '').trim(),
+                name: (r) => r.querySelector('[name$="[artist_name]"]')?.value || '',
+                summary(row) {
+                    const val = (k) => (row.querySelector('[name$="[' + k + ']"]')?.value || '').trim();
+                    const bits = [val('performance_date'), val('performance_time')].filter(Boolean).join(' · ');
+                    const ig = val('instagram').replace(/^@/, '');
+                    const img = row.querySelector('.a-ev-lineup-img:not(.d-none)')?.getAttribute('src');
+                    return (img ? '<img class="a-ev-tthumb" src="' + esc(img) + '" alt="">' : '') + '%NAME%'
+                        + '<span class="a-ev-tprice">' + esc(bits) + '</span>' + (ig ? '<span class="a-ev-chip">@' + esc(ig) + '</span>' : '');
+                },
+            },
+        };
+        const accOf = (el) => el?.closest?.('.ticket-row') ? 'ticket' : el?.closest?.('.lineup-row') ? 'lineup' : null;
+        const accRender = (kind, row) => {
+            const c = ACC[kind], name = c.name(row).trim();
+            return c.summary(row).replace('%NAME%', '<strong class="a-ev-tname">' + (name ? esc(name) : '<em>' + c.empty + '</em>') + '</strong>');
+        };
+        function setCollapsed(row, collapsed) { row.classList.toggle('is-collapsed', collapsed); row.querySelector(':scope > .a-ev-row__title .a-ev-chev')?.setAttribute('aria-expanded', collapsed ? 'false' : 'true'); }
+        function refreshSummary(row) {
+            const kind = accOf(row), sum = row.querySelector(':scope > .a-ev-row__title .a-ev-tsum');
+            if (kind && sum) sum.innerHTML = accRender(kind, row);
         }
-        function setCollapsed(row, collapsed) { row.classList.toggle('is-collapsed', collapsed); row.querySelector('.a-ev-chev')?.setAttribute('aria-expanded', collapsed ? 'false' : 'true'); }
-        function enhanceTickets() {
-            const box = document.getElementById('ticket-rows');
+        function enhanceTickets() { Object.keys(ACC).forEach(enhanceAccordion); }
+        function enhanceAccordion(kind) {
+            const c = ACC[kind], box = document.getElementById(c.box);
             if (!box) return;
-            box.querySelectorAll('.ticket-row').forEach((row) => {
+            box.querySelectorAll(c.row).forEach((row) => {
                 const h = row.querySelector(':scope > .a-ev-row__title');
                 if (!h) return;
                 if (!row.dataset.enh) {
@@ -631,58 +658,57 @@
                     h.prepend(chev);
                     const tools = row.querySelector(':scope > .a-ev-row__tools');
                     if (tools) h.append(tools);
-                    const name = (row.querySelector('[name$="[name]"]')?.value || '').trim(), price = (row.querySelector('[name$="[price]"]')?.value || '').trim();
-                    setCollapsed(row, !!(name && price));   // saved tickets start closed, a brand-new empty one starts open
+                    setCollapsed(row, c.filled(row));   // saved rows start closed, a brand-new empty one starts open
                 }
-                const sum = h.querySelector('.a-ev-tsum');
-                if (sum) sum.innerHTML = ticketSummary(row);
+                refreshSummary(row);
             });
-            let bar = document.getElementById('ticket-toolbar');
+            let bar = document.getElementById(kind + '-toolbar');
             if (!bar) {
-                bar = document.createElement('div'); bar.id = 'ticket-toolbar'; bar.className = 'a-ev-ttoolbar';
-                bar.innerHTML = '<input type="search" class="form-control" id="ticket-search" placeholder="Search tickets by name…" autocomplete="off"><span class="a-hint" id="ticket-count"></span>'
-                    + '<button type="button" class="a-btn a-btn--ghost a-btn--sm" data-ticket-all="open">Expand all</button><button type="button" class="a-btn a-btn--ghost a-btn--sm" data-ticket-all="close">Collapse all</button>';
+                bar = document.createElement('div'); bar.id = kind + '-toolbar'; bar.className = 'a-ev-ttoolbar';
+                bar.innerHTML = '<input type="search" class="form-control" data-acc-search="' + kind + '" placeholder="' + c.placeholder + '" autocomplete="off"><span class="a-hint" data-acc-count="' + kind + '"></span>'
+                    + '<button type="button" class="a-btn a-btn--ghost a-btn--sm" data-acc-all="open" data-kind="' + kind + '">Expand all</button><button type="button" class="a-btn a-btn--ghost a-btn--sm" data-acc-all="close" data-kind="' + kind + '">Collapse all</button>';
                 box.before(bar);
             }
-            applyTicketFilter();
+            applyAccFilter(kind);
         }
-        function applyTicketFilter() {
-            const q = (document.getElementById('ticket-search')?.value || '').trim().toLowerCase();
-            const rows = [...document.querySelectorAll('#ticket-rows .ticket-row')];
+        function applyAccFilter(kind) {
+            const c = ACC[kind];
+            const q = (document.querySelector('[data-acc-search="' + kind + '"]')?.value || '').trim().toLowerCase();
+            const rows = [...document.querySelectorAll('#' + c.box + ' ' + c.row)];
             let shown = 0;
             rows.forEach((row) => {
-                const name = (row.querySelector('[name$="[name]"]')?.value || '').toLowerCase();
+                const name = c.name(row).toLowerCase();
                 const hit = !q || name.includes(q) || !name;   // an unnamed (new) row is never hidden
                 row.hidden = !hit; if (hit) shown++;
             });
-            const c = document.getElementById('ticket-count');
-            if (c) c.textContent = q ? shown + ' of ' + rows.length + ' tickets' : rows.length + ' tickets';
+            const n = document.querySelector('[data-acc-count="' + kind + '"]');
+            if (n) n.textContent = q ? shown + ' of ' + rows.length + ' ' + c.noun : rows.length + ' ' + c.noun;
         }
         document.addEventListener('input', (e) => {
-            if (e.target.id === 'ticket-search') return applyTicketFilter();
-            const row = e.target.closest?.('.ticket-row');
-            if (row) { const sum = row.querySelector(':scope > .a-ev-row__title .a-ev-tsum'); if (sum) sum.innerHTML = ticketSummary(row); }
+            if (e.target.dataset?.accSearch) return applyAccFilter(e.target.dataset.accSearch);
+            const row = e.target.closest?.('.ticket-row, .lineup-row');
+            if (row) refreshSummary(row);
         });
         document.addEventListener('change', (e) => {
-            const row = e.target.closest?.('.ticket-row');
-            if (row) { const sum = row.querySelector(':scope > .a-ev-row__title .a-ev-tsum'); if (sum) sum.innerHTML = ticketSummary(row); }
+            const row = e.target.closest?.('.ticket-row, .lineup-row');
+            if (row) setTimeout(() => refreshSummary(row), 0); // image preview src is set by another change listener
         });
         document.addEventListener('click', (e) => {
-            const all = e.target.closest('[data-ticket-all]');
-            if (all) { document.querySelectorAll('#ticket-rows .ticket-row').forEach((r) => setCollapsed(r, all.dataset.ticketAll === 'close')); return; }
-            const h = e.target.closest('.ticket-row > .a-ev-row__title');
+            const all = e.target.closest('[data-acc-all]');
+            if (all) { const c = ACC[all.dataset.kind]; document.querySelectorAll('#' + c.box + ' ' + c.row).forEach((r) => setCollapsed(r, all.dataset.accAll === 'close')); return; }
+            const h = e.target.closest('.ticket-row > .a-ev-row__title, .lineup-row > .a-ev-row__title');
             if (!h || e.target.closest('.a-ev-row__tools')) return;
             const row = h.parentElement; setCollapsed(row, !row.classList.contains('is-collapsed'));
         });
         // a row that fails browser validation must be visible, not hidden inside a closed accordion
-        document.addEventListener('invalid', (e) => { const row = e.target.closest?.('.ticket-row'); if (row) { setCollapsed(row, false); row.hidden = false; } }, true);
+        document.addEventListener('invalid', (e) => { const row = e.target.closest?.('.ticket-row, .lineup-row'); if (row) { setCollapsed(row, false); row.hidden = false; } }, true);
         renumber();
 
         // Reorder ticket types (position is sent explicitly so the order never depends on field indexes)
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.move-row');
             if (!btn) return;
-            const row = btn.closest('.ticket-row'), dir = Number(btn.dataset.dir);
+            const row = btn.closest('.ticket-row, .lineup-row'), dir = Number(btn.dataset.dir);
             const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
             if (!sib) return;
             dir < 0 ? sib.before(row) : sib.after(row);

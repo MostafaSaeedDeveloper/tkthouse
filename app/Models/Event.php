@@ -112,7 +112,10 @@ class Event extends Model
 
     public function tickets()
     {
-        return $this->hasMany(EventTicket::class)->orderBy('sort_order')->orderBy('id');
+        // Active tickets first, sold-out last; inside a group the admin's own order (sort_order) decides.
+        return $this->hasMany(EventTicket::class)
+            ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'sold_out' THEN 3 WHEN 'hidden' THEN 2 ELSE 1 END")
+            ->orderBy('sort_order')->orderBy('id');
     }
 
     /**
