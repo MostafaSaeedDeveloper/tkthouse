@@ -56,6 +56,9 @@
                         <p class="tkt-text-muted tkt-text-sm" style="margin:6px 0 8px">TKT House operates techno events and digital ticketing support daily. Contact us for group bookings, VIP packages, sponsorship opportunities, and event logistics.</p>
                         <ul class="tkt-contact-list">
                             <li><span class="tkt-contact-list__icon"><i class="fa fa-phone" aria-hidden="true"></i></span><a href="tel:+201005558899">+20 100 555 8899</a></li>
+                            @if($waDigits = preg_replace('/\D+/', '', (string) config('site.whatsapp')))
+                                <li><span class="tkt-contact-list__icon"><i class="fa fa-whatsapp" aria-hidden="true"></i></span><a href="https://wa.me/{{ $waDigits }}" target="_blank" rel="noopener">{{ config('site.whatsapp_display') }} (WhatsApp)</a></li>
+                            @endif
                             <li><span class="tkt-contact-list__icon"><i class="fa fa-envelope" aria-hidden="true"></i></span><a href="mailto:support@tkthouse.com">support@tkthouse.com</a></li>
                             <li><span class="tkt-contact-list__icon"><i class="fa fa-map-marker" aria-hidden="true"></i></span><span>New Cairo, Egypt</span></li>
                         </ul>
