@@ -8,6 +8,15 @@
         'sort_order' => $lineup->sort_order,
         '_existing_image_url' => $lineup->image_url,
     ])->toArray() : []);
+    // After a failed validation old() only has what the browser posted (existing_image, no image / preview url): keep the saved image.
+    $lineupRows = array_map(function ($row) {
+        $row['image'] = $row['image'] ?? ($row['existing_image'] ?? null);
+        if (empty($row['_existing_image_url']) && ! empty($row['image'])) {
+            $row['_existing_image_url'] = (new \App\Models\EventLineup(['image' => $row['image']]))->image_url;
+        }
+
+        return $row;
+    }, $lineupRows);
 
     $ticketSync = app(\App\Services\Events\EventTicketSync::class);
     $ticketRows = old('tickets', isset($event) ? $event->tickets->map(fn($ticket) => [

@@ -89,8 +89,6 @@ final class EventTicketSync
                 $removed[$id] = true;
             }
 
-            $this->assertUniqueNames($rows, $existing, $removed);
-
             // 1) update existing / create new, in the submitted order
             foreach ($rows as $position => $row) {
                 $attributes = $this->attributes($row) + ['sort_order' => $position];
@@ -169,34 +167,6 @@ final class EventTicketSync
             'gender' => $isCouple || ! in_array($row['gender'] ?? null, ['male', 'female'], true) ? null : $row['gender'],
             'max_per_order' => $isCouple ? 2 : max(1, (int) ($row['max_per_order'] ?? 10)),
         ];
-    }
-
-    /**
-     * Names identify a ticket type in legacy reports and order text, so a new or renamed ticket may not collide with another one.
-     * Two untouched legacy tickets that already share a name are left alone (not this edit's problem).
-     */
-    private function assertUniqueNames(array $rows, Collection $existing, array $removed): void
-    {
-        $entries = [];
-        foreach ($rows as $row) {
-            $id = $this->id($row['id'] ?? null);
-            $name = mb_strtolower(trim((string) $row['name']));
-            $changed = $id === null || mb_strtolower($existing->get($id)->name) !== $name;
-            $entries[] = [$name, $changed];
-        }
-        $submitted = array_filter(array_map(fn ($r) => $this->id($r['id'] ?? null), $rows));
-        foreach ($existing as $id => $ticket) {
-            if (! isset($removed[$id]) && ! in_array($id, $submitted, true)) {
-                $entries[] = [mb_strtolower($ticket->name), false];
-            }
-        }
-        $seen = [];
-        foreach ($entries as [$name, $changed]) {
-            if (isset($seen[$name]) && ($changed || $seen[$name])) {
-                $this->fail('tickets', 'Two ticket types of this event cannot have the same name ("'.$name.'").');
-            }
-            $seen[$name] = $changed ?: ($seen[$name] ?? false);
-        }
     }
 
     private function id(mixed $value): ?int
