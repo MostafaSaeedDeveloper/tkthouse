@@ -78,4 +78,12 @@ class AdminEventFormTest extends TestCase
         $admin->put(route('admin.events.update', $event), $this->base(['tickets' => array_merge($rows, [$t('Pass', '300')]), 'lineups' => [$l('DJ A'), $l('DJ B')]]))->assertSessionHasNoErrors();
         $this->assertSame([3, 2], [$event->tickets()->count(), $event->lineups()->count()]);
     }
+
+    public function test_tickets_sent_as_one_json_field_are_saved(): void
+    {
+        $rows = array_map(fn ($i) => ['name' => "Pass $i", 'price' => '100', 'status' => 'active', 'color' => '#0d6efd', 'max_per_order' => '10', 'is_couple' => '0'], range(1, 90));
+
+        $this->actingAs($this->admin())->post(route('admin.events.store'), $this->base(['tickets_json' => json_encode($rows)]))->assertSessionHasNoErrors();
+        $this->assertSame(90, Event::firstOrFail()->tickets()->count());
+    }
 }

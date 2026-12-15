@@ -658,6 +658,24 @@
                 if (!pos) { pos = document.createElement('input'); pos.type = 'hidden'; pos.dataset.position = '1'; pos.name = 'tickets[' + m[1] + '][position]'; row.appendChild(pos); }
                 pos.value = i;
             });
+            // PHP drops every form field past max_input_vars (default 1000): ~15 fields per ticket means ~70 tickets and everything after
+            // (extra tickets, fees, lineup) silently vanishes. Send the ticket rows as ONE json field instead.
+            const form = document.querySelector('#ticket-rows').closest('form');
+            const packed = [], fields = [];
+            document.querySelectorAll('#ticket-rows .ticket-row').forEach((row) => {
+                const data = {};
+                row.querySelectorAll('[name^="tickets["]').forEach((el) => {
+                    if (el.disabled || ((el.type === 'checkbox' || el.type === 'radio') && !el.checked)) return;
+                    const m = el.name.match(/^tickets\[\d+\]\[(\w+)\]$/);
+                    if (m) { data[m[1]] = el.value; fields.push(el); }
+                });
+                packed.push(data);
+            });
+            let json = form.querySelector('input[name="tickets_json"]');
+            if (!json) { json = document.createElement('input'); json.type = 'hidden'; json.name = 'tickets_json'; form.appendChild(json); }
+            json.value = JSON.stringify(packed);
+            fields.forEach((el) => { el.disabled = true; });
+            setTimeout(() => fields.forEach((el) => { el.disabled = false; }), 0);
         });
 
         // Slug preview (name -> slug auto-fill already exists above; this only shows the resulting address)
