@@ -166,6 +166,11 @@ class PagesController extends Controller
             'comment' => ['required', 'string', 'max:3000'],
         ]);
 
+        $recaptcha = app(\App\Services\RecaptchaService::class);
+        if ($recaptcha->enabled() && ! $recaptcha->verify($request->input('g-recaptcha-response'), $request->ip())) {
+            return back()->withInput()->withErrors(['recaptcha' => 'Please confirm you are not a robot.']);
+        }
+
         $subject = ($data['subject'] ?? null) ?: 'Website Contact Form Message';
 
         Mail::raw(

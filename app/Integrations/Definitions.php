@@ -64,6 +64,13 @@ final class Definitions
                     ['name' => 'base_url', 'label' => 'API base URL', 'secret' => false, 'default' => 'https://api.ultramsg.com'],
                 ],
             ],
+            'recaptcha' => [
+                'label' => 'Google reCAPTCHA (spam protection)', 'icon' => 'fa-shield-halved', 'kind' => 'messaging',
+                'fields' => [
+                    ['name' => 'site_key', 'label' => 'Site key', 'secret' => false, 'required' => true, 'hint' => 'reCAPTCHA v2 "I\'m not a robot" checkbox key from google.com/recaptcha/admin. Shown on the public contact form.'],
+                    ['name' => 'secret_key', 'label' => 'Secret key', 'secret' => true, 'required' => true],
+                ],
+            ],
             'email' => [
                 'label' => 'E-mail delivery (SMTP)', 'icon' => 'fa-envelope', 'kind' => 'messaging',
                 'fields' => [
