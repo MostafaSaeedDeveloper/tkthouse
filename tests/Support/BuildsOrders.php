@@ -53,7 +53,7 @@ trait BuildsOrders
             OrderItem::create([
                 'order_id' => $order->id, 'event_id' => $event->id, 'ticket_name' => $event->name.' - GA', 'ticket_price' => $unit,
                 'quantity' => 1, 'line_total' => $unit, 'holder_name' => 'Holder '.$i, 'holder_email' => "holder{$i}@example.test",
-                'holder_phone' => '+20100000000'.$i, 'holder_gender' => 'male', 'holder_social_profile' => 'h'.$i,
+                'holder_phone' => '+20100000000'.$i, 'holder_gender' => 'male', 'holder_social_profile' => 'https://instagram.com/h'.$i,
             ]);
         }
 

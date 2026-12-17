@@ -139,7 +139,7 @@ class CheckoutTicketRulesTest extends TestCase
         $this->actingAs($user)
             ->post(route('front.checkout.store'), [
                 'first_name' => 'A', 'last_name' => 'B', 'email' => 'a@example.com',
-                'attendees' => [['name' => 'A B', 'phone' => '0100', 'email' => 'a@example.com', 'gender' => 'male', 'social_profile' => 'x']],
+                'attendees' => [['name' => 'A B', 'phone' => '0100', 'email' => 'a@example.com', 'gender' => 'male', 'social_profile' => 'https://instagram.com/x']],
             ])
             ->assertRedirect(route('front.events.show', $event))
             ->assertSessionHas('error');
@@ -228,7 +228,7 @@ class CheckoutTicketRulesTest extends TestCase
 
         $this->begin($user, $event, [['ticket_id' => $couple->id, 'qty' => 2]])->assertOk();
 
-        $attendee = ['name' => 'P', 'phone' => '0100', 'email' => 'p@example.com', 'gender' => 'female', 'social_profile' => 'p'];
+        $attendee = ['name' => 'P', 'phone' => '0100', 'email' => 'p@example.com', 'gender' => 'female', 'social_profile' => 'https://instagram.com/p'];
         // Tampering: a single attendee for a couple pass is refused.
         $this->actingAs($user)->post(route('front.checkout.store'), ['first_name' => 'A', 'last_name' => 'B', 'email' => 'a@example.com', 'attendees' => [$attendee]])
             ->assertSessionHasErrors('attendees');

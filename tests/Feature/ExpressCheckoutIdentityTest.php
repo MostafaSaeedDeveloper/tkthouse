@@ -59,7 +59,7 @@ class ExpressCheckoutIdentityTest extends TestCase
     {
         $att = [];
         for ($i = 1; $i <= $people; $i++) {
-            $att[] = ['name' => "Guest $i", 'email' => "guest$i@example.test", 'phone' => "+2010000000$i", 'gender' => 'male', 'social_profile' => "g$i"];
+            $att[] = ['name' => "Guest $i", 'email' => "guest$i@example.test", 'phone' => "+2010000000$i", 'gender' => 'male', 'social_profile' => "https://instagram.com/g$i"];
         }
 
         return array_merge(['full_name' => 'Nour Hassan', 'email' => $email, 'phone' => '+201000000000', 'payment_method' => 'fake_card', 'attendees' => $att], $o);

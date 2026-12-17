@@ -172,8 +172,8 @@
                                         </div>
                                     @endif
                                     <div class="tkt-field">
-                                        <label class="tkt-label" for="att_{{ $i }}_social">Instagram / social profile</label>
-                                        <input class="tkt-input {{ $errors->has("attendees.$i.social_profile") ? 'is-invalid' : '' }}" id="att_{{ $i }}_social" name="attendees[{{ $i }}][social_profile]" type="text" value="{{ $attendeeValue($i, 'social_profile') }}" placeholder="@username" autocomplete="off" required>
+                                        <label class="tkt-label" for="att_{{ $i }}_social">Social Media Link</label>
+                                        <input class="tkt-input {{ $errors->has("attendees.$i.social_profile") ? 'is-invalid' : '' }}" id="att_{{ $i }}_social" name="attendees[{{ $i }}][social_profile]" type="url" inputmode="url" value="{{ $attendeeValue($i, 'social_profile') }}" placeholder="https://instagram.com/username" autocomplete="off" required>
                                         @error("attendees.$i.social_profile")<div class="tkt-field__error">{{ $message }}</div>@enderror
                                     </div>
                                 </div>

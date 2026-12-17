@@ -926,7 +926,15 @@ class CheckoutController extends Controller
                 $errors["attendees.$index.gender"] = 'Gender is required.';
             }
             if ($row['social_profile'] === '') {
-                $errors["attendees.$index.social_profile"] = 'Social profile is required.';
+                $errors["attendees.$index.social_profile"] = 'Social media link is required.';
+            } else {
+                if (! preg_match('#^https?://#i', $row['social_profile'])) {
+                    $row['social_profile'] = 'https://'.ltrim($row['social_profile'], '/');
+                }
+                $host = (string) parse_url($row['social_profile'], PHP_URL_HOST);
+                if (! filter_var($row['social_profile'], FILTER_VALIDATE_URL) || ! str_contains($host, '.')) {
+                    $errors["attendees.$index.social_profile"] = 'Please enter a valid social media link.';
+                }
             }
 
             $clean[] = $row;

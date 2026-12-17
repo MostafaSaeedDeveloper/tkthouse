@@ -148,7 +148,7 @@
             <ul class="a-ord-contact">
               @if($item->holder_email)<li><i class="fa fa-envelope" aria-hidden="true"></i><a href="mailto:{{ $item->holder_email }}">{{ $item->holder_email }}</a></li>@endif
               @if($item->holder_phone)<li><i class="fa fa-phone" aria-hidden="true"></i><a href="tel:{{ preg_replace('/[^\d+]/', '', (string) $item->holder_phone) }}">{{ $item->holder_phone }}</a></li>@endif
-              @if($socialProfileLink)<li><i class="fa fa-globe" aria-hidden="true"></i><a href="{{ $socialProfileLink }}" target="_blank" rel="noopener noreferrer" title="{{ $socialProfileRaw }}">{{ $socialProfileShort }}</a></li>@endif
+              @if($socialProfileLink)<li><i class="fa fa-globe" aria-hidden="true"></i><span class="a-muted">Social Media Link:&nbsp;</span><a href="{{ $socialProfileLink }}" target="_blank" rel="noopener noreferrer" title="{{ $socialProfileRaw }}">{{ $socialProfileShort }}</a></li>@endif
               @if(! $item->holder_email && ! $item->holder_phone && ! $socialProfileLink)<li class="a-muted">No contact details.</li>@endif
             </ul>
             @if($item->issuedTickets->isNotEmpty())

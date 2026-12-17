@@ -47,7 +47,7 @@
                   <div><i class="fa fa-id-card"></i> {{ $item->holder_email ?: '-' }} — {{ $item->holder_phone ?: '-' }} — {{ ucwords(str_replace('_', ' ', (string) ($item->holder_gender ?: '-'))) }}</div>
                 @endif
                 @if($socialProfileLink)
-                  <div><i class="fa fa-globe"></i> <a href="{{ $socialProfileLink }}" target="_blank" rel="noopener noreferrer">{{ $socialProfileRaw }}</a></div>
+                  <div><i class="fa fa-globe"></i> Social Media Link: <a href="{{ $socialProfileLink }}" target="_blank" rel="noopener noreferrer">{{ $socialProfileRaw }}</a></div>
                 @endif
               </div>
             </div>

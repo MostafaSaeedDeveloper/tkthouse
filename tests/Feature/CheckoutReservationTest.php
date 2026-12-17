@@ -83,7 +83,7 @@ class CheckoutReservationTest extends TestCase
     private function payload(string $email = 'nour@example.test', string $method = 'fake_card'): array
     {
         return ['full_name' => 'Nour Hassan', 'email' => $email, 'phone' => '+201000000000', 'payment_method' => $method, 'password' => 'Secret-pass-123',
-            'attendees' => [['name' => 'Guest One', 'email' => 'guest1@example.test', 'phone' => '+201000000001', 'gender' => 'male', 'social_profile' => 'guest1']]];
+            'attendees' => [['name' => 'Guest One', 'email' => 'guest1@example.test', 'phone' => '+201000000001', 'gender' => 'male', 'social_profile' => 'https://instagram.com/guest1']]];
     }
 
     private function reservation(): CheckoutRouting
