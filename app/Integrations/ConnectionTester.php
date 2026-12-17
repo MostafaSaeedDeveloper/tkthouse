@@ -36,6 +36,7 @@ class ConnectionTester
             return match ($account->provider) {
                 'paymob' => $this->paymob($account),
                 'ultramsg' => $this->ultramsg($account),
+                'recaptcha' => $this->recaptcha($account),
                 'email' => $recipient ? $this->sendTestMail($account, $recipient) : $this->smtp($account),
                 'fake' => \App\Support\PaymentEnvironment::fakeGatewayAllowed() ? $this->result(true, true, 'Fake gateway: no external call is made.') : $this->result(false, false, 'The fake gateway is disabled in this environment.'),
                 'fawaterak' => $this->fawaterak($account),
@@ -113,6 +114,21 @@ class ConnectionTester
         return $state === 'authenticated'
             ? $this->result(true, true, 'WhatsApp instance is authenticated (no message was sent).')
             : $this->result(false, false, 'Instance reachable but not authenticated (status: '.($state ?: 'unknown').').');
+    }
+
+    private function recaptcha(IntegrationAccount $a): array
+    {
+        // A dummy token: Google answers "invalid-input-response" when the secret is valid and "invalid-input-secret" when it is not.
+        $response = Http::asForm()->timeout(15)->post('https://www.google.com/recaptcha/api/siteverify', ['secret' => $a->secret('secret_key'), 'response' => 'connection-test']);
+        $errors = (array) $response->json('error-codes', []);
+
+        if (in_array('invalid-input-secret', $errors, true) || in_array('missing-input-secret', $errors, true)) {
+            return $this->result(false, false, 'Google rejected the secret key.');
+        }
+
+        return $response->successful()
+            ? $this->result(true, true, 'Secret key accepted by Google. Make sure the site key belongs to the same reCAPTCHA v2 checkbox pair.')
+            : $this->result(false, false, 'Could not reach Google reCAPTCHA (HTTP '.$response->status().').');
     }
 
     private function smtp(IntegrationAccount $a): array

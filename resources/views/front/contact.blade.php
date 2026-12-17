@@ -45,6 +45,14 @@
                                     @error('comment')<div class="tkt-field__error">{{ $message }}</div>@enderror
                                 </div>
                             </div>
+                            @php($recaptchaSiteKey = app(\App\Services\RecaptchaService::class)->siteKey())
+                            @if($recaptchaSiteKey)
+                                <div class="tkt-field" style="margin-bottom:16px">
+                                    <div class="g-recaptcha" data-sitekey="{{ $recaptchaSiteKey }}"></div>
+                                    @error('recaptcha')<div class="tkt-field__error">{{ $message }}</div>@enderror
+                                </div>
+                                <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+                            @endif
                             <button name="submit" type="submit" class="tkt-btn tkt-btn--primary tkt-btn--lg tkt-btn--block">Send message</button>
                         </form>
                     </div>
