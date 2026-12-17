@@ -38,7 +38,7 @@ class CheckoutPromoCodeTest extends TestCase
     {
         return array_merge([
             'first_name' => 'Test', 'last_name' => 'User', 'email' => 'promo@example.com',
-            'attendees' => array_fill(0, $quantity, ['name' => 'Holder', 'phone' => '0100000', 'email' => 'holder@example.com', 'gender' => 'male', 'social_profile' => 'holder']),
+            'attendees' => array_fill(0, $quantity, ['name' => 'Holder', 'phone' => '0100000', 'email' => 'holder@example.com', 'gender' => 'male', 'social_profile' => 'https://instagram.com/holder']),
             'payment_method' => 'cash',
         ], $extra);
     }

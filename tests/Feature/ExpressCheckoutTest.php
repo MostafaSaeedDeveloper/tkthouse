@@ -79,7 +79,7 @@ class ExpressCheckoutTest extends TestCase
 
     private function attendee(int $i = 1, array $o = []): array
     {
-        return array_merge(['name' => "Guest $i", 'email' => "guest$i@example.test", 'phone' => "+2010000000$i", 'gender' => $i % 2 ? 'male' : 'female', 'social_profile' => "guest$i"], $o);
+        return array_merge(['name' => "Guest $i", 'email' => "guest$i@example.test", 'phone' => "+2010000000$i", 'gender' => $i % 2 ? 'male' : 'female', 'social_profile' => "https://instagram.com/guest$i"], $o);
     }
 
     private function payload(int $people = 1, array $o = []): array
