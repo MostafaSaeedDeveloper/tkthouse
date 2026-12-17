@@ -8,6 +8,15 @@
         'sort_order' => $lineup->sort_order,
         '_existing_image_url' => $lineup->image_url,
     ])->toArray() : []);
+    // After a failed validation old() only has what the browser posted (existing_image, no image / preview url): keep the saved image.
+    $lineupRows = array_map(function ($row) {
+        $row['image'] = $row['image'] ?? ($row['existing_image'] ?? null);
+        if (empty($row['_existing_image_url']) && ! empty($row['image'])) {
+            $row['_existing_image_url'] = (new \App\Models\EventLineup(['image' => $row['image']]))->image_url;
+        }
+
+        return $row;
+    }, $lineupRows);
 
     $ticketSync = app(\App\Services\Events\EventTicketSync::class);
     $ticketRows = old('tickets', isset($event) ? $event->tickets->map(fn($ticket) => [
@@ -275,7 +284,7 @@
                 </div>
                 <div class="a-ev-row__tools a-ev-span-6">
                     <span class="a-ev-handle" title="Drag to reorder" aria-label="Drag to reorder" role="img"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.6"/><circle cx="10.5" cy="3" r="1.6"/><circle cx="3.5" cy="9" r="1.6"/><circle cx="10.5" cy="9" r="1.6"/><circle cx="3.5" cy="15" r="1.6"/><circle cx="10.5" cy="15" r="1.6"/></svg></span>
-                    <button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
+                    <button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="-1" aria-label="Move artist up"><i class="fa fa-arrow-up"></i></button><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="1" aria-label="Move artist down"><i class="fa fa-arrow-down"></i></button><button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
                 </div>
             </div>
         @endforeach
@@ -312,7 +321,7 @@
         </div>
         <div class="a-ev-row__tools a-ev-span-6">
             <span class="a-ev-handle" title="Drag to reorder" aria-label="Drag to reorder" role="img"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.6"/><circle cx="10.5" cy="3" r="1.6"/><circle cx="3.5" cy="9" r="1.6"/><circle cx="10.5" cy="9" r="1.6"/><circle cx="3.5" cy="15" r="1.6"/><circle cx="10.5" cy="15" r="1.6"/></svg></span>
-            <button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
+            <button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="-1" aria-label="Move artist up"><i class="fa fa-arrow-up"></i></button><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="1" aria-label="Move artist down"><i class="fa fa-arrow-down"></i></button><button type="button" class="a-btn a-btn--danger a-btn--sm remove-lineup-row"><i class="fa fa-trash"></i> Remove</button>
         </div>
     </div>
 </template>
@@ -579,7 +588,7 @@
                     if (!t) { t = document.createElement('span'); t.className = 'a-ev-row__label'; h.prepend(t); }
                     t.textContent = word + ' ' + (i + 1) + (sold ? ' · ' + sold + ' sold' : '');
                     const grip = el.querySelector('.a-ev-handle'); // ticket rows: the drag handle sits beside the title
-                    if (grip && grip.parentElement !== h) h.appendChild(grip);
+                    if (grip && !h.contains(grip)) h.appendChild(grip);
                 });
                 let empty = container.parentElement.querySelector('.a-ev-empty');
                 if (!rows.length && !empty) {
@@ -588,14 +597,118 @@
                     container.after(empty);
                 } else if (rows.length && empty) { empty.remove(); }
             });
+            enhanceTickets();
         }
+
+        /* Ticket and artist rows are accordions: a compact line that opens into the full form; search + expand/collapse all. */
+        const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const ACC = {
+            ticket: {
+                box: 'ticket-rows', row: '.ticket-row', noun: 'tickets', empty: 'New ticket (no name yet)', placeholder: 'Search tickets by name…',
+                filled: (r) => !!((r.querySelector('[name$="[name]"]')?.value || '').trim() && (r.querySelector('[name$="[price]"]')?.value || '').trim()),
+                name: (r) => r.querySelector('[name$="[name]"]')?.value || '',
+                summary(row) {
+                    const val = (k) => row.querySelector('[name$="[' + k + ']"]');
+                    const price = (val('price')?.value || '').trim(), status = val('status');
+                    const chips = [];
+                    if (status && status.value !== 'active') chips.push('<span class="a-ev-chip a-ev-chip--' + esc(status.value) + '">' + esc(status.selectedOptions[0].textContent) + '</span>');
+                    if (row.querySelector('input[type=checkbox][name$="[is_couple]"]')?.checked) chips.push('<span class="a-ev-chip">Couple</span>');
+                    if (val('discount_type')?.value) chips.push('<span class="a-ev-chip">Discount</span>');
+                    return '<span class="a-ev-tdot" style="background:' + esc(val('color')?.value || '#0d6efd') + '"></span>' + '%NAME%'
+                        + '<span class="a-ev-tprice">' + (price ? esc(price) + ' EGP' : '') + '</span>' + chips.join('');
+                },
+            },
+            lineup: {
+                box: 'lineup-rows', row: '.lineup-row', noun: 'artists', empty: 'New artist (no name yet)', placeholder: 'Search artists by name…',
+                filled: (r) => !!(r.querySelector('[name$="[artist_name]"]')?.value || '').trim(),
+                name: (r) => r.querySelector('[name$="[artist_name]"]')?.value || '',
+                summary(row) {
+                    const val = (k) => (row.querySelector('[name$="[' + k + ']"]')?.value || '').trim();
+                    const bits = [val('performance_date'), val('performance_time')].filter(Boolean).join(' · ');
+                    const ig = val('instagram').replace(/^@/, '');
+                    const img = row.querySelector('.a-ev-lineup-img:not(.d-none)')?.getAttribute('src');
+                    return (img ? '<img class="a-ev-tthumb" src="' + esc(img) + '" alt="">' : '') + '%NAME%'
+                        + '<span class="a-ev-tprice">' + esc(bits) + '</span>' + (ig ? '<span class="a-ev-chip">@' + esc(ig) + '</span>' : '');
+                },
+            },
+        };
+        const accOf = (el) => el?.closest?.('.ticket-row') ? 'ticket' : el?.closest?.('.lineup-row') ? 'lineup' : null;
+        const accRender = (kind, row) => {
+            const c = ACC[kind], name = c.name(row).trim();
+            return c.summary(row).replace('%NAME%', '<strong class="a-ev-tname">' + (name ? esc(name) : '<em>' + c.empty + '</em>') + '</strong>');
+        };
+        function setCollapsed(row, collapsed) { row.classList.toggle('is-collapsed', collapsed); row.querySelector(':scope > .a-ev-row__title .a-ev-chev')?.setAttribute('aria-expanded', collapsed ? 'false' : 'true'); }
+        function refreshSummary(row) {
+            const kind = accOf(row), sum = row.querySelector(':scope > .a-ev-row__title .a-ev-tsum');
+            if (kind && sum) sum.innerHTML = accRender(kind, row);
+        }
+        function enhanceTickets() { Object.keys(ACC).forEach(enhanceAccordion); }
+        function enhanceAccordion(kind) {
+            const c = ACC[kind], box = document.getElementById(c.box);
+            if (!box) return;
+            box.querySelectorAll(c.row).forEach((row) => {
+                const h = row.querySelector(':scope > .a-ev-row__title');
+                if (!h) return;
+                if (!row.dataset.enh) {
+                    row.dataset.enh = '1';
+                    const chev = document.createElement('button');
+                    chev.type = 'button'; chev.className = 'a-ev-chev'; chev.setAttribute('aria-label', 'Show / hide details'); chev.innerHTML = '<i class="fa fa-chevron-down"></i>';
+                    const sum = document.createElement('span'); sum.className = 'a-ev-tsum';
+                    h.append(sum);
+                    h.prepend(chev);
+                    const tools = row.querySelector(':scope > .a-ev-row__tools');
+                    if (tools) h.append(tools);
+                    setCollapsed(row, c.filled(row));   // saved rows start closed, a brand-new empty one starts open
+                }
+                refreshSummary(row);
+            });
+            let bar = document.getElementById(kind + '-toolbar');
+            if (!bar) {
+                bar = document.createElement('div'); bar.id = kind + '-toolbar'; bar.className = 'a-ev-ttoolbar';
+                bar.innerHTML = '<input type="search" class="form-control" data-acc-search="' + kind + '" placeholder="' + c.placeholder + '" autocomplete="off"><span class="a-hint" data-acc-count="' + kind + '"></span>'
+                    + '<button type="button" class="a-btn a-btn--ghost a-btn--sm" data-acc-all="open" data-kind="' + kind + '">Expand all</button><button type="button" class="a-btn a-btn--ghost a-btn--sm" data-acc-all="close" data-kind="' + kind + '">Collapse all</button>';
+                box.before(bar);
+            }
+            applyAccFilter(kind);
+        }
+        function applyAccFilter(kind) {
+            const c = ACC[kind];
+            const q = (document.querySelector('[data-acc-search="' + kind + '"]')?.value || '').trim().toLowerCase();
+            const rows = [...document.querySelectorAll('#' + c.box + ' ' + c.row)];
+            let shown = 0;
+            rows.forEach((row) => {
+                const name = c.name(row).toLowerCase();
+                const hit = !q || name.includes(q) || !name;   // an unnamed (new) row is never hidden
+                row.hidden = !hit; if (hit) shown++;
+            });
+            const n = document.querySelector('[data-acc-count="' + kind + '"]');
+            if (n) n.textContent = q ? shown + ' of ' + rows.length + ' ' + c.noun : rows.length + ' ' + c.noun;
+        }
+        document.addEventListener('input', (e) => {
+            if (e.target.dataset?.accSearch) return applyAccFilter(e.target.dataset.accSearch);
+            const row = e.target.closest?.('.ticket-row, .lineup-row');
+            if (row) refreshSummary(row);
+        });
+        document.addEventListener('change', (e) => {
+            const row = e.target.closest?.('.ticket-row, .lineup-row');
+            if (row) setTimeout(() => refreshSummary(row), 0); // image preview src is set by another change listener
+        });
+        document.addEventListener('click', (e) => {
+            const all = e.target.closest('[data-acc-all]');
+            if (all) { const c = ACC[all.dataset.kind]; document.querySelectorAll('#' + c.box + ' ' + c.row).forEach((r) => setCollapsed(r, all.dataset.accAll === 'close')); return; }
+            const h = e.target.closest('.ticket-row > .a-ev-row__title, .lineup-row > .a-ev-row__title');
+            if (!h || e.target.closest('.a-ev-row__tools')) return;
+            const row = h.parentElement; setCollapsed(row, !row.classList.contains('is-collapsed'));
+        });
+        // a row that fails browser validation must be visible, not hidden inside a closed accordion
+        document.addEventListener('invalid', (e) => { const row = e.target.closest?.('.ticket-row, .lineup-row'); if (row) { setCollapsed(row, false); row.hidden = false; } }, true);
         renumber();
 
         // Reorder ticket types (position is sent explicitly so the order never depends on field indexes)
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.move-row');
             if (!btn) return;
-            const row = btn.closest('.ticket-row'), dir = Number(btn.dataset.dir);
+            const row = btn.closest('.ticket-row, .lineup-row'), dir = Number(btn.dataset.dir);
             const sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
             if (!sib) return;
             dir < 0 ? sib.before(row) : sib.after(row);
@@ -649,6 +762,24 @@
                 if (!pos) { pos = document.createElement('input'); pos.type = 'hidden'; pos.dataset.position = '1'; pos.name = 'tickets[' + m[1] + '][position]'; row.appendChild(pos); }
                 pos.value = i;
             });
+            // PHP drops every form field past max_input_vars (default 1000): ~15 fields per ticket means ~70 tickets and everything after
+            // (extra tickets, fees, lineup) silently vanishes. Send the ticket rows as ONE json field instead.
+            const form = document.querySelector('#ticket-rows').closest('form');
+            const packed = [], fields = [];
+            document.querySelectorAll('#ticket-rows .ticket-row').forEach((row) => {
+                const data = {};
+                row.querySelectorAll('[name^="tickets["]').forEach((el) => {
+                    if (el.disabled || ((el.type === 'checkbox' || el.type === 'radio') && !el.checked)) return;
+                    const m = el.name.match(/^tickets\[\d+\]\[(\w+)\]$/);
+                    if (m) { data[m[1]] = el.value; fields.push(el); }
+                });
+                packed.push(data);
+            });
+            let json = form.querySelector('input[name="tickets_json"]');
+            if (!json) { json = document.createElement('input'); json.type = 'hidden'; json.name = 'tickets_json'; form.appendChild(json); }
+            json.value = JSON.stringify(packed);
+            fields.forEach((el) => { el.disabled = true; });
+            setTimeout(() => fields.forEach((el) => { el.disabled = false; }), 0);
         });
 
         // Slug preview (name -> slug auto-fill already exists above; this only shows the resulting address)

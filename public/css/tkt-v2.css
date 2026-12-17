@@ -530,3 +530,8 @@ body.tkt-has-bar .tkt-toast { bottom: 96px; }
 
 /* Base size: Bootstrap 3 sets the root to 10px; +2px keeps every rem token a little more readable without a big jump */
 html { font-size: 12px; }
+
+/* floating WhatsApp button */
+.tkt-wa-float { position: fixed; right: 20px; bottom: 20px; z-index: 900; width: 58px; height: 58px; border-radius: 50%; background: #25d366; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: transform .15s; }
+.tkt-wa-float:hover { transform: scale(1.08); color: #fff; }
+@media (max-width: 640px) { .tkt-wa-float { right: 14px; bottom: 14px; width: 52px; height: 52px; } }

@@ -180,6 +180,13 @@ class EventController extends Controller
      */
     private function dropUntouchedRows(Request $request): void
     {
+        // The form sends ticket rows as one json field so large events do not hit PHP's max_input_vars limit.
+        if (is_string($json = $request->input('tickets_json'))) {
+            $decoded = json_decode($json, true);
+            if (is_array($decoded)) {
+                $request->merge(['tickets' => array_values(array_filter($decoded, 'is_array'))]);
+            }
+        }
         $blank = fn ($row, array $keys) => collect($keys)->every(fn ($k) => trim((string) data_get($row, $k, '')) === '');
         $rules = [
             'tickets' => ['name', 'price', 'label', 'description'],

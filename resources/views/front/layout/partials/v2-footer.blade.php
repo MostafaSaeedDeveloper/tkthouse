@@ -31,6 +31,9 @@
             <div>
                 <h4 class="tkt-footer__title">Contact us</h4>
                 <a href="mailto:support@tkthouse.com">support@tkthouse.com</a>
+                @if($waDigits = preg_replace('/\D+/', '', (string) config('site.whatsapp')))
+                    <div><a href="https://wa.me/{{ $waDigits }}" target="_blank" rel="noopener"><i class="fa fa-whatsapp" aria-hidden="true"></i> {{ config('site.whatsapp_display') }}</a></div>
+                @endif
                 <div class="tkt-footer__social">
                     <a href="https://www.instagram.com/tkthouse.eg?igsh=MTd0MnJjcWJ4bG9yZA==" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa fa-instagram" aria-hidden="true"></i></a>
                 </div>

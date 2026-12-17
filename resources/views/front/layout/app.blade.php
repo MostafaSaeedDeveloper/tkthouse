@@ -94,6 +94,8 @@
 
     @include('front.layout.partials.v2-footer', ['siteName' => $siteName, 'logoFooter' => $logoFooter])
 
+    @include('front.partials.whatsapp-float')
+
     <div class="tkt-toast" id="tktToast" role="status" aria-live="polite"></div>
 
     @include('front.partials.auth-modal-v2')

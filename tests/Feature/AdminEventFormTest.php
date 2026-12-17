@@ -63,4 +63,27 @@ class AdminEventFormTest extends TestCase
         $page->assertSee('Jump to section')->assertSee('id="ev-tickets"', false)->assertSee('Availability &amp; checkout', false)->assertSee('Max per order');
         $this->assertStringNotContainsString('&amp;amp;', $page->getContent());
     }
+
+    public function test_same_named_tickets_and_lineups_are_saved_on_create_and_update(): void
+    {
+        $admin = $this->actingAs($this->admin());
+        $t = fn ($n = 'Pass', $p = '100') => ['name' => $n, 'price' => $p, 'status' => 'active', 'color' => '#0d6efd', 'max_per_order' => 10, 'is_couple' => 0];
+        $l = fn ($n) => ['artist_name' => $n, 'instagram' => 'x', 'performance_time' => '10 PM', 'performance_date' => '2026-12-01', 'sort_order' => 0, 'existing_image' => ''];
+
+        $admin->post(route('admin.events.store'), $this->base(['tickets' => [$t(), $t('Pass', '200')], 'lineups' => [$l('DJ A')]]))->assertSessionHasNoErrors();
+        $event = Event::firstOrFail();
+        $this->assertSame([2, 1], [$event->tickets()->count(), $event->lineups()->count()]);
+
+        $rows = $event->tickets->map(fn ($x) => ['id' => $x->id] + $t($x->name, (string) $x->price))->all();
+        $admin->put(route('admin.events.update', $event), $this->base(['tickets' => array_merge($rows, [$t('Pass', '300')]), 'lineups' => [$l('DJ A'), $l('DJ B')]]))->assertSessionHasNoErrors();
+        $this->assertSame([3, 2], [$event->tickets()->count(), $event->lineups()->count()]);
+    }
+
+    public function test_tickets_sent_as_one_json_field_are_saved(): void
+    {
+        $rows = array_map(fn ($i) => ['name' => "Pass $i", 'price' => '100', 'status' => 'active', 'color' => '#0d6efd', 'max_per_order' => '10', 'is_couple' => '0'], range(1, 90));
+
+        $this->actingAs($this->admin())->post(route('admin.events.store'), $this->base(['tickets_json' => json_encode($rows)]))->assertSessionHasNoErrors();
+        $this->assertSame(90, Event::firstOrFail()->tickets()->count());
+    }
 }
