@@ -122,6 +122,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'payments.accounts.manage',
             'payments.webhooks.view',
             'payments.transactions.import',
+
+            'account-deletions.view',
+            'account-deletions.process',
         ];
 
         foreach ($permissions as $permissionName) {

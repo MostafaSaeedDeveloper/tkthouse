@@ -1,0 +1,87 @@
+# Ticket security hotfix: download grants (S2), local QR (S3), secure payloads (S1), scanner admission (S6) and the
+# ticket flows they touch. Synthetic data only; mail, WhatsApp and HTTP are faked (phpunit.xml); nothing leaves the runner.
+# The full website suite has failures that also fail on `main` (see docs/security-hotfix/TEST_RESULTS.md), so only
+# these suites run here and this job must stay green on its own.
+name: Ticket security
+
+on:
+  pull_request:
+    paths: ['app/**', 'routes/**', 'database/**', 'config/**', 'resources/views/**', 'public/vendor/**', 'tests/**', 'composer.lock', 'phpunit.xml', '.github/workflows/ticket-security.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ticket-security-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sqlite:
+    name: Ticket security and regression suites (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, gd, intl, zip, bcmath, mbstring
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Test environment (throwaway key, never a real one)
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Run the suites
+        run: |
+          php artisan test \
+            tests/Feature/TicketAccessSecurityTest.php \
+            tests/Feature/TicketSecuritySwitchesTest.php \
+            tests/Feature/ScannerAdmissionTest.php \
+            tests/Feature/ScannerHardeningTest.php \
+            tests/Feature/TicketIssuanceServiceTest.php \
+            tests/Feature/CustomerPortalTest.php \
+            tests/Feature/RefundTicketIntegrationTest.php \
+            tests/Feature/RefundEndToEndJourneyTest.php \
+            tests/Feature/EventLifecycleTest.php
+
+  mariadb:
+    name: Concurrent scans and scanner rules (MariaDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: tkt_test
+          MARIADB_USER: tkt
+          MARIADB_PASSWORD: tkt
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: tkt_test
+      DB_USERNAME: tkt
+      DB_PASSWORD: tkt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, gd, intl, zip, bcmath, mbstring
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Test environment (throwaway key, never a real one)
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Run the suites
+        run: |
+          php artisan test \
+            tests/Feature/Mysql/ScannerConcurrencyMysqlTest.php \
+            tests/Feature/ScannerAdmissionTest.php \
+            tests/Feature/TicketAccessSecurityTest.php

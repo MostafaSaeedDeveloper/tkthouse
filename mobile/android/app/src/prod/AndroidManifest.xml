@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".MainActivity">
+            <!--
+              Android App Links for the production domain. "autoVerify" only succeeds once
+              https://tkthouse.com/.well-known/assetlinks.json lists this app's release signing certificate
+              (template: docs/mobile/well-known/assetlinks.json). Until then Android shows a chooser or opens the browser.
+              /app/pay/* (the payment hand-off) is deliberately NOT claimed: it must stay in the browser.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tkthouse.com" />
+                <data android:pathPattern="/events/..*" />
+                <data android:pathPrefix="/app/orders/" />
+                <data android:path="/app/tickets" />
+                <data android:pathPrefix="/app/tickets/" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

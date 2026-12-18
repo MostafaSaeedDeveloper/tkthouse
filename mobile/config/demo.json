@@ -1,0 +1,5 @@
+{
+  "APP_ENV": "demo",
+  "API_BASE_URL": "https://demo.invalid/api/v1",
+  "WEBSITE_URL": "https://demo.invalid"
+}

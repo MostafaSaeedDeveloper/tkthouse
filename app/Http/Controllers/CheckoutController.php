@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -320,6 +319,7 @@ class CheckoutController extends Controller
 
         $account = $identity->sessionCreatedAccount($request);
         abort_unless($account && (int) $account->id === (int) $order->user_id, 403);
+        \App\Services\Account\AccountFreeze::ensureAllowed($account, \App\Services\Account\AccountFreeze::EMAIL);
 
         $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
         $email = \App\Services\Auth\EmailOtpService::normalize($data['email']);
@@ -414,12 +414,26 @@ class CheckoutController extends Controller
 
         $isOwnerSignedIn = $request->user() && (int) $request->user()->id === (int) $order->user_id && ! $order->owner_unverified;
 
-        // Signed-in owners use their account pages; a browser that only holds the order gets short-lived signed PDF links.
+        // Signed-in owners use their account pages; the browser that placed the order gets random, expiring, per-ticket
+        // download grants (S2). They are kept in this session so a page refresh reuses them instead of minting new ones.
         $downloads = [];
         if (! $isOwnerSignedIn) {
+            $access = app(\App\Services\Tickets\TicketAccess::class);
+            $kept = (array) session('ticket_grants.'.$order->id, []);
             foreach ($tickets as $ticket) {
-                $downloads[$ticket->id] = URL::temporarySignedRoute('front.tickets.public-download', now()->addHour(), ['ticketNumber' => $ticket->ticket_number]);
+                $dashboard = $ticket->dashboardTicket;
+                if (! $dashboard || $dashboard->status === 'canceled') {
+                    continue;
+                }
+                $entry = $kept[$ticket->id] ?? null;
+                if (! is_array($entry) || ($entry['expires'] ?? 0) < now()->addHour()->timestamp) {
+                    [$grant, $token] = $access->issue($dashboard, 'checkout');
+                    $entry = ['url' => route('front.tickets.grant-download', ['token' => $token]), 'expires' => $grant->expires_at->timestamp];
+                    $kept[$ticket->id] = $entry;
+                }
+                $downloads[$ticket->id] = $entry['url'];
             }
+            session(['ticket_grants.'.$order->id => $kept]);
         }
 
         return view('front.checkout.confirmation', [

@@ -202,7 +202,7 @@ class CustomerPortalTest extends TestCase
 
         $page = fn (string $when) => $this->actingAs($me)->get(route('front.account.tickets', ['when' => $when]))->assertOk();
 
-        $page('upcoming')->assertSee('Pay Night')->assertSee('Holder 1')->assertSee('api.qrserver.com', false)
+        $page('upcoming')->assertSee('Pay Night')->assertSee('Holder 1')->assertSee('data:image/png;base64,', false) // QR drawn locally (S3)
             ->assertDontSee('Old Night')->assertDontSee('Unpaid Night')->assertDontSee('Their Night')->assertDontSee('Unclaimed Night');
         $page('past')->assertSee('Old Night')->assertDontSee('Pay Night');
         $page('all')->assertSee('Old Night')->assertSee('Pay Night')->assertDontSee('Their Night')->assertDontSee('Unpaid Night');
@@ -219,13 +219,14 @@ class CustomerPortalTest extends TestCase
 
         $html = $this->actingAs($me)->get(route('front.account.tickets', ['when' => 'all']))->assertOk()->assertSee('Checked in')->assertSee('Canceled')->assertSee('Valid')->getContent();
 
-        $this->assertStringContainsString(urlencode($tickets[0]->ticket_number), $html);                  // valid: QR shown
-        $this->assertStringNotContainsString('data='.urlencode($tickets[1]->ticket_number), $html);       // used: no QR
-        $this->assertStringNotContainsString('data='.urlencode($tickets[2]->ticket_number), $html);       // canceled: no QR
+        $this->assertStringContainsString('QR code for ticket '.$tickets[0]->ticket_number, $html);       // valid: QR shown
+        $this->assertStringNotContainsString('QR code for ticket '.$tickets[1]->ticket_number, $html);    // used: no QR
+        $this->assertStringNotContainsString('QR code for ticket '.$tickets[2]->ticket_number, $html);    // canceled: no QR
+        $this->assertSame(1, substr_count($html, 'data:image/png;base64,'));
 
-        $this->actingAs($me)->get(route('front.tickets.show', $tickets[0]))->assertOk()->assertSee('Show this code at the entrance')->assertSee('api.qrserver.com', false);
-        $this->actingAs($me)->get(route('front.tickets.show', $tickets[1]))->assertOk()->assertSee('already been scanned')->assertDontSee('api.qrserver.com', false);
-        $this->actingAs($me)->get(route('front.tickets.show', $tickets[2]))->assertOk()->assertSee('was canceled')->assertDontSee('api.qrserver.com', false);
+        $this->actingAs($me)->get(route('front.tickets.show', $tickets[0]))->assertOk()->assertSee('Show this code at the entrance')->assertSee('data:image/png;base64,', false);
+        $this->actingAs($me)->get(route('front.tickets.show', $tickets[1]))->assertOk()->assertSee('already been scanned')->assertDontSee('data:image/png;base64,', false);
+        $this->actingAs($me)->get(route('front.tickets.show', $tickets[2]))->assertOk()->assertSee('was canceled')->assertDontSee('data:image/png;base64,', false);
     }
 
     /* ------------------------------------------------------------ Ticket details + PDF */

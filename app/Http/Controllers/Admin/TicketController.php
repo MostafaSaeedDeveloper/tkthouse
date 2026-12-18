@@ -8,14 +8,12 @@ use App\Models\Event;
 use App\Models\IssuedTicket;
 use App\Models\Ticket;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use App\Models\ScanLog;
 use App\Services\UltramsgWhatsappService;
 use App\Support\SystemSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Throwable;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -358,6 +356,12 @@ class TicketController extends Controller
             return $this->refundRejectionResponse($request, $ticket, $payload);
         }
 
+        if ($ticket->status === 'canceled') {
+            $this->logRefundRejection($request, $ticket, $payload, 'lookup_rejected_canceled');
+
+            return $this->canceledRejectionResponse($request, $ticket, $payload);
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
@@ -411,6 +415,12 @@ class TicketController extends Controller
             return $this->refundRejectionResponse($request, $ticket, $payload);
         }
 
+        if ($ticket->status === 'canceled') {
+            $this->logRefundRejection($request, $ticket, $payload, 'lookup_rejected_canceled');
+
+            return $this->canceledRejectionResponse($request, $ticket, $payload);
+        }
+
         ScanLog::create([
             'ticket_id' => $ticket->id,
             'event_id' => $ticket->event_id,
@@ -438,7 +448,7 @@ class TicketController extends Controller
         return view('admin.tickets.scanner', ['ticket' => $ticket, 'lastCode' => $payload]);
     }
 
-    public function scannerStatus(Request $request, Ticket $ticket)
+    public function scannerStatus(Request $request, Ticket $ticket, \App\Services\Tickets\TicketCheckIn $checkIn)
     {
         $this->abortIfTicketOutsideManagedEvent($request, $ticket);
 
@@ -448,76 +458,21 @@ class TicketController extends Controller
             'status' => ['required', 'in:not_checked_in,checked_in,canceled'],
         ]);
 
-        if ($ticket->isRefundCanceled()) {
-            // No status can be set on a refunded ticket: not check-in, not "not checked in". The attempt is recorded.
-            $this->logRefundRejection($request, $ticket, (string) $ticket->ticket_number, 'status_update_rejected_refunded');
-
-            return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])->with('error', 'REFUNDED / CANCELED — '.$ticket->refundCancellationText().'. Entry is not allowed.');
-        }
-
-        $previousStatus = $ticket->status;
-
-        // Check-in is atomic: the row is locked and re-read, so two scanners (or a double tap) cannot both admit the same ticket.
-        $alreadyCheckedIn = DB::transaction(function () use ($ticket, $data, &$previousStatus) {
-            $current = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->first();
-
-            if ($data['status'] === 'checked_in' && $current->status === 'checked_in') {
-                $ticket->setRawAttributes($current->getAttributes(), true);
-
-                return true;
-            }
-
-            $previousStatus = $current->status;
-            $current->update([
-                'status' => $data['status'],
-                'checked_in_at' => $data['status'] === 'checked_in' ? now() : null,
-                'canceled_at' => $data['status'] === 'canceled' ? now() : null,
-            ]);
-            $ticket->setRawAttributes($current->getAttributes(), true);
-
-            return false;
-        });
-
-        if ($alreadyCheckedIn) {
-            ScanLog::create([
-                'ticket_id' => $ticket->id,
-                'event_id' => $ticket->event_id,
-                'event_name' => $ticket->eventLabel(),
-                'ticket_number' => $ticket->ticket_number,
-                'action' => 'status_update_rejected_duplicate',
-                'previous_status' => 'checked_in',
-                'new_status' => 'checked_in',
-                'payload' => $ticket->ticket_number,
-                'scanned_by_user_id' => auth()->id(),
-                'scanner_name' => auth()->user()?->name,
-                'ip_address' => $request->ip(),
-                'user_agent' => (string) $request->userAgent(),
-                'scanned_at' => now(),
-            ]);
-
-            $when = $ticket->checked_in_at?->format('d M Y, H:i');
-
-            return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])
-                ->with('error', 'ALREADY CHECKED IN'.($when ? ' at '.$when : '').'. Entry is not allowed twice.');
-        }
-
-        ScanLog::create([
-            'ticket_id' => $ticket->id,
-            'event_id' => $ticket->event_id,
-            'event_name' => $ticket->eventLabel(),
-            'ticket_number' => $ticket->ticket_number,
-            'action' => 'status_update',
-            'previous_status' => $previousStatus,
-            'new_status' => $data['status'],
-            'payload' => $ticket->ticket_number,
-            'scanned_by_user_id' => auth()->id(),
-            'scanner_name' => auth()->user()?->name,
-            'ip_address' => $request->ip(),
+        // One check-in engine for every scanner: refund, staff cancellation and duplicates are decided under a row lock.
+        $outcome = $checkIn->apply($ticket, $data['status'], $request->user(), [
+            'ip' => $request->ip(),
             'user_agent' => (string) $request->userAgent(),
-            'scanned_at' => now(),
         ]);
+        $ticket = $outcome['ticket'];
+        $back = redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number]);
 
-        return redirect()->route('admin.tickets.scanner', ['code' => $ticket->ticket_number])->with('success', 'Ticket status updated successfully.');
+        return match ($outcome['result']) {
+            \App\Services\Tickets\TicketCheckIn::REFUNDED => $back->with('error', 'REFUNDED / CANCELED — '.$ticket->refundCancellationText().'. Entry is not allowed.'),
+            \App\Services\Tickets\TicketCheckIn::CANCELED => $back->with('error', 'CANCELED — this ticket was canceled by staff. Entry is not allowed. Only an administrator can reactivate it.'),
+            \App\Services\Tickets\TicketCheckIn::ALREADY_CHECKED_IN => $back->with('error', 'ALREADY CHECKED IN'.(($when = $ticket->checked_in_at?->format('d M Y, H:i')) ? ' at '.$when : '').'. Entry is not allowed twice.'),
+            \App\Services\Tickets\TicketCheckIn::NOT_FOUND => redirect()->route('admin.tickets.scanner')->with('error', 'Ticket not found.'),
+            default => $back->with('success', 'Ticket status updated successfully.'),
+        };
     }
 
 
@@ -558,6 +513,24 @@ class TicketController extends Controller
         return view('admin.tickets.scanner', ['ticket' => $ticket, 'lastCode' => $payload, 'errorMessage' => $message]);
     }
 
+    /** A ticket canceled by staff (not by a refund) is refused like a refunded one; only an admin edit can reactivate it. */
+    private function canceledRejectionResponse(Request $request, Ticket $ticket, string $payload)
+    {
+        $message = 'CANCELED — this ticket was canceled by staff. Entry is not allowed.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => false,
+                'admit' => false,
+                'code' => 'canceled',
+                'message' => $message,
+                'html' => view('admin.tickets.partials.scanner-result', ['ticket' => $ticket])->render(),
+            ], 409);
+        }
+
+        return view('admin.tickets.scanner', ['ticket' => $ticket, 'lastCode' => $payload, 'errorMessage' => $message]);
+    }
+
     /**
      * Limits a ticket query to the given events. A ticket is matched by its event_id; only legacy tickets without one
      * fall back to the "Event - Type" name convention (exact name or "name - ", wildcards escaped).
@@ -566,21 +539,7 @@ class TicketController extends Controller
      */
     private function applyManagedEventScopeToTicketsQuery(Builder $query, $events): void
     {
-        if ($events->isEmpty()) {
-            return;
-        }
-
-        $query->where(function (Builder $scope) use ($events) {
-            $scope->whereIn('event_id', $events->pluck('id')->all())
-                ->orWhere(function (Builder $legacy) use ($events) {
-                    $legacy->whereNull('event_id')->where(function (Builder $names) use ($events) {
-                        foreach ($events->pluck('name') as $name) {
-                            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], (string) $name);
-                            $names->orWhere('name', $name)->orWhereRaw("name LIKE ? ESCAPE '!'", [$escaped.' - %']);
-                        }
-                    });
-                });
-        });
+        \App\Services\Tickets\TicketCheckIn::scopeToEvents($query, collect($events));
     }
 
     private function abortIfTicketOutsideManagedEvent(Request $request, Ticket $ticket): void
@@ -627,46 +586,18 @@ class TicketController extends Controller
 
     private function extractTicketNumber(string $payload): string
     {
-        if (preg_match('/\d{8,}/', $payload, $matches) === 1) {
-            return $matches[0];
-        }
-
-        return $payload;
+        return \App\Services\Tickets\TicketCheckIn::extractTicketNumber($payload);
     }
 
     /** @param \Illuminate\Support\Collection<int, Event> $managedEvents events this scanner is limited to (empty = all); a ticket of another event is simply "not found" */
     private function findScannedTicket(string $payload, $managedEvents): ?Ticket
     {
-        $ticketNumber = $this->extractTicketNumber($payload);
-
-        $ticketQuery = Ticket::query()
-            ->with('order')
-            ->where(function (Builder $query) use ($payload, $ticketNumber) {
-                $query->where('ticket_number', $ticketNumber)
-                    ->orWhere('qr_payload', $payload)
-                    ->orWhere('ticket_number', $payload);
-            });
-
-        $this->applyManagedEventScopeToTicketsQuery($ticketQuery, $managedEvents);
-
-        return $ticketQuery->first();
+        return app(\App\Services\Tickets\TicketCheckIn::class)->find($payload, collect($managedEvents));
     }
 
     private function qrDataUri(Ticket $ticket): string
     {
-        $payload = $ticket->qr_payload ?: $ticket->ticket_number;
-        $url = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $payload);
-
-        try {
-            $response = Http::timeout(15)->get($url);
-            if ($response->successful()) {
-                return 'data:image/png;base64,'.base64_encode($response->body());
-            }
-        } catch (\Throwable) {
-            // Ignore and fallback to URL
-        }
-
-        return $url;
+        return \App\Support\QrImage::pngDataUri((string) ($ticket->qr_payload ?: $ticket->ticket_number)); // S3: drawn here, never by a third party
     }
 
     private function ensureScannerAccess(): void

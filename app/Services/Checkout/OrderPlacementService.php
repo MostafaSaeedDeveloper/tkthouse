@@ -30,6 +30,9 @@ class OrderPlacementService
      */
     public function place(User $user, Event $event, Collection $units, array $buyer, array $attendees, ?string $promoCode, ?string $methodCode, ?float $expectedTotal = null, ?int $affiliateUserId = null, ?string $routingToken = null, ?string $origin = null): Order
     {
+        // A customer whose deletion request is open cannot start new orders (website and app both come through here).
+        \App\Services\Account\AccountFreeze::ensureAllowed($user, \App\Services\Account\AccountFreeze::ORDER);
+
         return DB::transaction(function () use ($user, $event, $units, $buyer, $attendees, $promoCode, $methodCode, $expectedTotal, $affiliateUserId, $routingToken, $origin) {
             // Same lock, same order as archiving/deleting an event: they either finish first (this checkout is refused) or wait for
             // this order to commit (they then see its history). The status is read again under the lock, not trusted from the page.

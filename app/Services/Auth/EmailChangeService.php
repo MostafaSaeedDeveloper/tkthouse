@@ -22,6 +22,7 @@ class EmailChangeService
     /** @return string sent|limited */
     public function request(User $user, string $newEmail): string
     {
+        \App\Services\Account\AccountFreeze::ensureAllowed($user, \App\Services\Account\AccountFreeze::EMAIL);
         $key = 'email-change-req:'.$user->id;
         if (RateLimiter::tooManyAttempts($key, 5)) {
             return 'limited';
@@ -52,6 +53,7 @@ class EmailChangeService
     /** True once the code was right and the address switched. */
     public function confirm(User $user, string $code): bool
     {
+        \App\Services\Account\AccountFreeze::ensureAllowed($user, \App\Services\Account\AccountFreeze::EMAIL);
         $record = Cache::get($this->cacheKey($user));
         if (! is_array($record)) {
             return false;

@@ -1,0 +1,253 @@
+# TKT House mobile app (Flutter) — checks and Android builds.
+#
+# What it does:  analyze + unit/widget tests, then builds Android packages and keeps them as PRIVATE workflow
+#                artifacts (visible only to people with access to this repository, deleted after a few days).
+# What it never does: deploy the Laravel API, run migrations/seeders, touch any database, publish to Google Play,
+#                merge anything, or use payment credentials. No secrets are needed for the default jobs.
+#
+# Builds:
+#   demo     — always. Offline demo (no server); debug-signed; for trying the app on a phone.
+#   staging  — only when the repository variable STAGING_API_BASE_URL is set (Settings → Variables). Never guessed.
+#   prod AAB — only when started by hand with "build_production_bundle" AND the upload-key secrets exist.
+#
+# Real-API job: runs THIS commit's Laravel app on the runner (throwaway SQLite, synthetic seed, fake payment gateway,
+# mail to the log, push/WhatsApp off) and tests the app against it: first the app's network layer (Dart), then the
+# full booking journey through the real UI on an Android emulator. Never a staging/production server or a real gateway.
+#
+# Device job: boots an Android emulator (GitHub runners have KVM), installs the RELEASE demo APK built above,
+# launches it, then runs the full demo tour (integration_test) on the device and keeps the screenshots.
+name: Mobile (Android)
+
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile-android.yml', 'app/**', 'routes/**', 'database/**', 'config/**', 'resources/views/**', 'composer.lock']
+  workflow_dispatch:
+    inputs:
+      build_production_bundle:
+        description: 'Also build the signed production App Bundle (needs TKT_UPLOAD_* secrets). Not uploaded anywhere.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run per commit: only pull_request (and manual dispatch) trigger this workflow; a branch push no longer starts a
+# second, identical run that competed for the same macOS/emulator capacity. A newer commit on the same PR supersedes an
+# older run (cancelled); manual runs are never cancelled by anything.
+concurrency:
+  group: mobile-android-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  check:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: Build Android
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STAGING_API_BASE_URL: ${{ vars.STAGING_API_BASE_URL }}
+      STAGING_WEBSITE_URL: ${{ vars.STAGING_WEBSITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: Demo APK (offline, debug-signed)
+        run: tool/build_android.sh demo
+
+      - name: Staging APK
+        if: env.STAGING_API_BASE_URL != ''
+        run: |
+          tool/write_env_config.sh staging    # refuses a production host; never guessed
+          tool/build_android.sh staging       # refuses again, then builds
+
+      - name: Production App Bundle (signed with the upload key)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_production_bundle
+        env:
+          TKT_UPLOAD_KEYSTORE_BASE64: ${{ secrets.TKT_UPLOAD_KEYSTORE_BASE64 }}
+          TKT_UPLOAD_STORE_PASSWORD: ${{ secrets.TKT_UPLOAD_STORE_PASSWORD }}
+          TKT_UPLOAD_KEY_ALIAS: ${{ secrets.TKT_UPLOAD_KEY_ALIAS }}
+          TKT_UPLOAD_KEY_PASSWORD: ${{ secrets.TKT_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TKT_UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "::error::Upload-key secrets are not configured; not building a production bundle."; exit 1
+          fi
+          export TKT_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          echo "$TKT_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$TKT_UPLOAD_STORE_FILE"
+          tool/build_android.sh prod
+          rm -f "$TKT_UPLOAD_STORE_FILE"
+
+      - name: Demo APK artifact (offline demo only, 30 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tkthouse-demo-apk
+          retention-days: 30
+          if-no-files-found: error
+          path: mobile/build/app/outputs/flutter-apk/app-demo-release.apk
+
+      - name: Keep packages (private artifacts, 7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tkthouse-android-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            mobile/build/app/outputs/flutter-apk/*.apk
+            mobile/build/app/outputs/bundle/*/*.aab
+
+  device:
+    name: Install, launch and tour on an Android emulator
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - uses: actions/download-artifact@v4
+        with:
+          name: tkthouse-demo-apk
+          path: mobile/build/demo-apk
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator — install + launch the release APK, then the on-device demo tour
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          working-directory: mobile
+          script: |
+            tool/device_smoke.sh build/demo-apk/app-demo-release.apk build/device_smoke
+            adb uninstall com.tkthouse.app.demo || true
+            flutter drive --flavor demo --dart-define-from-file=config/demo.json --driver=test_driver/integration_test.dart --target=integration_test/demo_tour_test.dart
+            # Staff scanner with the real native camera view (emulated camera, synthetic demo tickets). The camera
+            # permission is granted as soon as flutter drive has installed the app; the test also passes if it is not.
+            (for i in $(seq 1 180); do adb shell pm list packages | grep -q com.tkthouse.app.demo && adb shell pm grant com.tkthouse.app.demo android.permission.CAMERA && break; sleep 1; done) &
+            flutter drive --flavor demo --dart-define-from-file=config/demo.json --driver=test_driver/integration_test.dart --target=integration_test/staff_scanner_device_test.dart
+      - name: Device evidence (screenshots, logcat, install log)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tkthouse-demo-device-evidence
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            mobile/build/device_smoke/
+            mobile/build/device_screenshots/
+
+  real-api:
+    name: Real API — app against this commit's Laravel (synthetic data, fake gateway)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, gd, intl, zip, bcmath, mbstring
+          coverage: none
+      - name: Laravel dependencies
+        working-directory: .
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+
+      - name: API journey (app network layer → real Laravel on 127.0.0.1)
+        run: |
+          REAL_API_WORKDIR="$RUNNER_TEMP/api-host" nohup tool/real_api/serve_local_api.sh 8001 > "$RUNNER_TEMP/api-host.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8001/api/v1/events > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8001/api/v1/events > /dev/null || { cat "$RUNNER_TEMP/api-host.log"; exit 1; }
+          flutter test test/real_api --dart-define=REAL_API_BASE_URL=http://127.0.0.1:8001/api/v1 --reporter expanded
+
+      - name: Start the server the emulator uses (10.0.2.2 → this runner)
+        run: |
+          REAL_API_PUBLIC_URL=http://10.0.2.2:8000 REAL_API_WORKDIR="$RUNNER_TEMP/api-device" nohup tool/real_api/serve_local_api.sh 8000 > "$RUNNER_TEMP/api-device.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/api/v1/events > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/api/v1/events > /dev/null || { cat "$RUNNER_TEMP/api-device.log"; exit 1; }
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator — booking journey through the real UI
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: mobile
+          script: flutter drive --flavor dev --dart-define-from-file=config/development.json --driver=test_driver/integration_test.dart --target=integration_test/real_api_ui_test.dart
+      - name: Evidence (screenshots, server logs)
+        if: always()
+        run: |
+          mkdir -p build/real_api_evidence
+          cp "$RUNNER_TEMP"/api-*.log build/real_api_evidence/ 2>/dev/null || true
+          cp ../storage/logs/laravel.log build/real_api_evidence/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tkthouse-real-api-evidence
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            mobile/build/real_api_evidence/
+            mobile/build/device_screenshots/

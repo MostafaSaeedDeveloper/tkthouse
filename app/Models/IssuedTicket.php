@@ -68,8 +68,16 @@ class IssuedTicket extends Model
         return 'uuid';
     }
 
+    /** What the QR encodes: the scanner ticket's own payload (secure one if issued with S1 on), else the ticket number. */
+    public function qrPayload(): string
+    {
+        $payload = $this->relationLoaded('dashboardTicket') ? $this->dashboardTicket?->qr_payload : Ticket::query()->where('ticket_number', $this->ticket_number)->value('qr_payload');
+
+        return (string) ($payload ?: $this->ticket_number);
+    }
+
     public function qrUrl(): string
     {
-        return 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data='.urlencode((string) $this->ticket_number);
+        return \App\Support\QrImage::src($this->qrPayload());
     }
 }
