@@ -37,6 +37,7 @@ class StayOperations
         [$from, $to] = self::TRANSITIONS[$action];
 
         $result = DB::transaction(function () use ($reservation, $action, $actor, $note, $from, $to) {
+            $this->inventory->lockListings([$reservation->event_id]); // lock order: listing, reservation, unit
             $r = StayReservation::query()->lockForUpdate()->findOrFail($reservation->id);
 
             if ($action === 'check_in' && $r->status === StayReservation::CHECKED_IN) {
@@ -87,6 +88,7 @@ class StayOperations
     {
         $resolved = false;
         $r = DB::transaction(function () use ($reservation, $unitId, $actor, &$resolved) {
+            $this->inventory->lockListings([$reservation->event_id]);
             $r = StayReservation::query()->lockForUpdate()->findOrFail($reservation->id);
             if (! in_array($r->status, [StayReservation::CONFIRMED, StayReservation::CONFLICT, StayReservation::HELD], true)) {
                 throw ValidationException::withMessages(['unit' => 'Units can only be assigned to held, confirmed or review bookings.']);
@@ -95,8 +97,13 @@ class StayOperations
             if (! $unit || (int) $unit->event_id !== (int) $r->event_id || (int) $unit->stay_unit_type_id !== (int) $r->stay_unit_type_id || ! $unit->is_active) {
                 throw ValidationException::withMessages(['unit' => 'Choose an active unit of the booked type on this listing.']);
             }
-            if ($this->inventory->blockingQuery([$unit->id], $r->starts_at, $r->ends_at, $r->id)->exists()) {
+            if ($this->inventory->blockingQuery([$unit->id], $r->starts_at, $r->ends_at, $r->id)->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages(['unit' => "Unit {$unit->code} is not free for this whole stay."]);
+            }
+            // The confirmed stock is the ceiling, whatever unit records exist.
+            StayUnit::query()->where('stay_unit_type_id', $r->stay_unit_type_id)->where('is_active', true)->orderBy('id')->lockForUpdate()->get(['id']);
+            if (! $this->inventory->capacityAllowsOneMore((int) $r->stay_unit_type_id, $r->starts_at, $r->ends_at, $r->id)) {
+                throw ValidationException::withMessages(['unit' => 'The confirmed stock of this unit type is fully committed for this stay.']);
             }
             if ($r->status === StayReservation::CONFLICT && ! in_array($r->order?->status, ['paid', 'partially_refunded'], true)) {
                 throw ValidationException::withMessages(['unit' => 'The order is no longer paid.']);
@@ -121,7 +128,10 @@ class StayOperations
     /** Full refund of the order: not-yet-used stays are cancelled (units return to stock). Checked-in / out stays keep their history. */
     public function cancelForRefundedOrder(Order $order): int
     {
-        return DB::transaction(function () use ($order) {
+        $listingIds = StayReservation::query()->where('order_id', $order->id)->distinct()->pluck('event_id');
+
+        return DB::transaction(function () use ($order, $listingIds) {
+            $this->inventory->lockListings($listingIds);
             $rows = StayReservation::query()->where('order_id', $order->id)
                 ->whereIn('status', [StayReservation::CONFIRMED, StayReservation::HELD, StayReservation::CONFLICT])->lockForUpdate()->get();
             foreach ($rows as $r) {

@@ -236,7 +236,7 @@ return new class extends Migration
         // Deliberately conservative: stay history is never dropped by a rollback once it holds rows.
         foreach (['stay_legacy_decisions', 'stay_source_mappings', 'stay_activity', 'stay_reservations', 'stay_rates', 'stay_periods', 'stay_units', 'stay_unit_types'] as $table) {
             if (Schema::hasTable($table) && DB::table($table)->exists()) {
-                throw new \RuntimeException("Refusing to drop non-empty table {$table}. Pause accommodation sales instead (see docs/accommodation-runbook.md).");
+                throw new \RuntimeException("Refusing to drop non-empty table {$table}. Pause accommodation sales instead (see docs/accommodation/README.md).");
             }
         }
         foreach (['stay_legacy_decisions', 'stay_source_mappings', 'stay_activity', 'stay_reservations', 'stay_rates', 'stay_periods', 'stay_units', 'stay_unit_types'] as $table) {

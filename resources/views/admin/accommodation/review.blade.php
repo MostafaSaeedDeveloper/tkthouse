@@ -40,53 +40,107 @@
         @foreach($drift as $d)<x-admin.alert type="warning" style="margin-top:10px">Changed since review: {{ $d }}</x-admin.alert>@endforeach
     </x-admin.card>
 
-    <x-admin.card id="mappings" title="2. Product mapping" subtitle="Which old After Hours product becomes which unit type, and which stay it granted. Only confirmed mappings are retired at cutover; unrelated products are never touched.">
+    @php
+        $stateLabel = ['stay' => 'Accommodation product', 'unclassified' => 'Classify its product first', 'orphan' => 'No product link', 'mismatch' => 'Other event — check'];
+        $classLabel = ['proposed' => 'To classify', 'confirmed' => 'Accommodation (stay)', 'rejected' => 'Admission — not a stay'];
+        $admissionMaps = $mappings->where('status', 'rejected');
+        $otherMaps = $mappings->where('status', '!=', 'rejected');
+        $plainToClassify = $otherMaps->where('status', 'proposed')->filter(fn ($m) => ($m->snapshot['suggest'] ?? null) === 'admission' && ! ($products[$m->source_event_ticket_id]['deleted'] ?? false) && ! ($products[$m->source_event_ticket_id]['other_event'] ?? false))->count();
+    @endphp
+    <x-admin.card id="mappings" title="2. Products" subtitle="Every product of the source event, whatever its name, including deleted products that still have sales. Classify each one: accommodation (which unit type and stay it granted) or admission. Only confirmed accommodation products are retired at cutover; admission products and their sales are never touched.">
         @if($mappings->isEmpty())
-            <x-admin.empty title="No candidate products" icon="fa-link" />
+            <x-admin.empty title="No products found yet: use “Re-check source”" icon="fa-link" />
         @else
         <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}">
             @csrf <input type="hidden" name="action" value="mappings">
-            <x-admin.table :compact="true" :stack="true" class="a-stay-table" caption="Product mapping">
-                <thead><tr><th>Old product &amp; sales</th><th>Unit type</th><th>Stay it granted</th><th>Decision</th></tr></thead>
+            <x-admin.table :compact="true" :stack="true" class="a-stay-table" caption="Products">
+                <thead><tr><th>Product &amp; sales</th><th>Unit type</th><th>Stay it granted</th><th>Classification</th></tr></thead>
                 <tbody>
-                @foreach($mappings as $m)
-                    @php $ev = collect($preview['candidates'] ?? [])->firstWhere('ticket_id', $m->source_event_ticket_id)['evidence'] ?? null; @endphp
+                @foreach($otherMaps as $m)
+                    @php $p = $products[$m->source_event_ticket_id] ?? null; $ev = $m->snapshot['evidence'] ?? null; @endphp
                     <tr>
-                        <td data-label="Old product"><b>#{{ $m->source_event_ticket_id }} {{ $m->sourceTicket?->name ?? '(deleted)' }}</b>
-                            <div class="a-muted" style="font-size:13px">{{ number_format((float) ($m->sourceTicket?->price ?? 0), 0) }} EGP · {{ $m->sourceTicket?->status }} · max {{ $m->sourceTicket?->max_per_order ?? '—' }}/order @if($m->retired_at)· <b>retired {{ $m->retired_at->format('j M') }}</b>@endif</div>
-                            <div class="a-muted" style="font-size:13px">@if($ev){{ collect($ev['quantity_by_status'] ?? [])->map(fn ($q, $s) => "$s: $q")->implode(', ') ?: 'no sales' }}@if(!empty($ev['issued_tickets'])) · {{ $ev['issued_tickets'] }} issued ticket(s)@endif @else — @endif</div></td>
+                        <td data-label="Product"><b>#{{ $m->source_event_ticket_id }} {{ $m->sourceTicket?->name ?? ($m->snapshot['name'] ?? '(deleted)') }}</b>
+                            @if($p['deleted'] ?? ! $m->sourceTicket) <x-admin.badge variant="warning">Deleted product</x-admin.badge>@endif
+                            @if($p['other_event'] ?? false) <x-admin.badge variant="warning">Owned by another event</x-admin.badge>@endif
+                            @if(($m->snapshot['suggest'] ?? null) === 'admission' && $m->status === 'proposed') <span class="a-muted" style="font-size:13px">· name looks like admission</span>@endif
+                            <div class="a-muted" style="font-size:13px">@if($m->sourceTicket){{ number_format((float) $m->sourceTicket->price, 0) }} EGP · {{ $m->sourceTicket->status }} · max {{ $m->sourceTicket->max_per_order ?? '—' }}/order @endif @if($m->retired_at)· <b>retired {{ $m->retired_at->format('j M') }}</b>@endif</div>
+                            <div class="a-muted" style="font-size:13px">@if($ev){{ collect($ev['quantity_by_status'] ?? [])->map(fn ($q, $s) => "$s: $q")->implode(', ') ?: 'no sales' }}@endif</div></td>
                         <td data-label="Unit type"><select class="form-select" name="mappings[{{ $m->id }}][stay_unit_type_id]" @disabled($m->retired_at)><option value="">—</option>@foreach($types as $t)<option value="{{ $t->id }}" @selected($m->stay_unit_type_id === $t->id)>{{ $t->name }}</option>@endforeach</select></td>
-                        <td data-label="Stay granted"><select class="form-select" name="mappings[{{ $m->id }}][stay_period_id]" @disabled($m->retired_at)><option value="">Unknown — decide per order</option>@foreach($periods as $p)<option value="{{ $p->id }}" @selected($m->stay_period_id === $p->id)>{{ $p->name }} ({{ $p->shortRangeLabel() }})</option>@endforeach</select></td>
-                        <td data-label="Decision"><select class="form-select" name="mappings[{{ $m->id }}][status]" @disabled($m->retired_at)>@foreach(['proposed' => 'Proposed (not reviewed)', 'confirmed' => 'Confirmed', 'rejected' => 'Not accommodation — leave alone'] as $v => $l)<option value="{{ $v }}" @selected($m->status === $v)>{{ $l }}</option>@endforeach</select></td>
+                        <td data-label="Stay granted"><select class="form-select" name="mappings[{{ $m->id }}][stay_period_id]" @disabled($m->retired_at)><option value="">Unknown — decide per order</option>@foreach($periods as $pe)<option value="{{ $pe->id }}" @selected($m->stay_period_id === $pe->id)>{{ $pe->name }} ({{ $pe->shortRangeLabel() }})</option>@endforeach</select></td>
+                        <td data-label="Classification"><select class="form-select" name="mappings[{{ $m->id }}][status]" @disabled($m->retired_at)>@foreach($classLabel as $v => $l)<option value="{{ $v }}" @selected($m->status === $v)>{{ $l }}</option>@endforeach</select></td>
                     </tr>
                 @endforeach
                 </tbody>
             </x-admin.table>
-            <div class="a-stay-actions" style="margin-top:10px"><button class="a-btn a-btn--primary">Save mapping</button></div>
+            <div class="a-stay-actions" style="margin-top:10px"><button class="a-btn a-btn--primary">Save classification</button></div>
         </form>
-        <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" style="margin-top:8px">@csrf<input type="hidden" name="action" value="confirm_proposed"><button class="a-btn a-btn--outline a-btn--sm">Confirm all proposed mappings as shown</button></form>
+        <div class="a-stay-actions" style="margin-top:8px">
+            <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}">@csrf<input type="hidden" name="action" value="confirm_proposed"><button class="a-btn a-btn--outline a-btn--sm">Confirm the proposed accommodation products as shown</button></form>
+            @if($plainToClassify)
+                <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" data-a-confirm="Classify the {{ $plainToClassify }} product(s) whose name does not look like accommodation as admission? Their sales stay exactly as they are." data-a-confirm-title="Classify as admission" data-a-confirm-ok="Classify">@csrf<input type="hidden" name="action" value="admission_rest"><button class="a-btn a-btn--outline a-btn--sm">Classify the {{ $plainToClassify }} plain-name product(s) as admission</button></form>
+            @endif
+        </div>
+        @if($admissionMaps->isNotEmpty())
+            <details style="margin-top:12px"><summary><b>{{ $admissionMaps->count() }} admission product(s)</b> · {{ $totals['admission']['lines'] ?? 0 }} line(s), {{ $totals['admission']['units'] ?? 0 }} unit(s) excluded from stays</summary>
+                <ul class="a-muted" style="font-size:13px;margin-top:6px">@foreach($admissionMaps as $m)<li>#{{ $m->source_event_ticket_id }} {{ $m->sourceTicket?->name ?? ($m->snapshot['name'] ?? '(deleted)') }}</li>@endforeach</ul>
+                <p class="a-hint">To change one, set its classification back in the table above after re-checking the source.</p>
+            </details>
+        @endif
         @endif
     </x-admin.card>
 
-    <x-admin.card id="legacy" title="3. Earlier sales" subtitle="Order lines of the mapped products. Decide which ones receive a stay. Closed orders are never imported. Lines matched by name only (no product link) always need a manual decision.">
+    <x-admin.card id="legacy" title="3. Earlier sales" subtitle="Every order line of the source except admission products, each line and quantity once. Only a reviewer's decision grants a stay. Lines without a product link, unproven refunds and declined paid lines need a reason.">
+        @if($totals)
+            <div class="a-stay-kpis" style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px;font-size:14px">
+                <span><b>{{ $totals['lines'] }}</b> lines / <b>{{ $totals['units'] }}</b> units in total</span>
+                <span><b>{{ $totals['admission']['units'] }}</b> admission units excluded</span>
+                <span><b>{{ $totals['entitled_units'] }}</b> proven stay units</span>
+                <span><b>{{ $totals['import_units'] }}</b> to import · <b>{{ $totals['applied_units'] }}</b> applied</span>
+                @if($totals['unproven_lines'])<span class="text-danger"><b>{{ $totals['unproven_lines'] }}</b> unproven</span>@endif
+                @if($totals['stale_lines'])<span class="text-danger"><b>{{ $totals['stale_lines'] }}</b> out of date</span>@endif
+            </div>
+        @endif
+        @php
+            $orphanGroups = $items->where('state', 'orphan')->where('category', '!=', 'closed')->filter(fn ($r) => ! $r['decision'] || $r['decision']->decision === 'pending')->groupBy(fn ($r) => $r['item']->ticket_name);
+        @endphp
+        @if($orphanGroups->isNotEmpty())
+            <h4 style="font-size:15px;margin:6px 0">Lines without a product link, by their text</h4>
+            @foreach($orphanGroups as $text => $group)
+                <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" class="a-stay-actions" style="align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+                    @csrf <input type="hidden" name="action" value="text_group"><input type="hidden" name="text" value="{{ $text }}">
+                    <div style="min-width:220px"><b>“{{ $text }}”</b><div class="a-muted" style="font-size:13px">{{ $group->count() }} line(s), {{ $group->sum('quantity') }} unit(s)</div></div>
+                    <select class="form-select" name="decision" style="max-width:150px"><option value="skip">No stay (admission)</option><option value="import">Give a stay</option></select>
+                    <select class="form-select" name="stay_unit_type_id" style="max-width:140px"><option value="">Unit type</option>@foreach($types as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select>
+                    <select class="form-select" name="stay_period_id" style="max-width:140px"><option value="">Stay</option>@foreach($periods as $pe)<option value="{{ $pe->id }}">{{ $pe->name }}</option>@endforeach</select>
+                    <input class="form-control" name="reason" required maxlength="500" placeholder="Reason / record checked" style="max-width:240px">
+                    <button class="a-btn a-btn--outline a-btn--sm">Decide these lines</button>
+                </form>
+            @endforeach
+        @endif
         @if($items->isEmpty())
-            <x-admin.empty title="No earlier sales of the mapped products" icon="fa-receipt" />
+            <x-admin.empty title="No open order lines to review" icon="fa-receipt" />
         @else
         <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}">
             @csrf <input type="hidden" name="action" value="decisions">
             <x-admin.table :compact="true" :stack="true" class="a-stay-table" caption="Earlier sales">
-                <thead><tr><th>Order line</th><th>Units</th><th>Proposed</th><th>Decision</th><th>Stay</th><th>Applied</th></tr></thead>
+                <thead><tr><th>Order line</th><th>Units</th><th>Decision</th><th>Stay &amp; type</th><th>Quantity &amp; reason</th><th>Applied</th></tr></thead>
                 <tbody>
                 @foreach($items as $row)
                     @php $it = $row['item']; $d = $row['decision']; $locked = $row['applied'] > 0; @endphp
                     <tr>
-                        <td data-label="Order line">#{{ $row['order']?->order_number ?? '?' }} · item {{ $it->id }}<div class="a-muted" style="font-size:13px">{{ $it->ticket_name }}@unless($row['linked']) · <b>name match only</b>@endunless @if($row['tickets']) · tickets {{ implode(', ', $row['tickets']) }}@endif</div>
-                            <div style="font-size:13px"><b>{{ $catLabel[$row['category']] ?? $row['category'] }}</b></div></td>
-                        <td data-label="Units">{{ $row['quantity'] }}</td>
-                        <td data-label="Proposed"><x-admin.badge :variant="$row['proposed'] === 'import' ? 'success' : ($row['proposed'] === 'skip' ? 'default' : 'warning')">{{ ucfirst($row['proposed']) }}</x-admin.badge></td>
-                        <td data-label="Decision"><select class="form-select" name="decisions[{{ $it->id }}][decision]" @disabled($locked)>@foreach(['pending' => 'Not decided', 'import' => 'Give a stay', 'skip' => 'No stay'] as $v => $l)<option value="{{ $v }}" @selected(($d?->decision ?? 'pending') === $v)>{{ $l }}</option>@endforeach</select></td>
-                        <td data-label="Stay"><select class="form-select" name="decisions[{{ $it->id }}][stay_period_id]" @disabled($locked)><option value="">—</option>@foreach($periods as $p)<option value="{{ $p->id }}" @selected((int) $row['period_id'] === $p->id)>{{ $p->name }}</option>@endforeach</select></td>
-                        <td data-label="Applied">{{ $row['applied'] }}/{{ $row['quantity'] }}</td>
+                        <td data-label="Order line">#{{ $row['order']?->order_number ?? '?' }} · item {{ $it->id }} <x-admin.badge :variant="$row['state'] === 'stay' ? 'default' : 'warning'">{{ $stateLabel[$row['state']] }}</x-admin.badge>
+                            <div class="a-muted" style="font-size:13px">{{ $it->ticket_name }} @if($row['tickets']) · tickets {{ implode(', ', $row['tickets']) }}@endif</div>
+                            <div style="font-size:13px"><b>{{ $catLabel[$row['category']] ?? $row['category'] }}</b> · {{ $row['basis_text'] }}</div>
+                            @if($row['stale'])<div class="text-danger" style="font-size:13px"><b>Changed since it was decided: review again.</b></div>@endif
+                            @if($row['excess'])<div class="text-danger" style="font-size:13px"><b>Holds unit(s) {{ implode(', ', $row['excess']) }} beyond the verified quantity.</b></div>@endif</td>
+                        <td data-label="Units">{{ $row['quantity'] }}<div class="a-muted" style="font-size:13px">proven: {{ $row['entitled'] ?? '?' }}</div></td>
+                        <td data-label="Decision"><select class="form-select" name="decisions[{{ $it->id }}][decision]" @disabled($locked)>@foreach(['pending' => 'Not decided', 'import' => 'Give a stay', 'skip' => 'No stay'] as $v => $l)<option value="{{ $v }}" @selected(($d?->decision ?? 'pending') === $v)>{{ $l }}</option>@endforeach</select>
+                            <div class="a-muted" style="font-size:12px">Proposed: {{ $row['proposed'] }}</div></td>
+                        <td data-label="Stay & type"><select class="form-select" name="decisions[{{ $it->id }}][stay_period_id]" @disabled($locked)><option value="">Stay —</option>@foreach($periods as $pe)<option value="{{ $pe->id }}" @selected((int) $row['period_id'] === $pe->id)>{{ $pe->name }}</option>@endforeach</select>
+                            @if($row['state'] !== 'stay')<select class="form-select" style="margin-top:4px" name="decisions[{{ $it->id }}][stay_unit_type_id]" @disabled($locked)><option value="">Unit type —</option>@foreach($types as $t)<option value="{{ $t->id }}" @selected((int) $row['unit_type_id'] === $t->id)>{{ $t->name }}</option>@endforeach</select>@endif</td>
+                        <td data-label="Quantity & reason"><input class="form-control" type="number" min="0" max="{{ $row['quantity'] }}" name="decisions[{{ $it->id }}][quantity]" value="{{ $d?->quantity }}" placeholder="{{ $row['entitled'] ?? 'required' }}" @disabled($locked) style="max-width:110px">
+                            <input class="form-control" style="margin-top:4px" name="decisions[{{ $it->id }}][reason]" value="{{ $d?->reason }}" maxlength="500" placeholder="Reason / record checked" @disabled($locked)></td>
+                        <td data-label="Applied">{{ $row['applied'] }}/{{ $row['target'] }}</td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -95,7 +149,7 @@
         </form>
         <div class="a-stay-actions" style="margin-top:8px">
             <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}">@csrf<input type="hidden" name="action" value="accept_proposals"><button class="a-btn a-btn--outline a-btn--sm">Accept the proposed import/skip for undecided lines</button></form>
-            <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" data-a-confirm="Attach units to every line decided as “Give a stay”? Orders, payments, tickets and QR codes are not changed and nobody is messaged." data-a-confirm-title="Apply reviewed bookings" data-a-confirm-ok="Apply">@csrf<input type="hidden" name="action" value="apply"><button class="a-btn a-btn--outline a-btn--sm">Apply reviewed bookings to inventory</button></form>
+            <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" data-a-confirm="Attach units to every line decided as “Give a stay”? Each line is re-checked first. Orders, payments, tickets and QR codes are not changed and nobody is messaged." data-a-confirm-title="Apply reviewed bookings" data-a-confirm-ok="Apply">@csrf<input type="hidden" name="action" value="apply"><button class="a-btn a-btn--outline a-btn--sm">Apply reviewed bookings to inventory</button></form>
         </div>
         @endif
     </x-admin.card>
@@ -116,9 +170,9 @@
                 </form>
             @endunless
             @if($event->status === 'active')
-                <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" style="margin-top:14px" data-a-confirm="Pause new stay sales? Nothing is deleted. With the box ticked the retired old products are reopened (only when no new checkout still holds units)." data-a-confirm-title="Pause / roll back" data-a-confirm-ok="Pause">
+                <form method="POST" action="{{ route('admin.accommodation.review.action', $event) }}" style="margin-top:14px" data-a-confirm="Pause new stay sales? Nothing is deleted. With the box ticked the old products are reopened only if no stay is booked, held or awaiting payment (they have no stock limit)." data-a-confirm-title="Pause / roll back" data-a-confirm-ok="Pause">
                     @csrf <input type="hidden" name="action" value="rollback">
-                    <label class="form-check"><input class="form-check-input" type="checkbox" name="reopen_legacy" value="1"> Also reopen the old After Hours products</label>
+                    <label class="form-check"><input class="form-check-input" type="checkbox" name="reopen_legacy" value="1"> Also reopen the old After Hours products (only possible while no stay is booked, held or awaiting payment)</label>
                     <button class="a-btn a-btn--outline" style="margin-top:8px">Pause / roll back</button>
                 </form>
             @endif

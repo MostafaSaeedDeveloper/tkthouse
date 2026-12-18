@@ -84,7 +84,9 @@ class AccommodationController extends Controller
             ->filter(fn ($m) => $m->stay_unit_type_id && $m->sourceTicket)->groupBy('stay_unit_type_id');
         $activity = StayActivity::query()->where('event_id', $event->id)->whereNull('stay_reservation_id')->with('actor')->latest("id")->limit(8)->get();
 
-        return view('admin.accommodation.setup', compact('event', 'periods', 'types', 'rates', 'busyUnitIds', 'readiness', 'preview', 'sourcePrices', 'activity'));
+        $legacyOpen = $event->setup_key ? $this->cutover->lockAndListSellableLegacyOffers($event, lock: false) : [];
+
+        return view('admin.accommodation.setup', compact('event', 'periods', 'types', 'rates', 'busyUnitIds', 'readiness', 'preview', 'sourcePrices', 'activity', 'legacyOpen'));
     }
 
     public function savePeriods(Request $request, Event $event)
@@ -320,6 +322,8 @@ class AccommodationController extends Controller
         $event->load('sourceEvent');
         $mappings = \App\Models\StaySourceMapping::query()->where('event_id', $event->id)->with(['sourceTicket', 'unitType', 'period'])->orderBy('id')->get();
         $items = $this->cutover->legacyItems($event);
+        $totals = $this->cutover->auditTotals($event);
+        $products = $event->sourceEvent ? $this->cutover->sourceProducts($event->sourceEvent)->keyBy('id') : collect();
         $checklist = $this->cutover->checklist($event);
         $readiness = $this->setup->readiness($event);
         $drift = $this->cutover->drift($event);
@@ -327,7 +331,7 @@ class AccommodationController extends Controller
         $types = $event->stayUnitTypes()->get();
         $preview = $event->sourceEvent ? $this->cutover->prepare(null, $event->source_event_id, true) : null;
 
-        return view('admin.accommodation.review', compact('event', 'mappings', 'items', 'checklist', 'readiness', 'drift', 'periods', 'types', 'preview'));
+        return view('admin.accommodation.review', compact('event', 'mappings', 'items', 'totals', 'products', 'checklist', 'readiness', 'drift', 'periods', 'types', 'preview'));
     }
 
     public function reviewAction(Request $request, Event $event)
@@ -343,6 +347,13 @@ class AccommodationController extends Controller
         $message = match ($action) {
             'mappings' => tap('Mappings saved.', fn () => $this->cutover->saveMappings($event, (array) $request->input('mappings', []), $user)),
             'confirm_proposed' => $this->cutover->confirmProposed($event, $user).' proposed mapping(s) confirmed.',
+            'admission_rest' => $this->cutover->markRemainingAsAdmission($event, $user).' product(s) classified as admission (not accommodation).',
+            'text_group' => (function () use ($event, $user, $request) {
+                $data = $request->validate(['text' => ['required', 'string', 'max:255'], 'decision' => ['required', 'in:import,skip'], 'stay_unit_type_id' => ['nullable', 'integer'],
+                    'stay_period_id' => ['nullable', 'integer'], 'reason' => ['required', 'string', 'max:500']]);
+
+                return $this->cutover->decideTextGroup($event, $data['text'], \Illuminate\Support\Arr::only($data, ['decision', 'stay_unit_type_id', 'stay_period_id', 'reason']), $user).' unlinked line(s) decided.';
+            })(),
             'decisions' => $this->cutover->saveDecisions($event, (array) $request->input('decisions', []), $user).' decision(s) saved.',
             'accept_proposals' => $this->cutover->acceptProposals($event, $user).' proposed decision(s) accepted. Lines marked “review” still need a decision.',
             'apply' => (function () use ($event, $user) {
@@ -359,7 +370,8 @@ class AccommodationController extends Controller
             'rollback' => (function () use ($event, $user, $request) {
                 $r = $this->cutover->rollback($event, $user, $request->boolean('reopen_legacy'));
 
-                return 'New stay sales paused.'.($r['restored'] ? ' Old offers reopened: #'.implode(', #', $r['restored']).'.' : '').' Stay data kept.';
+                return 'New stay sales paused.'.($r['restored'] ? ' Old offers reopened: #'.implode(', #', $r['restored']).'. To sell stays again, run the activation (it retires them again).' : '')
+                    .($r['restore_refused'] ? ' '.$r['restore_refused'] : '').' Stay data kept.';
             })(),
             'refresh' => (function () use ($event, $user) {
                 $r = $this->cutover->prepare(null, $event->source_event_id, false, $user);

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\PreparesAfterHours;
 use Tests\Support\StayFixtures;
 use Tests\TestCase;
 
@@ -31,7 +32,7 @@ use Tests\TestCase;
  */
 class AfterHoursCutoverTest extends TestCase
 {
-    use RefreshDatabase;
+    use PreparesAfterHours, RefreshDatabase;
 
     private array $ah;
     private StayCutover $cut;
@@ -54,37 +55,6 @@ class AfterHoursCutoverTest extends TestCase
             ->mapWithKeys(fn ($t) => [$t->name => DB::table($t->name)->count()])->all();
     }
 
-    private function listing(): Event
-    {
-        return Event::where('setup_key', config('accommodation.after_hours.setup_key'))->firstOrFail();
-    }
-
-    /** The organiser decisions (illustrative test values only), entered as the review screens would. */
-    private function makeReady(Event $listing): void
-    {
-        foreach (StayPeriod::where('event_id', $listing->id)->get() as $p) {
-            $p->update(['starts_at' => $p->start_date->format('Y-m-d').' 14:00:00', 'ends_at' => $p->end_date->format('Y-m-d').' 12:00:00', 'is_confirmed' => true, 'sales_status' => 'open']);
-        }
-        foreach (StayUnitType::where('event_id', $listing->id)->get() as $t) {
-            $t->update(['status' => 'on_sale', 'inventory_target' => 10]);
-            app(StaySetup::class)->generateUnits($t, 10, $this->admin);
-            foreach (StayPeriod::where('event_id', $listing->id)->get() as $p) {
-                StayRate::updateOrCreate(['stay_unit_type_id' => $t->id, 'stay_period_id' => $p->id], ['event_id' => $listing->id, 'amount' => 1000, 'currency' => 'EGP', 'is_enabled' => true, 'is_suggested' => false]);
-            }
-        }
-    }
-
-    private function reviewAll(Event $listing): void
-    {
-        $full = StayPeriod::where('event_id', $listing->id)->where('key', 'full-stay')->firstOrFail();
-        StaySourceMapping::where('event_id', $listing->id)->update(['stay_period_id' => $full->id]);
-        $this->assertSame(3, $this->cut->confirmProposed($listing, $this->admin));
-        $this->cut->acceptProposals($listing, $this->admin);
-        // Lines the system will not decide alone: the partial refund and the text-only (unlinked) line.
-        $rest = $this->cut->legacyItems($listing)->filter(fn ($r) => ! $r['decision'] && $r['category'] !== 'closed');
-        $this->cut->saveDecisions($listing, $rest->mapWithKeys(fn ($r) => [$r['item']->id => ['decision' => 'import']])->all(), $this->admin);
-    }
-
     public function test_the_dry_run_writes_nothing_and_reports_what_would_be_created(): void
     {
         $before = $this->snapshot();
@@ -93,7 +63,9 @@ class AfterHoursCutoverTest extends TestCase
 
         $this->assertSame([], $report['blocked']);
         $this->assertCount(3, $report['candidates']); // ordinary tickets are not candidates
-        $this->assertSame(10, $report['totals']['created']); // listing + 3 types + 3 periods + 3 mappings
+        // listing + 3 types + 3 periods + one mapping per source product (3 that look like stays + 6 to classify)
+        $this->assertSame(16, $report['totals']['created']);
+        $this->assertCount(9, $report['products']);
 
         $this->artisan('accommodation:after-hours', ['--dry-run' => true, '--source' => 'after-hours'])->assertSuccessful();
         $this->assertSame($before, $this->snapshot());
@@ -124,7 +96,8 @@ class AfterHoursCutoverTest extends TestCase
         $this->assertSame(0, StayUnit::where('event_id', $listing->id)->count());
         $this->assertSame(0, StayRate::where('event_id', $listing->id)->where('is_suggested', false)->count());
         $this->assertTrue(StayUnitType::where('event_id', $listing->id)->get()->every(fn ($t) => $t->inventory_target === null));
-        $this->assertSame(3, StaySourceMapping::where('event_id', $listing->id)->where('status', 'proposed')->count());
+        $this->assertSame(9, StaySourceMapping::where('event_id', $listing->id)->where('status', 'proposed')->count());
+        $this->assertSame(3, StaySourceMapping::where('event_id', $listing->id)->whereNotNull('stay_unit_type_id')->count()); // name suggestions only
 
         StayUnitType::where('event_id', $listing->id)->where('key', 'hut')->update(['name' => 'Beach Hut']);
         $counts = $this->snapshot();
@@ -149,14 +122,14 @@ class AfterHoursCutoverTest extends TestCase
 
         // Activation is refused while anything is unreviewed.
         $this->assertNotEmpty(app(StaySetup::class)->readiness($listing)['blocking']);
-        $this->makeReady($listing);
+        $this->makeReady($listing, $this->admin);
         try {
             $this->cut->activate($listing, $this->admin);
             $this->fail('Activation must be refused before the review.');
         } catch (ValidationException) {
         }
 
-        $this->reviewAll($listing);
+        $this->reviewAll($listing, $this->admin);
         $applied = $this->cut->applyLegacy($listing, $this->admin);
         $this->assertSame([], $applied['conflicts']);
         // paid hut 2 + partial hut 1 + pending tent 1 + unlinked tent 1 + mixed large 1; refunded large skipped.
@@ -188,15 +161,16 @@ class AfterHoursCutoverTest extends TestCase
         $this->get(route('front.checkout', ['event' => $this->ah['source']->id, 'cart' => rtrim(strtr(base64_encode(json_encode([['ticket_id' => $this->ah['stay']['hut']->id, 'qty' => 1]])), '+/', '-_'), '=')]))
             ->assertRedirect()->assertSessionHas('error');
 
-        // Rollback pauses and restores the old offers; no stay data is deleted.
+        // Rollback always pauses; the old offers (no stock limit) are NOT restored over committed stays; no stay data is deleted.
         $reservations = StayReservation::count();
         $out = $this->cut->rollback($listing, $this->admin, true);
-        $this->assertCount(3, $out['restored']);
+        $this->assertSame([], $out['restored']);
+        $this->assertNotNull($out['restore_refused']);
         $this->assertNotNull($listing->fresh()->stay_sales_paused_at);
         $this->assertFalse($listing->fresh()->staySalesOpen());
         $this->assertSame($reservations, StayReservation::count());
         foreach ($this->ah['stay'] as $t) {
-            $this->assertSame('active', $t->fresh()->status);
+            $this->assertSame('inactive', $t->fresh()->status);
         }
     }
 
@@ -204,8 +178,8 @@ class AfterHoursCutoverTest extends TestCase
     {
         $this->cut->prepare('after-hours', null, false);
         $listing = $this->listing();
-        $this->makeReady($listing);
-        $this->reviewAll($listing);
+        $this->makeReady($listing, $this->admin);
+        $this->reviewAll($listing, $this->admin);
         $this->cut->applyLegacy($listing, $this->admin);
 
         $item = $this->ah['orders']['paid_hut']->items()->first();
@@ -217,8 +191,8 @@ class AfterHoursCutoverTest extends TestCase
     {
         $this->cut->prepare('after-hours', null, false);
         $listing = $this->listing();
-        $this->makeReady($listing);
-        $this->reviewAll($listing);
+        $this->makeReady($listing, $this->admin);
+        $this->reviewAll($listing, $this->admin);
         $item = $this->ah['orders']['refunded_large']->items()->first();
 
         $this->assertSame('skip', StayLegacyDecision::where('order_item_id', $item->id)->value('decision'));
@@ -232,8 +206,8 @@ class AfterHoursCutoverTest extends TestCase
         $listing = $this->listing();
 
         $this->get('/events/after-hours')->assertOk()->assertDontSee('Book accommodation');
-        $this->makeReady($listing);
-        $this->reviewAll($listing);
+        $this->makeReady($listing, $this->admin);
+        $this->reviewAll($listing, $this->admin);
         $this->cut->applyLegacy($listing, $this->admin);
         $this->cut->activate($listing, $this->admin);
         $this->get('/events/after-hours')->assertOk()->assertSee('Book accommodation');

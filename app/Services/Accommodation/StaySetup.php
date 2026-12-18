@@ -77,8 +77,17 @@ class StaySetup
             }
             if ($t->inventory_target === null) {
                 ($t->status === 'on_sale' ? $blocking[] = "“{$t->name}”: the real stock count is not confirmed." : $warnings[] = "“{$t->name}”: stock count not confirmed.");
-            } elseif ($active !== (int) $t->inventory_target) {
-                $warnings[] = "“{$t->name}”: {$active} active units but the confirmed stock is {$t->inventory_target}.";
+            } elseif ($active > (int) $t->inventory_target) {
+                // More unit records than the confirmed stock: never sold above the confirmed count, and sales stay closed until fixed.
+                $excess = $active - (int) $t->inventory_target;
+                $busyUnits = $this->busyUnitCount($t);
+                $fix = "Deactivate {$excess} unit(s): Unit types → “Generate units” with {$t->inventory_target}, or confirm {$active} if that is the real count.";
+                if ($busyUnits > $t->inventory_target) {
+                    $fix .= " {$busyUnits} units carry current or future bookings: move or cancel the extra bookings first.";
+                }
+                $blocking[] = "“{$t->name}”: {$active} active units but the confirmed stock is {$t->inventory_target}. {$fix}";
+            } elseif ($active < (int) $t->inventory_target) {
+                $warnings[] = "“{$t->name}”: only {$active} active units for a confirmed stock of {$t->inventory_target}; only {$active} can be sold. Generate or import the missing units.";
             }
             if (! $t->capacity_min && ! $t->capacity_max) {
                 $warnings[] = "“{$t->name}”: guest capacity is not set.";
@@ -318,6 +327,7 @@ class StaySetup
         $out = ['created' => 0, 'reactivated' => 0, 'deactivated' => 0, 'kept_busy' => 0];
 
         DB::transaction(function () use ($type, $count, $actor, $prefix, &$out) {
+            app(StayInventory::class)->lockListings([$type->event_id]); // same lock order as checkout: listing, then units
             $units = StayUnit::query()->where('stay_unit_type_id', $type->id)->orderBy('id')->lockForUpdate()->get();
             $active = $units->where('is_active', true)->values();
 
@@ -378,6 +388,7 @@ class StaySetup
         $codes = collect(preg_split('/[\r\n,;]+/', $text))->map(fn ($c) => strtoupper(trim((string) $c)))->filter()->unique()->values();
         $out = ['created' => 0, 'existing' => 0, 'invalid' => []];
         DB::transaction(function () use ($type, $codes, $actor, &$out) {
+            app(StayInventory::class)->lockListings([$type->event_id]);
             foreach ($codes as $code) {
                 if (! preg_match('/^[A-Z0-9][A-Z0-9\-_.]{0,63}$/', $code)) {
                     $out['invalid'][] = $code;
@@ -475,17 +486,49 @@ class StaySetup
         StayActivity::record('sales_paused', ['event_id' => $event->id, 'actor_user_id' => $actor->id, 'properties' => array_filter(['reason' => $reason])]);
     }
 
+    /**
+     * Reopens a paused listing. A LINKED listing may only resume while every mapped old product is still retired from sale
+     * (re-verified under the same locks checkout and activation take). Once the old products were restored, only a fresh,
+     * authorised cutover (accommodation.cutover, full reconciliation, atomic retirement) can reopen it.
+     */
     public function resume(Event $event, User $actor): void
     {
-        $ready = $this->readiness($event);
-        if (! $ready['ready']) {
-            throw ValidationException::withMessages(['event' => 'Sales cannot reopen yet: '.implode(' ', $ready['blocking'])]);
-        }
-        $event->forceFill(['stay_sales_paused_at' => null])->save();
-        StayActivity::record('sales_resumed', ['event_id' => $event->id, 'actor_user_id' => $actor->id]);
+        DB::transaction(function () use ($event, $actor) {
+            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+            if ($event->setup_key) {
+                $open = app(StayCutover::class)->lockAndListSellableLegacyOffers($event);
+                if ($open !== []) {
+                    throw ValidationException::withMessages(['event' => 'The old accommodation products (#'.implode(', #', $open).') are on sale again, so this listing cannot simply resume: both channels would sell the same units. Reopen it from Review & cutover → Activate (needs the accommodation.cutover permission).']);
+                }
+            }
+            $ready = $this->readiness($event);
+            if (! $ready['ready']) {
+                throw ValidationException::withMessages(['event' => 'Sales cannot reopen yet: '.implode(' ', $ready['blocking'])]);
+            }
+            $event->forceFill(['stay_sales_paused_at' => null])->save();
+            StayActivity::record('sales_resumed', ['event_id' => $event->id, 'actor_user_id' => $actor->id]);
+        });
     }
 
     /* ------------------------------------------------------------------ helpers */
+
+    /** Active units of a type that carry a current or future commitment (held, confirmed, checked in or a paid conflict on it). */
+    public function busyUnitCount(StayUnitType $type): int
+    {
+        return StayReservation::query()->where('stay_unit_type_id', $type->id)->whereNotNull('stay_unit_id')->where('ends_at', '>', now())
+            ->whereHas('unit', fn ($u) => $u->where('is_active', true))
+            ->where(fn ($q) => $q->whereIn('status', [StayReservation::CONFIRMED, StayReservation::CHECKED_IN])
+                ->orWhere(fn ($h) => $h->where('status', StayReservation::HELD)->where(fn ($e) => $e->whereNull('hold_expires_at')->orWhere('hold_expires_at', '>', now()))))
+            ->distinct()->count('stay_unit_id');
+    }
+
+    /** Unit types whose active unit records exceed the confirmed stock (sales of those types are refused until reconciled). */
+    public static function overStockedTypeIds(Event $event): array
+    {
+        return StayUnitType::query()->where('event_id', $event->id)->whereNotNull('inventory_target')
+            ->withCount(['units as active_units' => fn ($q) => $q->where('is_active', true)])->get()
+            ->filter(fn ($t) => $t->active_units > (int) $t->inventory_target)->pluck('id')->all();
+    }
 
     public function uniqueKey(string $model, int $eventId, string $name): string
     {

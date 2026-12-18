@@ -64,6 +64,7 @@ class StaySelection
         $rates = StayRate::query()->where('event_id', $event->id)->where('stay_period_id', $period->id)
             ->whereIn('stay_unit_type_id', array_keys($requested))->get()->keyBy('stay_unit_type_id');
         $free = $checkStock ? app(StayInventory::class)->availability($event, $period) : [];
+        $overStocked = StaySetup::overStockedTypeIds($event);
 
         $units = [];
         foreach ($requested as $typeId => $qty) {
@@ -71,6 +72,10 @@ class StaySelection
             $rate = $rates->get($typeId);
             if (! $type || $type->status !== 'on_sale' || ! $rate || ! $rate->isSellable()) {
                 throw ValidationException::withMessages(['cart' => 'One of the selected options is not available for '.$period->name.'.']);
+            }
+            if (in_array($type->id, $overStocked, true)) {
+                // The organiser lowered the confirmed stock below the unit records: no sale until the setup is reconciled.
+                throw ValidationException::withMessages(['cart' => "{$type->name} is temporarily unavailable. Please try again later."]);
             }
             if ($qty > $type->maxPerOrder()) {
                 throw ValidationException::withMessages(['cart' => "Maximum {$type->maxPerOrder()} {$type->name} per order."]);

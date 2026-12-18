@@ -39,27 +39,32 @@ class StayVoucher
         return Pdf::loadView('emails.stays.voucher-pdf', [
             'order' => $order,
             'rows' => $rows,
-            'qr' => $rows->mapWithKeys(fn ($r) => [$r->id => $this->qrSvg($this->qrTarget($r))]),
+            'qr' => $rows->mapWithKeys(fn ($r) => [$r->id => $this->qrImage($this->qrTarget($r))]),
         ])->output();
     }
 
-    /** Same QR convention as admission tickets (image service), embedded as data URI; null => the reference is printed instead. */
-    public function qrSvg(string $text): ?string
+    /**
+     * The booking QR, generated LOCALLY (chillerlan/php-qrcode) as a data URI: PNG when GD is available, SVG otherwise. Its content
+     * (the authorised staff URL with the stay token) never leaves the server: no third-party image service is called. Null when
+     * generation fails: the voucher then prints the booking reference instead. Admission ticket QR codes are not affected.
+     */
+    public function qrImage(string $text): ?string
     {
-        if (app()->runningUnitTests()) {
-            return null;
-        }
         try {
-            $response = \Illuminate\Support\Facades\Http::timeout(8)->get('https://api.qrserver.com/v1/create-qr-code/', ['size' => '220x220', 'data' => $text]);
+            $png = extension_loaded('gd');
+            $options = new \chillerlan\QRCode\QROptions([
+                'outputType' => $png ? \chillerlan\QRCode\Output\QROutputInterface::GDIMAGE_PNG : \chillerlan\QRCode\Output\QROutputInterface::MARKUP_SVG,
+                'outputBase64' => true,
+                'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M,
+                'scale' => 5,
+                'addQuietzone' => true,
+            ]);
 
-            return $response->successful() ? 'data:image/png;base64,'.base64_encode($response->body()) : null;
-        } catch (\Throwable) {
+            return (new \chillerlan\QRCode\QRCode($options))->render($text);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Stay voucher QR could not be generated; the booking reference is printed instead.', ['error' => $e->getMessage()]);
+
             return null;
         }
-    }
-
-    public function qrUrl(StayReservation $r): string
-    {
-        return 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='.urlencode($this->qrTarget($r));
     }
 }

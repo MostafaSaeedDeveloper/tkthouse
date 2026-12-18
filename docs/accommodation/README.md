@@ -65,10 +65,17 @@ php artisan db:seed --class=AfterHoursAccommodationSeeder
    - Confirm each unit type's real stock count, then **Generate units** (or paste unit codes).
    - Enter the rate for each type × period. The old product price is shown only as a reference, and a suggested rate is not bookable until confirmed.
 4. **Admin → Accommodation → Forgotten Island → Review earlier sales** (`/dashboard/accommodation/listings/{slug}/review`):
-   - **1. Products**: confirm which unit type and which stay each old product granted (or reject it).
-   - **2. Earlier sales**: one row per order line. Accept the proposals, and decide each line marked *Review* yourself (partial refunds, renamed/unlinked lines). Closed (refunded/cancelled) orders are never imported.
-   - **3. Apply reviewed bookings**: attaches units to the original order lines. Paid lines become confirmed stays and pending lines hold their unit. No order, payment, ticket, QR, PDF or message changes, and nothing is sent to customers.
-   - **4. Activate**: only someone with `accommodation.cutover` can do this, after ticking the confirmation box. It re-checks everything under lock, marks only the **mapped** old accommodation products inactive (kept, not deleted), and opens the listing. The "Book accommodation" link then appears on `/events/after-hours`.
+   - **Totals strip**: lines and units found, admission lines excluded, units proven, units to import, units applied, unproven lines and stale lines. It must add up before you go on.
+   - **2. Products**: lists **every** product of the source event, plus deleted products and other-event products that still appear on its orders (badges *deleted* / *other event*). The list is built from product ids, never from names. Classify each one as a stay (unit type + period) or as **admission**. The button **"Classify the N plain-name product(s) as admission"** handles the ordinary tickets in one step. A product added after preparation shows up through **Re-check source** and blocks activation until it is classified.
+   - **3. Earlier sales**: one row per order line of the source event (mixed orders give one row per line). Each row shows its state (*stay*, *unclassified*, *orphan* = product no longer exists, *mismatch* = product of another event), the proof basis (paid / pending / closed / partial refund with the refunded quantity) and the proven quantity.
+     - Lines with a proven quantity can be accepted with **Accept proposals**.
+     - If the remaining quantity cannot be proven (for example a refund that names no quantity), the line stays blocked until a reviewer enters the **quantity and a reason**.
+     - Entering a quantity other than the proven one, importing a line that is not a stay line, or skipping an open (paid/pending) line also needs a reason.
+     - Closed lines (refunded / cancelled) can never be imported.
+     - Orphan lines with the same text can be decided together (one form per text group), but the reviewer still chooses the type, period, decision and reason. **Nothing is ever allocated from text alone.**
+     - Every decision records who, when, the quantity, the reason and a fingerprint (basis) of the order line. If the order, its payment or the product changes afterwards, the line becomes **stale** and has to be reviewed again.
+   - **Apply reviewed bookings**: each line is applied in its own transaction that locks the listing, then the order line, order, decision and mapping. It re-reads them and refuses a line that changed since review. It reconciles by unit index (unit 1, 2, …), so running it twice changes nothing, and a unit that lapsed is re-acquired. Prices, tickets, payments, QR codes and messages are not touched.
+   - **Activate** (`accommodation.cutover` + confirmation box): re-checks everything under the same locks as checkout. It blocks with a reason that says what to fix if there is an unclassified/new product, an undecided or stale line, a line that does not hold all its units, excess units, a conflict, or a product changed since review. Only then does it retire the mapped old products (inactive, not deleted) and open the listing.
 
 The same write steps are available from the console, always with a named, authorised actor:
 
@@ -88,10 +95,24 @@ php artisan accommodation:after-hours --activate --actor=<staff e-mail with acco
 php artisan accommodation:after-hours --pause --actor=<staff e-mail with accommodation.manage>
 ```
 
-### Pause and rollback
+### Pause, rollback and resume
 
-- **Pause** (setup page or `--pause`): new stay sales stop at once, the link disappears from After Hours, and existing reservations stay valid.
-- **Rollback** (review page, `accommodation.cutover`): pauses the listing and can give the old products back (restores the status each one had before). It refuses while a new-channel checkout still holds units. Nothing is deleted.
+- **Pause** (setup page or `--pause`, `accommodation.manage`) is always possible. New stay sales stop at once, the link disappears from After Hours, and existing reservations and staff access stay as they are.
+- **Rollback** (review page, `accommodation.cutover`) always pauses. It gives the old products back **only** if nothing is protected: no confirmed, checked-in or conflict stay, no live hold, and no pending order still being paid for a stay. The old products have no stock limit, so reopening them next to committed stays could oversell. If anything is protected, the old products stay closed and the page explains why.
+- **Resume** (setup page) re-checks under lock. If the old products are on sale again after a restore, resume is refused on the server, and the setup page shows *"reopen through a fresh activation"* instead of the Resume button. The listing can then only reopen through **Review & cutover → Activate**, which needs `accommodation.cutover`. Someone with only `accommodation.manage` cannot get around this. A normal pause (old products still retired) can be resumed by `accommodation.manage` after the locked check.
+- A retired mapped product cannot be switched back to active in the event editor ("…can only be reopened from Accommodation → Review & cutover"), and checkout refuses it even from a stale cart. Other tickets of the event are not affected.
+
+### Stock must match the confirmed count
+
+The **confirmed stock** of a unit type is the most that is ever sold, even if more units exist. If a type has more active units than the confirmed stock, the listing cannot be published or resumed and checkout for that type says it is temporarily unavailable. Setup shows the exact fix, for example *"“Hut”: 10 active units but the confirmed stock is 6. Deactivate 4 unit(s) … or confirm 10 if that is the real count."* Occupied units are never deleted. If there are fewer units than the target, only the real units are sold (a warning, no extra stock is invented). The 10-per-order limit is never treated as stock.
+
+### Late payments and conflicts
+
+A payment that arrives after the hold expired is planned as **one booking under lock**. Every row keeps its own period, and no unit is used twice for overlapping rows. If the whole booking cannot be allocated, the payment is kept, every row of that booking goes to **Conflict** with no unit, no voucher is sent, no admission ticket is created, no refund is made, and staff are notified once. Staff resolve it from the reservation page (**Assign unit**, which respects the confirmed stock). When the last row is resolved, exactly one voucher goes out. A legacy line in the same order keeps its own handling.
+
+### Voucher QR
+
+The voucher QR image is generated on the server with `chillerlan/php-qrcode` (PNG with GD, SVG otherwise). No external image service is used, and the stay token never appears in an external URL. The booking reference is printed next to the QR as a fallback. The QR opens the read-only staff voucher page, which needs a logged-in user with accommodation permissions. Admission QR codes and the scanner are unchanged.
 
 ### What is prefilled vs what a human must confirm
 
@@ -113,51 +134,95 @@ The values 2 PM / noon, 3,500 / 2,500 / 4,000 EGP and 10 units are **not** in th
 
 ## 3. Verification done
 
-All runs used an isolated local SQLite database (tests: in-memory; demo: a scratch file). **Everything below is fixture data, not production data**: the After Hours fixture (`tests/Support/StayFixtures.php`) copies the shape of the real event (3 accommodation products + 6 ordinary tickets) with invented ids, buyers, orders, stock (10 units) and times (14:00 / 12:00).
+**Everything below is simulated.** All runs used isolated, disposable databases (SQLite in memory, and a throwaway local MariaDB). The After Hours fixture (`tests/Support/StayFixtures.php`) copies the **shape** of the real event with invented ids, buyers, orders, stock (10 units), times (14:00 / 12:00) and rates. None of these values are real, and no production database, gateway, mailer or provider was contacted.
 
 ```bash
 php artisan test tests/Feature/Accommodation
 ```
 
-The command above gives **25 passed** (195 assertions). The three "risky" notices are the existing front layout's output buffer warning, which 13 existing event-page tests also get.
+Result: **69 tests, 68 passed + 1 risky** (375 assertions).
 
-| Test file | Covers |
+| Test file | Tests | Covers |
+|---|---|---|
+| `CorrectionsRegressionTest` | 17 | one reproduction per reported issue (1a–1j, 2a–2c, 3a–3b, 4a, 5a) |
+| `LegacyAuditTest` | 10 | renamed product with and without its old id, deleted product, duplicate names, admission-only item, mixed order, partial refund, paid between review and apply, changed product, new sale after preparation, seeder + apply run twice, read-only dry run |
+| `ChannelAndSettlementTest` | 14 | pause/resume, rollback with and without stays, direct resume after restore, stale carts, permissions, late payment, safe reactivation, duplicate callbacks, delayed worker, retry, failed transaction, staff recovery with exactly one voucher, legacy line not dispatched, stock before/after activation |
+| `StayInventoryTest`, `StayCheckoutTest`, `AfterHoursCutoverTest`, `AccommodationAdminTest` | 28 | the original coverage (nights/full stay, all-or-nothing, checkout, cutover, admin permissions) |
+
+**Regression evidence.** The 17 regression tests were written first and run against the unchanged code: **14 failed, 3 passed**. The 3 that passed show safeguards that already existed: a new sale after preparation blocks activation, a renamed mapped product keeps its mapping and blocks through drift, and an order paid between review and apply is confirmed. After the fixes, all 17 pass.
+
+**Fixture reconciliation totals** (from `LegacyAuditTest`, synthetic data):
+
+| | Before review | After review + apply (run twice) |
+|---|---|---|
+| Order lines / units found | 8 / 12 | 8 / 12 |
+| Admission lines / units excluded | 0 / 0 | 2 / 5 |
+| Units proven by payment/refund records | 0 | 4 |
+| Units to import (proven + reviewer-entered) | 0 | 6 |
+| Units applied | 0 | 6 (same after the second run) |
+| Unproven lines (need quantity + reason) | 1 | 1, decided with a reason |
+
+### Concurrency on MySQL/MariaDB
+
+`tests/Feature/Mysql/StayConcurrencyMysqlTest.php` starts **independent PHP processes** (`tests/Support/stay_concurrency_worker.php`). The first process takes its lock, signals through a file and holds the lock for 1.5 s. The second process starts its operation during that window and has to wait. The test then asserts the outcome, that the second process really waited (over 1 s), and that it decided on fresh data after the wait.
+
+| Race | Result (MariaDB 10.11, REPEATABLE READ) |
 |---|---|
-| `StayInventoryTest` | night overlap, full stay vs nights, adjacency, all-or-nothing, hold expiry exactly once, release only own holds, idempotent confirmation, late payment → conflict (no overbooking), forged / cross-event / disabled rate / limit / paused selection |
-| `StayCheckoutTest` | listing page, full checkout with fake gateway → confirmed stays, no admission tickets, one voucher e-mail, duplicate callback, fully booked + forged URLs, price change refused, failed order releases units, public lists exclude listings |
-| `AfterHoursCutoverTest` | dry run changes **zero rows in every table** (command and service), missing/wrong source refused without writes, draft creation, idempotent rerun keeps edits, reviewed apply (paid/pending/partial/mixed/unlinked; refunded skipped), activation retires only the 3 mapped products, old tickets/QR unchanged, no mail sent, retired product cannot be bought, rollback restores and keeps data, applied decisions locked, Book accommodation link only while open, command needs an authorised actor |
-| `AccommodationAdminTest` | permissions (view/operate/manage), managed-events scoping, arrival/departure once and never touching tickets, read-only voucher route, event type locked once data exists, new listing saved as draft and sent to setup |
+| Two checkouts for the last unit | one wins; the other waited, then got "fully booked" |
+| 8 checkouts released together for 2 units | exactly 2 succeed, each unit allocated once |
+| Late settlement first, then a new checkout | the settlement keeps the unit; the checkout is refused |
+| New checkout first, then the late settlement | the settlement goes to Conflict (staff review), with no partial confirmation |
+| Cutover first, then a legacy checkout of the old product | legacy checkout refused after the wait |
+| Legacy checkout first, then the cutover | activation refused ("no reviewed decision"); listing stays draft |
 
-**Full suite**: before the change, 62 failed, 767 passed. After the change, 62 failed, 792 passed. The 62 failing tests are **identical** to the baseline (diffed by name). They were already failing and are not caused by this work.
+7 of 7 passed in each of three repeated runs. Running the harness also found a real **deadlock** between a late settlement and a checkout, because they took their locks in different orders. Fixed: every accommodation write now locks the listing row first, then reservations, then units (`StayInventory::lockListings`), and decisions use locking reads.
 
-`git diff` shows no change to any scanner file or scanner route.
+The test skips itself unless `DB_CONNECTION=mysql`. The worker refuses to run unless the database name ends in `_test` or `_race`, the host is local, and the environment is not production. **Never point it at live data.**
 
-Screenshots: `docs/accommodation/screenshots/` (desktop and 360 px mobile):
-event type selection (01), periods & rates (02), After Hours import review (03), booking page (04), fully booked (05),
-checkout summary (06), confirmation with reservation details (07), admin bookings and reservation detail (08),
-sample voucher (09), and the "Book accommodation" link on After Hours (00).
+```bash
+DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=tkt_stay_race DB_USERNAME=<user> DB_PASSWORD=<password> php artisan test tests/Feature/Mysql/StayConcurrencyMysqlTest.php
+```
+
+Prerequisite: an empty, disposable database. Each test runs `migrate:fresh` on it.
+
+### Full suite
+
+| | Failed | Passed | Risky | Skipped |
+|---|---|---|---|---|
+| Before any accommodation work | 62 | 767 | 13 | 19 |
+| After the corrections | 62 | 835 | 14 | 26 (+7 = the MySQL tests on SQLite) |
+
+The 62 failing tests are **identical by name** to the baseline and are not caused by this work. Checkout, payment, ticket issuance and scanner tests that passed before still pass. `git diff` shows no change to scanner, gate, attendance or payment gateway files.
+
+**Risky warnings (not suppressed).** All of them come from one cause: `@section('og_image', …)` with a value that is null (an event without an image) makes Laravel open an output buffer that is never closed. The accommodation page is fixed (`(string)` cast). That removed 2 of the 3 new warnings. The third new one (`the book accommodation link shows only while booking is open`) and the 13 existing ones render the general event page `resources/views/front/events/show.blade.php`, which has the same line. It was left alone because it is outside accommodation. The one-line fix is the same cast.
+
+Screenshots: `docs/accommodation/screenshots/` (desktop and 360 px mobile), from the first delivery.
 
 ---
 
 ## 4. Risks and limits
 
-- **MySQL locking was not exercised locally** (no MySQL server here). The design locks unit rows in ascending id order inside transactions (`SELECT … FOR UPDATE`). SQLite serialises writes, so concurrency was reasoned about and unit-tested, but not load-tested. Run a staging check on MySQL before activation.
-- **Voucher QR image** uses the same external `api.qrserver.com` image approach as the rest of the site. The QR content is only the `stay_…` token, which contains no personal data.
+- Concurrency was verified on a local, disposable MariaDB only. Repeat the harness on the staging database engine and version before real sales.
+- The old products have no stock field, so they can never be safely sold next to the listing. This is why a rollback reopens them only when nothing is committed.
 - The console preparation step and seeder need no actor, because they only create draft records. Apply, activate and pause require `--actor`.
 - Existing quirk, left unchanged: the order "complete" check expects a `Delivery sent: order_invoice_paid` log entry that is never written.
-- 62 existing test failures are unrelated to this work.
-- Staff with **only** accommodation permissions can now open the dashboard (needed for front-desk users). The dashboard access middleware's permission list was extended by those four names; nothing else changed there.
+- New dependency: `chillerlan/php-qrcode` ^5.0 (and `chillerlan/php-settings-container`), used only for stay vouchers.
+- Staff with **only** accommodation permissions can open the dashboard (needed for front-desk users).
 
 ---
 
 ## 5. قائمة قرارات المشغّل (After Hours)
 
-القرارات التالية لا يتخذها النظام، ويجب أن يتخذها شخص مسؤول:
+القرارات التالية لا يتخذها النظام، ويجب أن يتخذها شخص مسؤول. لم يُدخَل أي رقم أو سعر أو موعد حقيقي في النظام.
 
-1. تأكيد أن الحدث المصدر هو فعلًا `/events/after-hours` (After Hours، Forgotten Island، 31 ديسمبر 2026 – 2 يناير 2027).
-2. تحديد العدد الحقيقي لكل نوع: Hut وTent وLarge Tent. (الحد الأقصى 10 لكل طلب هو حد شراء وليس مخزونًا.)
-3. تحديد مواعيد الوصول والمغادرة لكل فترة (Night 1، Night 2، Full stay) ثم تأكيدها.
-4. تحديد سعر كل نوع في كل فترة.
-5. تحديد الإقامة التي كان يمنحها كل منتج قديم: Night 1 أو Night 2 أو Full stay.
-6. اتخاذ قرار استيراد أو تخطّي لكل طلب قديم عليه علامة «Review» (الاسترداد الجزئي والسطور غير المرتبطة).
-7. تحديد من يحصل على صلاحية `accommodation.cutover`، وموعد التفعيل.
+1. تأكيد أن الحدث المصدر هو فعلًا `/events/after-hours`.
+2. تصنيف كل منتج في الحدث المصدر: إقامة (النوع والفترة) أو تذكرة دخول، بما في ذلك المنتجات المحذوفة أو الجديدة.
+3. تحديد العدد الحقيقي المؤكَّد لكل نوع (Hut وTent وLarge Tent)، وإيقاف أي وحدات زائدة. الحد الأقصى 10 لكل طلب هو حد شراء وليس مخزونًا.
+4. تحديد مواعيد الوصول والمغادرة لكل فترة ثم تأكيدها.
+5. تحديد سعر كل نوع في كل فترة.
+6. لكل طلب قديم لا تثبت كميته (مثل استرداد جزئي غير محدد الكمية): إدخال الكمية الصحيحة مع سبب مكتوب.
+7. لكل سطر يتيم (منتج محذوف) أو مختلف: اختيار النوع والفترة والقرار مع سبب.
+8. مراجعة أي سطر «قديم/stale» من جديد بعد تغيّر الطلب أو الدفع.
+9. حل حالات «Conflict» (دفع متأخر بدون وحدات كافية) بتعيين وحدة أو بالتواصل مع العميل، وفق سياسة الإدارة.
+10. تحديد من يحصل على صلاحية `accommodation.cutover`، وموعد التفعيل.
+11. عند التراجع: الموافقة على أن المنتجات القديمة تبقى مغلقة إذا كانت هناك إقامات مؤكدة، وأن إعادة الفتح تتم بتفعيل جديد فقط.

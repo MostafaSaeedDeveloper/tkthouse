@@ -133,13 +133,49 @@ class StayCutover
         ];
     }
 
-    /** Linked items (by id) plus older unlinked items whose exact snapshot text names this product (evidence only). */
+    /** Order items linked to this product id (evidence; text never links a sale to a product). */
     private function itemsFor(Event $source, EventTicket $ticket)
     {
+        return OrderItem::query()->with(['order' => fn ($q) => $q->withTrashed()])->where('event_ticket_id', $ticket->id);
+    }
+
+    /**
+     * EVERY product the source event has sold or offers, whatever its name: its current ticket types (all statuses), product ids
+     * that only survive on order items (deleted products), and products owned by another event that were sold on this one.
+     * Read-only. Names only ever SUGGEST what a product is.
+     *
+     * @return Collection<int, array{id:int, ticket:?EventTicket, name:string, deleted:bool, other_event:bool, looks_like_stay:bool}>
+     */
+    public function sourceProducts(Event $source): Collection
+    {
+        $tickets = EventTicket::query()->where('event_id', $source->id)->orderBy('id')->get()->keyBy('id');
+        $soldIds = OrderItem::query()->where('event_id', $source->id)->whereNotNull('event_ticket_id')->distinct()->pluck('event_ticket_id')
+            ->map(fn ($v) => (int) $v)->reject(fn ($id) => $tickets->has($id))->sort()->values();
+        $foreign = EventTicket::query()->whereIn('id', $soldIds)->get()->keyBy('id');
+
+        return $tickets->map(fn (EventTicket $t) => $this->productRow($t->id, $t, $source))
+            ->concat($soldIds->map(fn ($id) => $this->productRow($id, $foreign->get($id), $source)))->values();
+    }
+
+    private function productRow(int $id, ?EventTicket $t, Event $source): array
+    {
+        $name = $t?->name;
+        if ($name === null) {
+            $text = (string) OrderItem::query()->where('event_ticket_id', $id)->orderByDesc('id')->value('ticket_name');
+            $name = (string) preg_replace('/^'.preg_quote($source->name.' - ', '/').'/u', '', $text) ?: '(deleted product)';
+        }
+
+        return ['id' => $id, 'ticket' => $t, 'name' => $name, 'deleted' => $t === null, 'other_event' => $t !== null && (int) $t->event_id !== (int) $source->id,
+            'looks_like_stay' => (bool) preg_match(self::CANDIDATE_PATTERN, $name)];
+    }
+
+    /** Every order item that belongs to the verified source: sold on it, or sold from one of its products. Trashed orders included. */
+    private function auditItemsQuery(Event $source)
+    {
+        $ownTickets = EventTicket::query()->where('event_id', $source->id)->select('id');
+
         return OrderItem::query()->with(['order' => fn ($q) => $q->withTrashed()])
-            ->where(fn ($q) => $q->where('event_ticket_id', $ticket->id)
-                ->orWhere(fn ($w) => $w->whereNull('event_ticket_id')->where('event_id', $source->id)
-                    ->whereIn('ticket_name', [$source->name.' - '.$ticket->name, $ticket->name])));
+            ->where(fn ($q) => $q->where('event_id', $source->id)->orWhereIn('event_ticket_id', $ownTickets));
     }
 
     private function suggestKey(string $name): string
@@ -207,6 +243,15 @@ class StayCutover
             $report['blocked'][] = 'No accommodation products were found on the source event.';
         }
 
+        $products = $this->sourceProducts($source);
+        $report['products'] = $products->map(fn ($p) => ['id' => $p['id'], 'name' => $p['name'], 'deleted' => $p['deleted'], 'other_event' => $p['other_event'], 'looks_like_stay' => $p['looks_like_stay']])->all();
+        foreach ($products->where('deleted', true) as $p) {
+            $report['warnings'][] = 'Product #'.$p['id'].' (“'.$p['name'].'”) no longer exists but has sales: classify it in the review.';
+        }
+        foreach ($products->where('other_event', true) as $p) {
+            $report['warnings'][] = 'Product #'.$p['id'].' belongs to another event but was sold on this one: review its lines.';
+        }
+
         $setupKey = config('accommodation.after_hours.setup_key');
         $existing = Event::query()->where('setup_key', $setupKey)->first();
 
@@ -220,9 +265,9 @@ class StayCutover
                 $exists = $existing && StayPeriod::query()->where('event_id', $existing->id)->where('key', $p['key'])->exists();
                 $report[$exists ? 'reused' : 'created'][] = 'period '.$p['name'].' (draft, times to confirm)';
             }
-            foreach ($candidates as $c) {
-                $exists = $existing && StaySourceMapping::query()->where('event_id', $existing->id)->where('source_event_ticket_id', $c['ticket']->id)->exists();
-                $report[$exists ? 'reused' : 'created'][] = 'mapping #'.$c['ticket']->id.' → '.(self::LABELS[$c['suggested_key']] ?? $c['suggested_key']).' (proposed)';
+            foreach ($products as $prod) {
+                $exists = $existing && StaySourceMapping::query()->where('event_id', $existing->id)->where('source_event_ticket_id', $prod['id'])->exists();
+                $report[$exists ? 'reused' : 'created'][] = 'mapping #'.$prod['id'].' “'.$prod['name'].'” → '.($prod['looks_like_stay'] ? (self::LABELS[$this->suggestKey($prod['name'])] ?? $this->suggestKey($prod['name'])).' (proposed)' : 'to classify (looks like admission)');
             }
             if ($existing) {
                 $report['changed'] = $this->drift($existing);
@@ -231,13 +276,13 @@ class StayCutover
             return $this->totals($report);
         }
 
-        if ($candidates->isEmpty()) {
+        if ($products->isEmpty()) {
             return $this->totals($report);
         }
 
         for ($attempt = 0; $attempt < 3; $attempt++) {
             try {
-                DB::transaction(function () use ($source, $candidates, $byKey, $setupKey, $actor, &$report) {
+                DB::transaction(function () use ($source, $candidates, $products, $byKey, $setupKey, $actor, &$report) {
                     Event::query()->whereKey($source->id)->lockForUpdate()->first(); // serialises concurrent preparation runs
                     $listing = Event::query()->where('setup_key', $setupKey)->lockForUpdate()->first();
                     if ($listing) {
@@ -280,24 +325,29 @@ class StayCutover
                         $report['created'][] = 'period '.$p['name'].' '.$p['start_date'].' → '.$p['end_date'].' (times not set, unconfirmed)';
                     }
 
-                    foreach ($candidates as $c) {
-                        $t = $c['ticket'];
-                        $mapping = StaySourceMapping::query()->where('event_id', $listing->id)->where('source_event_ticket_id', $t->id)->first();
+                    // One mapping per product of the source, whatever its name (new products found by a later run are added as
+                    // "to classify"; reviewed mappings are kept as they are, keyed by product id, so a rename never loses them).
+                    foreach ($products as $prod) {
+                        $mapping = StaySourceMapping::query()->where('event_id', $listing->id)->where('source_event_ticket_id', $prod['id'])->first();
                         if ($mapping) {
-                            $report['reused'][] = 'mapping #'.$t->id.' ('.$mapping->status.')';
-                            if ($mapping->source_fingerprint !== $this->fingerprint($t)) {
-                                $report['changed'][] = 'source product #'.$t->id.' changed since it was mapped (now “'.$t->name.'”, '.number_format((float) $t->price, 2).' EGP, '.$t->status.'): review proposed.';
+                            $report['reused'][] = 'mapping #'.$prod['id'].' ('.$mapping->status.')';
+                            if ($mapping->source_fingerprint !== $this->fingerprint($prod['ticket'])) {
+                                $report['changed'][] = 'source product #'.$prod['id'].' changed since it was mapped (now “'.$prod['name'].'”'
+                                    .($prod['ticket'] ? ', '.number_format((float) $prod['ticket']->price, 2).' EGP, '.$prod['ticket']->status : ', deleted').'): review proposed.';
                             }
 
                             continue;
                         }
-                        $type = StayUnitType::query()->where('event_id', $listing->id)->where('key', $c['suggested_key'])->first();
+                        $type = $prod['looks_like_stay'] ? StayUnitType::query()->where('event_id', $listing->id)->where('key', $this->suggestKey($prod['name']))->first() : null;
+                        $evidence = $prod['ticket'] ? $this->salesEvidence($source, $prod['ticket']) : ['quantity_by_status' => [], 'deleted_product' => true];
                         StaySourceMapping::query()->create([
-                            'event_id' => $listing->id, 'source_event_id' => $source->id, 'source_event_ticket_id' => $t->id,
+                            'event_id' => $listing->id, 'source_event_id' => $source->id, 'source_event_ticket_id' => $prod['id'],
                             'stay_unit_type_id' => $type?->id, 'stay_period_id' => null, 'status' => 'proposed',
-                            'snapshot' => $this->ticketSnapshot($t) + ['evidence' => $c['evidence']], 'source_fingerprint' => $this->fingerprint($t),
+                            'snapshot' => ($prod['ticket'] ? $this->ticketSnapshot($prod['ticket']) : ['name' => $prod['name'], 'deleted' => true])
+                                + ['evidence' => $evidence, 'suggest' => $prod['looks_like_stay'] ? 'stay' : 'admission', 'other_event' => $prod['other_event']],
+                            'source_fingerprint' => $this->fingerprint($prod['ticket']),
                         ]);
-                        $report['created'][] = 'mapping #'.$t->id.' “'.$t->name.'” → '.($type?->name ?? '?').' (proposed; which stay it granted is unknown until reviewed)';
+                        $report['created'][] = 'mapping #'.$prod['id'].' “'.$prod['name'].'” → '.($prod['looks_like_stay'] ? ($type?->name ?? '?').' (proposed; which stay it granted is unknown until reviewed)' : 'to classify (looks like admission)');
                     }
 
                     StayActivity::record('setup_prepared', ['event_id' => $listing->id, 'actor_user_id' => $actor?->id,
@@ -369,16 +419,18 @@ class StayCutover
             'discount_type' => $t->discount_type, 'discount_value' => $t->discount_value, 'captured_at' => now()->toIso8601String()];
     }
 
-    private function fingerprint(EventTicket $t): string
+    /** State fingerprint of a source product; a deleted product has its own stable fingerprint (so a reviewed deletion is not drift). */
+    private function fingerprint(?EventTicket $t): string
     {
-        return hash('sha256', json_encode([$t->name, (string) $t->price, $t->status, $t->max_per_order, $t->discount_type, (string) $t->discount_value]));
+        return $t ? hash('sha256', json_encode([$t->name, (string) $t->price, $t->status, $t->max_per_order, $t->discount_type, (string) $t->discount_value]))
+            : hash('sha256', 'deleted-product');
     }
 
-    /** Proposed changes: source products that drifted since they were mapped (never applied automatically). */
+    /** Proposed changes: source products that changed (or disappeared) since they were reviewed (never applied automatically). */
     public function drift(Event $listing): array
     {
         return StaySourceMapping::query()->where('event_id', $listing->id)->with('sourceTicket')->get()
-            ->filter(fn ($m) => ! $m->sourceTicket || $m->source_fingerprint !== $this->fingerprint($m->sourceTicket))
+            ->filter(fn ($m) => $m->source_fingerprint !== $this->fingerprint($m->sourceTicket))
             ->map(fn ($m) => $m->sourceTicket
                 ? 'source product #'.$m->source_event_ticket_id.' changed (now “'.$m->sourceTicket->name.'”, '.number_format((float) $m->sourceTicket->price, 2).' EGP, '.$m->sourceTicket->status.')'
                 : 'source product #'.$m->source_event_ticket_id.' no longer exists')
@@ -425,8 +477,8 @@ class StayCutover
                         'version' => $m->version + 1,
                         'confirmed_by' => $status === 'confirmed' ? $actor->id : null,
                         'confirmed_at' => $status === 'confirmed' ? now() : null,
-                        // confirming accepts the source as it is now (drift acknowledged)
-                        'source_fingerprint' => $status === 'confirmed' && $ticket ? $this->fingerprint($ticket) : $m->source_fingerprint,
+                        // a reviewed status accepts the source as it is now (drift acknowledged); a deleted product is reviewable too
+                        'source_fingerprint' => $status !== 'proposed' ? $this->fingerprint($ticket) : $m->source_fingerprint,
                     ])->save();
                     StayActivity::record('mapping_'.$status, ['event_id' => $listing->id, 'actor_user_id' => $actor->id,
                         'properties' => ['mapping_id' => $m->id, 'source_event_ticket_id' => $m->source_event_ticket_id, 'unit_type_id' => $typeId, 'period_id' => $periodId, 'version' => $m->version]]);
@@ -446,8 +498,32 @@ class StayCutover
     }
 
     /**
-     * Every order item that may carry stay rights, per mapped product, with the recorded decision and what was applied.
-     * Linked by event_ticket_id; unlinked text matches are listed for review but never acted on without a decision.
+     * Classifies every remaining "to classify" product whose name does NOT look like accommodation as admission (not a stay),
+     * in one reviewed, audited step. Products that look like stays, deleted products and other-event products are left for an
+     * individual decision. Returns the number of products classified.
+     */
+    public function markRemainingAsAdmission(Event $listing, User $actor): int
+    {
+        $source = $listing->sourceEvent;
+        if (! $source) {
+            return 0;
+        }
+        $plain = $this->sourceProducts($source)->filter(fn ($p) => ! $p['looks_like_stay'] && ! $p['deleted'] && ! $p['other_event'])->pluck('id')->all();
+        $rows = StaySourceMapping::query()->where('event_id', $listing->id)->where('status', 'proposed')->whereIn('source_event_ticket_id', $plain)
+            ->get()->mapWithKeys(fn ($m) => [$m->id => ['status' => 'rejected', 'stay_unit_type_id' => null, 'stay_period_id' => null]])->all();
+        $this->saveMappings($listing, $rows, $actor);
+
+        return count($rows);
+    }
+
+    /**
+     * The audit of historical sales: ONE row per order item of the verified source (sold on it, or from one of its products),
+     * except lines of products a reviewer classified as admission (those are only counted, see auditTotals()). Each item id and
+     * its quantity appear once, mixed admission + stay orders included. Text and price never link a line to a product.
+     *
+     * Row: item, order, status, category (paid | pending | partial_refund | closed), state (stay | unclassified | orphan |
+     * mismatch), mapping, quantity, entitled (proven remaining quantity or null when it cannot be proven) + basis_text, decision,
+     * target (units the line should hold now), covered (unit indexes holding a valid commitment), applied, stale, proposed.
      */
     public function legacyItems(Event $listing): Collection
     {
@@ -455,48 +531,146 @@ class StayCutover
         if (! $source) {
             return collect();
         }
-        $mappings = StaySourceMapping::query()->where('event_id', $listing->id)->with(['sourceTicket', 'period', 'unitType'])->get();
+        $mappings = StaySourceMapping::query()->where('event_id', $listing->id)->with(['sourceTicket', 'period', 'unitType'])->get()->keyBy('source_event_ticket_id');
+        $admissionIds = $mappings->where('status', 'rejected')->keys()->map(fn ($v) => (int) $v)->all();
         $decisions = StayLegacyDecision::query()->where('event_id', $listing->id)->get()->keyBy('order_item_id');
+        $products = $this->sourceProducts($source)->keyBy('id');
 
-        return $mappings->flatMap(function (StaySourceMapping $m) use ($source, $decisions) {
-            if (! $m->sourceTicket) {
-                return [];
-            }
-
-            return $this->itemsFor($source, $m->sourceTicket)->with('issuedTickets')->orderBy('id')->get()
-                ->map(function (OrderItem $item) use ($m, $decisions) {
-                    $order = $item->order;
-                    $status = $order?->trashed() ? 'deleted' : ($order?->status ?? 'missing');
-                    $applied = StayReservation::query()->where('order_item_id', $item->id)->count();
-                    $decision = $decisions->get($item->id);
-                    $category = match (true) {
-                        $status === 'partially_refunded' => 'partial_refund',
-                        in_array($status, self::PAID, true) => 'paid',
-                        in_array($status, self::PENDING, true) => 'pending',
-                        default => 'closed',
-                    };
-
-                    return [
-                        'item' => $item, 'order' => $order, 'mapping' => $m, 'status' => $status, 'category' => $category,
-                        'linked' => (int) $item->event_ticket_id === (int) $m->source_event_ticket_id,
-                        'quantity' => (int) $item->quantity, 'applied' => $applied, 'decision' => $decision,
-                        'period_id' => $decision?->stay_period_id ?? $m->stay_period_id,
-                        'tickets' => $item->issuedTickets->pluck('ticket_number')->all(),
-                        // A default PROPOSAL for the bulk confirmation; nothing is granted until it is saved as a decision.
-                        'proposed' => match (true) {
-                            ! ((int) $item->event_ticket_id === (int) $m->source_event_ticket_id) => 'review', // text-only evidence
-                            $m->status !== 'confirmed' => 'review',
-                            $category === 'closed' => 'skip',
-                            $category === 'partial_refund' => 'review',
-                            ($decision?->stay_period_id ?? $m->stay_period_id) === null => 'review',
-                            default => 'import',
-                        },
-                    ];
-                });
-        })->values();
+        return $this->auditItemsQuery($source)->with('issuedTickets')
+            ->where(fn ($q) => $q->whereNull('event_ticket_id')->orWhereNotIn('event_ticket_id', $admissionIds ?: [0]))
+            ->orderBy('id')->get()
+            ->map(fn (OrderItem $item) => $this->auditRow($listing, $source, $item, $mappings, $decisions->get($item->id), $products))
+            ->values();
     }
 
-    /** Records reviewed decisions. $rows[order_item_id] = [decision: import|skip|pending, stay_period_id?, notes?]. */
+    private function auditRow(Event $listing, Event $source, OrderItem $item, Collection $mappings, ?StayLegacyDecision $decision, Collection $products): array
+    {
+        $order = $item->order;
+        $status = $order?->trashed() ? 'deleted' : ($order?->status ?? 'missing');
+        $category = $this->category($status);
+        $mapping = $item->event_ticket_id ? $mappings->get($item->event_ticket_id) : null;
+        $product = $item->event_ticket_id ? $products->get((int) $item->event_ticket_id) : null;
+        $state = match (true) {
+            $item->event_ticket_id === null => 'orphan',
+            (int) $item->event_id !== (int) $source->id || ($product['other_event'] ?? false) => 'mismatch',
+            $mapping?->status === 'confirmed' => 'stay',
+            default => 'unclassified',
+        };
+        $ent = $this->entitlement($item, $order, $category);
+        $basis = $this->basis($item, $category, $ent['quantity']);
+        $target = $category === 'closed' ? 0 : ($decision?->decision === 'import' ? ($decision->quantity ?? $ent['quantity'] ?? 0) : 0);
+        $cov = $this->coverage($item->id);
+        $stale = $decision && $decision->decision !== 'pending' && $decision->basis !== null && $decision->basis !== $basis;
+        $periodId = $decision?->stay_period_id ?? $mapping?->stay_period_id;
+
+        return [
+            'item' => $item, 'order' => $order, 'status' => $status, 'category' => $category, 'state' => $state, 'mapping' => $mapping,
+            'linked' => $state === 'stay', 'quantity' => (int) $item->quantity, 'entitled' => $ent['quantity'], 'basis_text' => $ent['basis'],
+            'decision' => $decision, 'target' => (int) $target, 'covered' => $cov['valid'], 'handled' => $cov['handled'],
+            'applied' => count(array_filter($cov['valid'], fn ($i) => $i <= $target)), 'excess' => array_values(array_filter($cov['valid'], fn ($i) => $i > $target)),
+            'stale' => $stale, 'period_id' => $periodId, 'unit_type_id' => $decision?->stay_unit_type_id ?? $mapping?->stay_unit_type_id,
+            'tickets' => $item->issuedTickets->pluck('ticket_number')->all(),
+            // A default PROPOSAL only; nothing is granted until a decision is saved. Uncertain lines always need a person.
+            'proposed' => match (true) {
+                $category === 'closed' => 'skip',
+                $state !== 'stay' => 'review',
+                $ent['quantity'] === null => 'review',
+                $periodId === null => 'review',
+                default => 'import',
+            },
+        ];
+    }
+
+    private function category(string $status): string
+    {
+        return match (true) {
+            $status === 'partially_refunded' => 'partial_refund',
+            in_array($status, self::PAID, true) => 'paid',
+            in_array($status, self::PENDING, true) => 'pending',
+            default => 'closed',
+        };
+    }
+
+    /**
+     * The remaining stay entitlement of a line that can be PROVEN from the records, or null. Refunds only reduce it when the
+     * refunded units are identified by their refund-cancelled tickets; an amount-only partial refund or an administrative
+     * cancellation leaves it unproven (a reviewer must record the quantity and the reason).
+     *
+     * @return array{quantity: ?int, basis: string}
+     */
+    public function entitlement(OrderItem $item, ?Order $order, ?string $category = null): array
+    {
+        $category ??= $this->category($order?->trashed() ? 'deleted' : ($order?->status ?? 'missing'));
+        $qty = (int) $item->quantity;
+        if ($category === 'closed') {
+            return ['quantity' => 0, 'basis' => 'Order closed (refunded, cancelled, rejected, expired or deleted).'];
+        }
+        if ($category === 'pending') {
+            return ['quantity' => $qty, 'basis' => 'Order awaiting payment: the units are held until it is paid or closes.'];
+        }
+        $tickets = \App\Models\Ticket::query()->where('order_item_id', $item->id)->get(['id', 'status', 'cancellation_source', 'canceled_by_refund_id']);
+        $refunded = $tickets->filter(fn ($t) => $t->isRefundCanceled())->count();
+        $otherCanceled = $tickets->filter(fn ($t) => $t->status === 'canceled' && ! $t->isRefundCanceled())->count();
+        $complete = $tickets->count() === $qty;
+
+        if ($otherCanceled > 0) {
+            return ['quantity' => null, 'basis' => "{$otherCanceled} ticket(s) of this line were cancelled by staff: record the remaining quantity and why."];
+        }
+        if ($refunded > 0) {
+            return $complete
+                ? ['quantity' => $qty - $refunded, 'basis' => "{$refunded} of {$qty} unit(s) refunded with their tickets."]
+                : ['quantity' => null, 'basis' => 'Some units were refunded but not every unit has a ticket: record the remaining quantity and why.'];
+        }
+        if ($category === 'paid') {
+            return ['quantity' => $qty, 'basis' => 'Paid in full.'];
+        }
+        // Partially refunded order, nothing refunded on this line's tickets: proven only if the refunds named their tickets.
+        $refundsNamedTickets = $order && \App\Models\PaymentRefundTicket::query()
+            ->whereIn('ticket_id', \App\Models\Ticket::query()->where('order_id', $order->id)->select('id'))->exists();
+
+        return $refundsNamedTickets && $complete
+            ? ['quantity' => $qty, 'basis' => 'The order’s refunds were for other tickets; this line is intact.']
+            : ['quantity' => null, 'basis' => 'Partially refunded by amount: nothing shows which units remain. Record the remaining quantity and why.'];
+    }
+
+    /** Fingerprint of what a decision relied on: product link, quantity, open/closed, and the proven entitlement. */
+    private function basis(OrderItem $item, string $category, ?int $entitled): string
+    {
+        return hash('sha256', json_encode([(int) $item->event_ticket_id, (int) $item->event_id, (int) $item->quantity, $category === 'closed' ? 'closed' : 'open', $entitled]));
+    }
+
+    /**
+     * Unit indexes of an item by what their reservation row proves: valid commitments (held, confirmed, checked in/out, paid
+     * conflict), handled by staff (cancelled, no-show: never re-created), and re-acquirable (expired or released holds).
+     *
+     * @return array{valid: list<int>, handled: list<int>, lapsed: array<int, int>}
+     */
+    private function coverage(int $itemId, bool $lock = false): array
+    {
+        $rows = StayReservation::query()->where('order_item_id', $itemId)->when($lock, fn ($q) => $q->lockForUpdate())->get(['id', 'unit_index', 'status', 'hold_expires_at']);
+        $out = ['valid' => [], 'handled' => [], 'lapsed' => []];
+        foreach ($rows as $r) {
+            $liveHold = $r->status === StayReservation::HELD && ($r->hold_expires_at === null || $r->hold_expires_at->isFuture());
+            if ($liveHold || in_array($r->status, [StayReservation::CONFIRMED, StayReservation::CHECKED_IN, StayReservation::CHECKED_OUT, StayReservation::CONFLICT], true)) {
+                $out['valid'][] = (int) $r->unit_index;
+            } elseif (in_array($r->status, [StayReservation::CANCELLED, StayReservation::NO_SHOW], true)) {
+                $out['handled'][] = (int) $r->unit_index;
+            } else {
+                $out['lapsed'][(int) $r->unit_index] = $r->id;
+            }
+        }
+        sort($out['valid']);
+
+        return $out;
+    }
+
+    /**
+     * Records reviewed decisions. $rows[order_item_id] = [decision: import|skip|pending, stay_period_id?, stay_unit_type_id?,
+     * quantity?, reason?]. Rules: closed orders are never imported; a line must come from a confirmed stay product, or (no product
+     * link / other event) name its unit type explicitly; when the remaining quantity cannot be proven, or the reviewer departs from
+     * the proven one, the quantity AND a reason are required; declining an open stay obligation needs a reason. Every decision
+     * stores the state it relied on, so a later change makes it stale instead of being applied blindly.
+     */
     public function saveDecisions(Event $listing, array $rows, User $actor): int
     {
         $eligible = $this->legacyItems($listing)->keyBy(fn ($r) => $r['item']->id);
@@ -505,116 +679,231 @@ class StayCutover
             foreach ($rows as $itemId => $row) {
                 $entry = $eligible->get((int) $itemId);
                 if (! $entry) {
-                    throw ValidationException::withMessages(['decisions' => 'Order item #'.$itemId.' is not a candidate of this listing.']);
+                    throw ValidationException::withMessages(['decisions' => 'Order item #'.$itemId.' is not an open line of this listing’s source (admission lines are excluded by their product).']);
                 }
+                $label = 'Item #'.$itemId;
                 $decision = in_array($row['decision'] ?? '', ['import', 'skip', 'pending'], true) ? $row['decision'] : 'pending';
                 $periodId = isset($row['stay_period_id']) && $row['stay_period_id'] !== '' ? (int) $row['stay_period_id'] : $entry['period_id'];
+                $typeId = isset($row['stay_unit_type_id']) && $row['stay_unit_type_id'] !== '' ? (int) $row['stay_unit_type_id'] : null;
+                $quantity = isset($row['quantity']) && $row['quantity'] !== '' && $row['quantity'] !== null ? (int) $row['quantity'] : null;
+                $reason = trim((string) ($row['reason'] ?? $row['notes'] ?? '')) ?: null;
+
                 if ($periodId && ! StayPeriod::query()->where('event_id', $listing->id)->whereKey($periodId)->exists()) {
                     throw ValidationException::withMessages(['decisions' => 'Period of another listing.']);
                 }
-                if ($decision === 'import' && (! $periodId || $entry['mapping']->status !== 'confirmed' || in_array($entry['category'], ['closed'], true))) {
-                    throw ValidationException::withMessages(['decisions' => 'Item #'.$itemId.' cannot be imported: confirm its product mapping and choose the stay it bought (closed orders are never imported).']);
+                if ($typeId && ! StayUnitType::query()->where('event_id', $listing->id)->whereKey($typeId)->exists()) {
+                    throw ValidationException::withMessages(['decisions' => 'Unit type of another listing.']);
                 }
+                if ($decision === 'import') {
+                    if ($entry['category'] === 'closed') {
+                        throw ValidationException::withMessages(['decisions' => "{$label} belongs to a closed order and is never imported."]);
+                    }
+                    if ($entry['state'] === 'unclassified') {
+                        throw ValidationException::withMessages(['decisions' => "{$label}: classify its product #{$entry['item']->event_ticket_id} first (stay or admission)."]);
+                    }
+                    if ($entry['state'] === 'stay') {
+                        $typeId = (int) $entry['mapping']->stay_unit_type_id; // a linked line always follows its reviewed product
+                    } elseif (! $typeId) {
+                        throw ValidationException::withMessages(['decisions' => "{$label} has no verified product link: choose its unit type explicitly."]);
+                    }
+                    if (! $periodId) {
+                        throw ValidationException::withMessages(['decisions' => "{$label}: choose the stay it bought."]);
+                    }
+                    if ($quantity !== null && ($quantity < 0 || $quantity > $entry['quantity'])) {
+                        throw ValidationException::withMessages(['decisions' => "{$label}: the remaining quantity must be between 0 and {$entry['quantity']}."]);
+                    }
+                    if ($entry['entitled'] === null && $quantity === null) {
+                        throw ValidationException::withMessages(['decisions' => "{$label}: the remaining quantity cannot be proven ({$entry['basis_text']}) Record it with a reason."]);
+                    }
+                    if (($entry['entitled'] === null || ($quantity !== null && $quantity !== $entry['entitled']) || $entry['state'] !== 'stay') && ! $reason) {
+                        throw ValidationException::withMessages(['decisions' => "{$label}: give the reason for this decision (what record proves it)."]);
+                    }
+                } elseif ($decision === 'skip' && $entry['category'] !== 'closed' && ! $reason) {
+                    throw ValidationException::withMessages(['decisions' => "{$label} is a paid or pending order line: give the reason for granting no stay."]);
+                }
+
                 $existing = StayLegacyDecision::query()->where('event_id', $listing->id)->where('order_item_id', (int) $itemId)->lockForUpdate()->first();
-                if ($existing && $entry['applied'] > 0 && ($existing->decision !== $decision || (int) $existing->stay_period_id !== (int) $periodId)) {
-                    throw ValidationException::withMessages(['decisions' => 'Item #'.$itemId.' was already applied; change its reservations from the bookings view instead.']);
+                $changes = ['decision' => $decision, 'stay_period_id' => $periodId, 'stay_unit_type_id' => $decision === 'import' ? $typeId : null,
+                    'quantity' => $decision === 'import' ? $quantity : null];
+                if ($existing && $entry['applied'] > 0 && collect($changes)->contains(fn ($v, $k) => (string) $existing->{$k} !== (string) $v)) {
+                    throw ValidationException::withMessages(['decisions' => "{$label} was already applied; change its reservations from the bookings view instead."]);
                 }
-                StayLegacyDecision::query()->updateOrCreate(['event_id' => $listing->id, 'order_item_id' => (int) $itemId], [
-                    'decision' => $decision, 'stay_period_id' => $periodId, 'notes' => mb_substr((string) ($row['notes'] ?? $existing?->notes ?? ''), 0, 1000) ?: null,
-                    'decided_by' => $actor->id, 'decided_at' => now(),
+                $record = StayLegacyDecision::query()->updateOrCreate(['event_id' => $listing->id, 'order_item_id' => (int) $itemId], $changes + [
+                    'reason' => $reason ? mb_substr($reason, 0, 500) : $existing?->reason, 'notes' => $existing?->notes,
+                    'basis' => $this->basis($entry['item'], $entry['category'], $entry['entitled']),
+                    'version' => ($existing?->version ?? 0) + 1, 'decided_by' => $actor->id, 'decided_at' => now(),
                 ]);
+                StayActivity::record('legacy_decision', ['event_id' => $listing->id, 'actor_user_id' => $actor->id, 'order_id' => $entry['item']->order_id,
+                    'properties' => ['order_item_id' => (int) $itemId, 'version' => $record->version, 'from' => $existing?->only(['decision', 'stay_period_id', 'stay_unit_type_id', 'quantity']),
+                        'to' => $changes, 'reason' => $record->reason, 'proven_entitlement' => $entry['entitled']]]);
                 $n++;
             }
-            StayActivity::record('legacy_decisions_saved', ['event_id' => $listing->id, 'actor_user_id' => $actor->id, 'properties' => ['count' => $n]]);
         });
 
         return $n;
     }
 
-    /** Saves the default proposal of every still-undecided item whose proposal is import or skip (one bulk confirmation). */
+    /**
+     * One reviewed decision for every open line WITHOUT a product link whose snapshot text is exactly $text (e.g. a group of old
+     * "After Hours - Regular" admission lines). Explicit and audited per line; never inferred. Import needs a unit type, a stay
+     * and a reason like any other unlinked line; lines whose quantity cannot be proven still need their own decision.
+     */
+    public function decideTextGroup(Event $listing, string $text, array $row, User $actor): int
+    {
+        $rows = $this->legacyItems($listing)
+            ->filter(fn ($r) => $r['state'] === 'orphan' && $r['category'] !== 'closed' && $r['item']->ticket_name === $text && $r['applied'] === 0)
+            ->filter(fn ($r) => ($row['decision'] ?? '') !== 'import' || $r['entitled'] !== null)
+            ->mapWithKeys(fn ($r) => [$r['item']->id => $row])->all();
+
+        return $rows ? $this->saveDecisions($listing, $rows, $actor) : 0;
+    }
+
+    /** Saves the default proposal of every undecided (or stale) line whose proposal is import or skip: one bulk confirmation. */
     public function acceptProposals(Event $listing, User $actor): int
     {
-        $rows = $this->legacyItems($listing)->filter(fn ($r) => ! $r['decision'] && in_array($r['proposed'], ['import', 'skip'], true))
+        $rows = $this->legacyItems($listing)->filter(fn ($r) => (! $r['decision'] || $r['stale']) && in_array($r['proposed'], ['import', 'skip'], true) && $r['applied'] === 0)
             ->mapWithKeys(fn ($r) => [$r['item']->id => ['decision' => $r['proposed'], 'stay_period_id' => $r['period_id']]])->all();
 
         return $rows ? $this->saveDecisions($listing, $rows, $actor) : 0;
     }
 
     /**
-     * Attaches reservations to the ORIGINAL order items for every "import" decision, once per (item, unit index). Paid lines
-     * become confirmed stays; pending lines hold their units until the order settles or closes. Units are allocated from real
-     * inventory under the unit lock; a shortage leaves the item unapplied (reported, blocks activation). Nothing about the
-     * order, its payment, tickets, QR codes, PDFs or messages changes, and no order-paid hook is replayed.
+     * Attaches reservations to the ORIGINAL order items for every "import" decision. Per line, under locks (order, item, decision,
+     * mapping, the line's reservations, then the units), everything is READ AGAIN: payment state, entitlement and the decision's
+     * basis. A line that changed since review is not applied (stale). Unit indexes 1..verified quantity are reconciled one by one:
+     * a valid commitment or a staff-handled row is left alone, a lapsed hold is re-acquired, a missing index is created; indexes
+     * above the entitlement are reported, never silently cancelled. Paid lines become confirmed stays, pending lines hold their
+     * unit. Re-runs change nothing. Orders, payments, prices, tickets, QR codes, PDFs and messages are never touched.
      *
      * @return array{applied: int, already: int, conflicts: list<string>, skipped: int}
      */
     public function applyLegacy(Event $listing, User $actor): array
     {
         $out = ['applied' => 0, 'already' => 0, 'conflicts' => [], 'skipped' => 0];
-        foreach ($this->legacyItems($listing) as $row) {
-            $d = $row['decision'];
-            if (! $d || $d->decision !== 'import') {
-                $out['skipped']++;
+        $source = $listing->sourceEvent;
+        $decisions = StayLegacyDecision::query()->where('event_id', $listing->id)->where('decision', 'import')->orderBy('order_item_id')->get();
+        $out['skipped'] = StayLegacyDecision::query()->where('event_id', $listing->id)->where('decision', '!=', 'import')->count();
 
-                continue;
-            }
-            if ($row['applied'] >= $row['quantity']) {
-                $out['already']++;
-
-                continue;
-            }
-            if (! in_array($row['category'], ['paid', 'pending', 'partial_refund'], true)) {
-                $out['conflicts'][] = 'Item #'.$row['item']->id.' is now '.$row['status'].' and was not imported.';
-
-                continue;
-            }
-            $period = StayPeriod::query()->where('event_id', $listing->id)->find($d->stay_period_id);
-            $type = $row['mapping']->unitType;
-            if (! $period || ! $period->hasTimes() || ! $type) {
-                $out['conflicts'][] = 'Item #'.$row['item']->id.': its stay period needs confirmed dates and times first.';
-
-                continue;
-            }
-
+        foreach ($decisions as $d) {
             try {
-                DB::transaction(function () use ($listing, $row, $period, $type, $actor, &$out) {
-                    $item = $row['item'];
-                    $have = StayReservation::query()->where('order_item_id', $item->id)->lockForUpdate()->pluck('unit_index')->all();
-                    $missing = array_values(array_diff(range(1, $row['quantity']), $have));
-                    $picked = $this->inventory->lockFreeUnits($listing, $period, [$type->id => count($missing)])[$type->id];
-                    $paid = in_array($row['category'], ['paid', 'partial_refund'], true);
+                DB::transaction(function () use ($listing, $source, $d, $actor, &$out) {
+                    $this->inventory->lockListings([$listing->id]); // lock order: listing first, like checkout
+                    $item = OrderItem::query()->lockForUpdate()->find($d->order_item_id);
+                    $order = $item ? Order::withTrashed()->lockForUpdate()->find($item->order_id) : null;
+                    $d = StayLegacyDecision::query()->lockForUpdate()->find($d->id);
+                    if (! $item || ! $order || ! $d || $d->decision !== 'import') {
+                        return;
+                    }
+                    $item->setRelation('order', $order);
+                    $category = $this->category($order->trashed() ? 'deleted' : (string) $order->status);
+                    $ent = $this->entitlement($item, $order, $category);
+                    if ($d->basis !== $this->basis($item, $category, $ent['quantity'])) {
+                        throw ValidationException::withMessages(['apply' => 'changed since it was reviewed (now '.$order->status.'; '.$ent['basis'].') Review it again.']);
+                    }
+                    if ($category === 'closed') {
+                        throw ValidationException::withMessages(['apply' => 'the order is now '.$order->status.' and was not imported.']);
+                    }
+                    if ($item->event_ticket_id) {
+                        $mapping = StaySourceMapping::query()->where('event_id', $listing->id)->where('source_event_ticket_id', $item->event_ticket_id)->lockForUpdate()->first();
+                        if ($mapping && $mapping->status !== 'confirmed' && (int) $item->event_id === (int) $source?->id) {
+                            throw ValidationException::withMessages(['apply' => 'its product mapping is no longer confirmed.']);
+                        }
+                    }
+                    $period = StayPeriod::query()->where('event_id', $listing->id)->find($d->stay_period_id);
+                    $type = StayUnitType::query()->where('event_id', $listing->id)->find($d->stay_unit_type_id);
+                    if (! $period || ! $period->hasTimes() || ! $type) {
+                        throw ValidationException::withMessages(['apply' => 'its stay period needs confirmed dates and times first.']);
+                    }
+                    $target = (int) ($d->quantity ?? $ent['quantity'] ?? 0);
+                    $cov = $this->coverage($item->id, lock: true);
+                    $done = array_merge($cov['valid'], $cov['handled']);
+                    $missing = array_values(array_diff(range(1, max(1, $target)), $done));
+                    if ($target === 0) {
+                        $missing = [];
+                    }
+                    if ($excess = array_filter($cov['valid'], fn ($i) => $i > $target)) {
+                        $out['conflicts'][] = 'Item #'.$item->id.' (order '.$order->order_number.'): unit(s) '.implode(', ', $excess).' exceed the verified quantity '.$target.'; cancel them from the reservation page.';
+                    }
+                    if ($missing === []) {
+                        $out['already']++;
+
+                        return;
+                    }
+                    $lapsedIds = array_values(array_intersect_key($cov['lapsed'], array_flip($missing)));
+                    $picked = $this->inventory->lockFreeUnits($listing, $period, [$type->id => count($missing)], $lapsedIds)[$type->id];
+                    $paid = in_array($category, ['paid', 'partial_refund'], true);
+                    $source = $listing->sourceEvent;
                     foreach ($missing as $k => $index) {
                         $unit = $picked[$k];
-                        $r = StayReservation::query()->create([
-                            'event_id' => $listing->id, 'order_id' => $item->order_id, 'order_item_id' => $item->id, 'unit_index' => $index,
+                        $fields = [
                             'stay_unit_type_id' => $type->id, 'stay_unit_id' => $unit->id, 'stay_period_id' => $period->id,
                             'status' => $paid ? StayReservation::CONFIRMED : StayReservation::HELD,
-                            'starts_at' => $period->starts_at, 'ends_at' => $period->ends_at,
-                            'terms_snapshot' => $this->inventory->snapshot($listing, $period, $type) + ['legacy_item_name' => $item->ticket_name],
-                            'price' => $item->ticket_price, 'currency' => 'EGP',
-                            'hold_expires_at' => null, // a pending legacy line holds until its order is paid or closes
+                            'starts_at' => $period->starts_at, 'ends_at' => $period->ends_at, 'hold_expires_at' => null,
                             'confirmed_at' => $paid ? now() : null,
-                            'booking_reference' => StayReservation::newReference(), 'voucher_token' => StayReservation::newVoucherToken(),
-                            'source' => StayReservation::SOURCE_LEGACY,
-                            'legacy_reference' => mb_substr(implode(',', $row['tickets']), 0, 255) ?: null,
-                            'source_event_ticket_id' => $row['mapping']->source_event_ticket_id,
-                        ]);
-                        StayActivity::record('legacy_imported', ['event_id' => $listing->id, 'stay_reservation_id' => $r->id, 'order_id' => $item->order_id,
-                            'actor_user_id' => $actor->id, 'to_status' => $r->status, 'properties' => ['order_item_id' => $item->id, 'unit' => $unit->code, 'original_tickets' => $row['tickets']]]);
+                        ];
+                        if (isset($cov['lapsed'][$index])) {
+                            $r = StayReservation::query()->find($cov['lapsed'][$index]);
+                            $r->forceFill($fields)->save();
+                            $action = 'legacy_reacquired';
+                        } else {
+                            $r = StayReservation::query()->create($fields + [
+                                'event_id' => $listing->id, 'order_id' => $item->order_id, 'order_item_id' => $item->id, 'unit_index' => $index,
+                                'terms_snapshot' => $this->inventory->snapshot($listing, $period, $type) + ['legacy_item_name' => $item->ticket_name],
+                                'price' => $item->ticket_price, 'currency' => 'EGP',
+                                'booking_reference' => StayReservation::newReference(), 'voucher_token' => StayReservation::newVoucherToken(),
+                                'source' => StayReservation::SOURCE_LEGACY,
+                                'legacy_reference' => mb_substr(implode(',', $item->issuedTickets()->pluck('ticket_number')->all()), 0, 255) ?: null,
+                                'source_event_ticket_id' => $item->event_ticket_id,
+                            ]);
+                            $action = 'legacy_imported';
+                        }
+                        StayActivity::record($action, ['event_id' => $listing->id, 'stay_reservation_id' => $r->id, 'order_id' => $item->order_id,
+                            'actor_user_id' => $actor->id, 'to_status' => $r->status, 'properties' => ['order_item_id' => $item->id, 'unit_index' => $index, 'unit' => $unit->code, 'decision_version' => $d->version]]);
                         $out['applied']++;
                     }
                 });
             } catch (ValidationException $e) {
-                $out['conflicts'][] = 'Item #'.$row['item']->id.' (order '.$row['order']?->order_number.'): '.collect($e->errors())->flatten()->first();
+                $out['conflicts'][] = 'Item #'.$d->order_item_id.': '.collect($e->errors())->flatten()->first();
             }
         }
 
         return $out;
     }
 
+    /**
+     * Totals of the audit for the review screen and the report: every line and unit of the source counted once, by product state
+     * and order category, with entitled, decided and applied units.
+     */
+    public function auditTotals(Event $listing): array
+    {
+        $source = $listing->sourceEvent;
+        if (! $source) {
+            return [];
+        }
+        $admissionIds = StaySourceMapping::query()->where('event_id', $listing->id)->where('status', 'rejected')->pluck('source_event_ticket_id')->all();
+        $all = $this->auditItemsQuery($source)->get(['id', 'event_ticket_id', 'quantity', 'order_id']);
+        $admission = $all->filter(fn ($i) => $i->event_ticket_id !== null && in_array((int) $i->event_ticket_id, array_map('intval', $admissionIds), true));
+        $rows = $this->legacyItems($listing);
+
+        return [
+            'lines' => $all->count(), 'units' => (int) $all->sum('quantity'),
+            'admission' => ['lines' => $admission->count(), 'units' => (int) $admission->sum('quantity')],
+            'reviewed' => $rows->groupBy('state')->map(fn ($g) => ['lines' => $g->count(), 'units' => (int) $g->sum('quantity')])->all(),
+            'by_category' => $rows->groupBy('category')->map(fn ($g) => ['lines' => $g->count(), 'units' => (int) $g->sum('quantity')])->all(),
+            'entitled_units' => (int) $rows->where('state', 'stay')->sum(fn ($r) => (int) ($r['entitled'] ?? 0)),
+            'unproven_lines' => $rows->filter(fn ($r) => $r['category'] !== 'closed' && $r['entitled'] === null)->count(),
+            'import_units' => (int) $rows->sum('target'),
+            'applied_units' => (int) $rows->sum('applied'),
+            'stale_lines' => $rows->where('stale', true)->count(),
+        ];
+    }
+
     /* ================================================================== 3. activation, pause, rollback */
 
-    /** What still prevents the cutover of a linked listing (cutover-specific part of the readiness checklist). */
+    /**
+     * What still prevents the cutover of a linked listing. Computed from the live data every time (and again under lock inside
+     * activate()): a product sold or created since the review, a new purchase, a changed payment state or a shortage blocks it.
+     */
     public function checklist(Event $listing): array
     {
         $blocking = [];
@@ -625,27 +914,40 @@ class StayCutover
         if ($source->isAccommodation()) {
             $blocking[] = 'The source event is no longer a standard event.';
         }
-        $mappings = StaySourceMapping::query()->where('event_id', $listing->id)->get();
-        if ($mappings->isEmpty()) {
-            $blocking[] = 'No source products are mapped yet.';
+        $mappings = StaySourceMapping::query()->where('event_id', $listing->id)->with('sourceTicket')->get()->keyBy('source_event_ticket_id');
+        $products = $this->sourceProducts($source);
+        $unmapped = $products->reject(fn ($p) => $mappings->has($p['id']));
+        if ($unmapped->isNotEmpty()) {
+            $blocking[] = $unmapped->count().' product(s) of '.$source->name.' are new since the review ('.$unmapped->map(fn ($p) => '#'.$p['id'].' “'.$p['name'].'”')->implode(', ').'): use “Re-check source”, then classify them.';
         }
-        if (($proposed = $mappings->where('status', 'proposed')->count()) > 0) {
-            $blocking[] = "{$proposed} source product mapping(s) still need confirmation or rejection.";
+        $proposed = $mappings->where('status', 'proposed');
+        if ($proposed->isNotEmpty()) {
+            $blocking[] = $proposed->count().' product(s) are not classified yet as stay or admission ('.$proposed->map(fn ($m) => '#'.$m->source_event_ticket_id)->implode(', ').').';
         }
-        $confirmedDrift = StaySourceMapping::query()->where('event_id', $listing->id)->where('status', 'confirmed')->whereNull('retired_at')->with('sourceTicket')->get()
-            ->filter(fn ($m) => ! $m->sourceTicket || $m->source_fingerprint !== $this->fingerprint($m->sourceTicket))->count();
-        if ($confirmedDrift) {
-            $blocking[] = "{$confirmedDrift} confirmed source product(s) changed after review: re-confirm them.";
+        if (! $mappings->contains('status', 'confirmed')) {
+            $blocking[] = 'No source product is confirmed as accommodation yet.';
+        }
+        $drift = $mappings->where('status', 'confirmed')->whereNull('retired_at')->filter(fn ($m) => $m->source_fingerprint !== $this->fingerprint($m->sourceTicket));
+        if ($drift->isNotEmpty()) {
+            $blocking[] = $drift->count().' confirmed source product(s) changed after review ('.$drift->map(fn ($m) => '#'.$m->source_event_ticket_id)->implode(', ').'): re-confirm them.';
         }
 
-        $items = $this->legacyItems($listing)->filter(fn ($r) => $r['mapping']->status !== 'rejected');
-        $undecided = $items->filter(fn ($r) => $r['category'] !== 'closed' && (! $r['decision'] || $r['decision']->decision === 'pending'));
+        $items = $this->legacyItems($listing)->filter(fn ($r) => $r['category'] !== 'closed');
+        $undecided = $items->filter(fn ($r) => ! $r['decision'] || $r['decision']->decision === 'pending');
         if ($undecided->isNotEmpty()) {
-            $blocking[] = $undecided->count().' paid or pending order line(s) have no reviewed decision (including any sold since the last review).';
+            $blocking[] = $undecided->count().' paid or pending order line(s) have no reviewed decision, including any sold or changed since the last review (items '.$undecided->take(10)->map(fn ($r) => '#'.$r['item']->id)->implode(', ').($undecided->count() > 10 ? ', …' : '').').';
         }
-        $unapplied = $items->filter(fn ($r) => $r['decision']?->decision === 'import' && $r['applied'] < $r['quantity'] && $r['category'] !== 'closed');
+        $stale = $items->where('stale', true);
+        if ($stale->isNotEmpty()) {
+            $blocking[] = $stale->count().' decision(s) are out of date because the order or line changed after review (items '.$stale->map(fn ($r) => '#'.$r['item']->id)->implode(', ').'): review them again.';
+        }
+        $unapplied = $items->filter(fn ($r) => ! $r['stale'] && $r['decision']?->decision === 'import' && $r['applied'] < $r['target']);
         if ($unapplied->isNotEmpty()) {
-            $blocking[] = $unapplied->count().' reviewed order line(s) are not applied to inventory yet (run “Apply reviewed bookings”, or resolve the shortage).';
+            $blocking[] = $unapplied->count().' reviewed order line(s) do not hold all their units yet (run “Apply reviewed bookings”, or resolve the shortage).';
+        }
+        $excess = $items->filter(fn ($r) => $r['excess'] !== []);
+        if ($excess->isNotEmpty()) {
+            $blocking[] = $excess->count().' order line(s) hold more stays than their verified quantity: cancel the extra ones from the reservation page.';
         }
         $conflicts = StayReservation::query()->where('event_id', $listing->id)->where('status', StayReservation::CONFLICT)->count();
         if ($conflicts) {
@@ -696,31 +998,66 @@ class StayCutover
     }
 
     /**
-     * Rollback: pause new stay sales and (optionally) give the old offers back. Never deletes stay data and never re-opens both
-     * channels: the old offers return only while the listing is paused and no new-channel hold is outstanding.
+     * Confirmed mapped old products that could sell right now (not retired, or re-enabled). Locks the source event and those
+     * ticket rows in the order checkout uses, so the answer stays true until the caller's transaction ends.
+     *
+     * @return list<int> source ticket ids
+     */
+    public function lockAndListSellableLegacyOffers(Event $listing, bool $lock = true): array
+    {
+        if (! $listing->source_event_id) {
+            return [];
+        }
+        Event::query()->whereKey($listing->source_event_id)->when($lock, fn ($q) => $q->lockForUpdate())->first();
+        $mappings = StaySourceMapping::query()->where('event_id', $listing->id)->where('status', 'confirmed')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get();
+        $tickets = EventTicket::query()->whereIn('id', $mappings->pluck('source_event_ticket_id'))->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get()->keyBy('id');
+
+        return $mappings->filter(fn ($m) => $m->retired_at === null || $tickets->get($m->source_event_ticket_id)?->status === 'active')
+            ->pluck('source_event_ticket_id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /**
+     * Rollback: ALWAYS pauses new stay sales first (never blocked), then, only when asked and only when it is safe, gives the
+     * old offers back. The old products have no stock limit, so they can only be restored while the stay inventory has nothing
+     * to protect: no held, confirmed or checked-in stay, no paid booking waiting for a unit, and no order with a stay still
+     * awaiting payment (any channel). Otherwise they stay closed and the reason is returned. Never deletes stay data and never
+     * opens both channels: a restored listing can only reopen through a fresh activation.
+     *
+     * @return array{paused: bool, restored: list<int>, restore_refused: ?string, kept_confirmed: int}
      */
     public function rollback(Event $listing, User $actor, bool $reopenLegacyOffers): array
     {
         return DB::transaction(function () use ($listing, $actor, $reopenLegacyOffers) {
+            // Same lock new-channel checkouts take on the listing: nothing new is placed while this runs.
             $listing = Event::query()->lockForUpdate()->findOrFail($listing->id);
             if (! $listing->stay_sales_paused_at) {
                 $listing->forceFill(['stay_sales_paused_at' => now()])->save();
             }
-            $out = ['paused' => true, 'restored' => [], 'kept_confirmed' => StayReservation::query()->where('event_id', $listing->id)
-                ->where('source', StayReservation::SOURCE_CHECKOUT)->whereIn('status', StayReservation::COMMITTED)->count()];
+            $out = ['paused' => true, 'restored' => [], 'restore_refused' => null, 'kept_confirmed' => StayReservation::query()->where('event_id', $listing->id)
+                ->whereIn('status', StayReservation::COMMITTED)->count()];
+
             if ($reopenLegacyOffers) {
-                $openHolds = StayReservation::query()->where('event_id', $listing->id)->where('source', StayReservation::SOURCE_CHECKOUT)
-                    ->where('status', StayReservation::HELD)->where(fn ($q) => $q->whereNull('hold_expires_at')->orWhere('hold_expires_at', '>', now()))->count();
-                if ($openHolds > 0) {
-                    throw ValidationException::withMessages(['rollback' => "{$openHolds} new-channel checkout(s) still hold units. Wait for them to settle or expire, then retry."]);
-                }
-                foreach (StaySourceMapping::query()->where('event_id', $listing->id)->whereNotNull('retired_at')->lockForUpdate()->get() as $m) {
-                    $ticket = EventTicket::query()->lockForUpdate()->find($m->source_event_ticket_id);
-                    if ($ticket && $ticket->status === 'inactive' && $m->status_before_retire === 'active') {
-                        $ticket->forceFill(['status' => 'active'])->save();
+                $now = now();
+                $protected = StayReservation::query()->where('event_id', $listing->id)->where('ends_at', '>', $now)
+                    ->where(fn ($q) => $q->whereIn('status', [StayReservation::CONFIRMED, StayReservation::CHECKED_IN, StayReservation::CONFLICT])
+                        ->orWhere(fn ($h) => $h->where('status', StayReservation::HELD)->where(fn ($e) => $e->whereNull('hold_expires_at')->orWhere('hold_expires_at', '>', $now))))
+                    ->count();
+                $awaitingPayment = Order::query()->whereIn('status', self::PENDING)
+                    ->whereIn('id', StayReservation::query()->where('event_id', $listing->id)->select('order_id'))->count();
+                if ($protected > 0 || $awaitingPayment > 0) {
+                    $out['restore_refused'] = 'The old products were NOT reopened: they have no stock limit, so they could sell units that are already '
+                        .'booked ('.$protected.' current or future stay(s), paid conflicts included) or still being paid for ('.$awaitingPayment.' order(s)). '
+                        .'The listing is paused; bookings, vouchers and staff access are unchanged.';
+                } else {
+                    Event::query()->whereKey($listing->source_event_id)->lockForUpdate()->first();
+                    foreach (StaySourceMapping::query()->where('event_id', $listing->id)->whereNotNull('retired_at')->orderBy('id')->lockForUpdate()->get() as $m) {
+                        $ticket = EventTicket::query()->lockForUpdate()->find($m->source_event_ticket_id);
+                        if ($ticket && $ticket->status === 'inactive' && $m->status_before_retire === 'active') {
+                            $ticket->forceFill(['status' => 'active'])->save();
+                        }
+                        $m->forceFill(['retired_at' => null] + ($ticket ? ['source_fingerprint' => $this->fingerprint($ticket)] : []))->save();
+                        $out['restored'][] = $m->source_event_ticket_id;
                     }
-                    $m->forceFill(['retired_at' => null] + ($ticket ? ['source_fingerprint' => $this->fingerprint($ticket)] : []))->save();
-                    $out['restored'][] = $m->source_event_ticket_id;
                 }
             }
             StayActivity::record('cutover_rollback', ['event_id' => $listing->id, 'actor_user_id' => $actor->id, 'properties' => $out]);
@@ -732,22 +1069,13 @@ class StayCutover
     /** Non-sensitive reconciliation report (counts + ids only). */
     public function report(Event $listing): array
     {
-        $items = $this->legacyItems($listing);
-
         return [
             'listing' => ['id' => $listing->id, 'slug' => $listing->slug, 'status' => $listing->status, 'paused' => (bool) $listing->stay_sales_paused_at],
             'source_event_id' => $listing->source_event_id,
             'mappings' => StaySourceMapping::query()->where('event_id', $listing->id)->get()->map(fn ($m) => [
                 'id' => $m->id, 'source_ticket_id' => $m->source_event_ticket_id, 'status' => $m->status, 'unit_type_id' => $m->stay_unit_type_id,
                 'period_id' => $m->stay_period_id, 'version' => $m->version, 'retired' => (bool) $m->retired_at])->all(),
-            'legacy' => [
-                'lines' => $items->count(),
-                'units' => $items->sum('quantity'),
-                'by_category' => $items->groupBy('category')->map(fn ($r) => ['lines' => $r->count(), 'units' => $r->sum('quantity')])->all(),
-                'decided' => $items->filter(fn ($r) => $r['decision'] && $r['decision']->decision !== 'pending')->count(),
-                'applied_units' => $items->sum('applied'),
-                'text_only_lines' => $items->where('linked', false)->count(),
-            ],
+            'audit' => $this->auditTotals($listing),
             'checklist' => $this->checklist($listing)['blocking'],
             'changed' => $this->drift($listing),
         ];

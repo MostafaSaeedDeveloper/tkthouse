@@ -179,6 +179,8 @@
                 @endif
                 @if($event->status === 'active' && ! $event->stay_sales_paused_at)
                     <form method="POST" action="{{ route('admin.accommodation.sales', $event) }}" data-a-confirm="Pause new stay sales now? Confirmed bookings, vouchers and history stay as they are." data-a-confirm-title="Pause sales" data-a-confirm-ok="Pause">@csrf<input type="hidden" name="action" value="pause"><button class="a-btn a-btn--outline">Pause sales</button></form>
+                @elseif($event->status === 'active' && $event->stay_sales_paused_at && $legacyOpen !== [])
+                    <p class="a-hint">The old After Hours accommodation products are on sale again, so stays can only reopen through a fresh activation (Review &amp; cutover, needs the accommodation.cutover permission).</p>
                 @elseif($event->status === 'active' && $event->stay_sales_paused_at)
                     <form method="POST" action="{{ route('admin.accommodation.sales', $event) }}">@csrf<input type="hidden" name="action" value="resume"><button class="a-btn a-btn--primary" @disabled(! $readiness['ready'])>Resume sales</button></form>
                 @endif

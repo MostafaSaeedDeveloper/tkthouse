@@ -2,7 +2,7 @@
 
 @section('title', $event->name.' · Accommodation')
 @section('description', \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags(\App\Support\SafeHtml::clean($event->description)))), 160, '…'))
-@section('og_image', $event->event_banner_url ?: $event->cover_image_url)
+@section('og_image', (string) ($event->event_banner_url ?: $event->cover_image_url))
 
 @section('content')
 @php
