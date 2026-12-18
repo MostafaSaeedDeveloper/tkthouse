@@ -63,6 +63,33 @@ class UltramsgWhatsappService
         return true;
     }
 
+    /** Stay voucher summary (text only: booking references + dates). Same kill switches as ticket messages. */
+    public function sendStayVoucher(Order $order): bool
+    {
+        if (! $this->isTicketWhatsappSendingEnabled()) {
+            return false;
+        }
+        $order->loadMissing('customer');
+        $phone = $this->normalizePhone((string) ($order->customer->phone ?? ''));
+        if (! $phone) {
+            return false;
+        }
+        $rows = \App\Models\StayReservation::query()->where('order_id', $order->id)
+            ->whereIn('status', \App\Models\StayReservation::COMMITTED)->orderBy('id')->get();
+        if ($rows->isEmpty()) {
+            return false;
+        }
+        $lines = ['✅ Your stay is confirmed', 'Order Number: '.$order->order_number];
+        foreach ($rows as $r) {
+            $lines[] = '🏕️ '.$r->snap('unit_type_name').' · '.$r->snap('period_name').' · '.$r->booking_reference;
+            $lines[] = 'Check-in '.\App\Support\StayFormat::local($r->snap('local_check_in')).' · Check-out '.\App\Support\StayFormat::local($r->snap('local_check_out'));
+        }
+        $lines[] = 'Your voucher is in your account: '.route('front.account.orders.show', $order->order_number);
+        $this->sendTextMessage($phone, implode("\n", $lines));
+
+        return true;
+    }
+
     public function sendOrderTickets(Order $order): bool
     {
         if (! $this->isTicketWhatsappSendingEnabled()) {

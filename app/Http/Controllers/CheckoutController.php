@@ -54,6 +54,19 @@ class CheckoutController extends Controller
 
     public function index(Request $request, PaymentGatewayManager $gateways)
     {
+        // Accommodation listings send ?event=ID&stay=<encoded period + quantities>. Same session slot, same server rules.
+        if ($request->filled('stay')) {
+            $event = Event::query()->findOrFail((int) $request->input('event'));
+            try {
+                $selection = app(\App\Services\Accommodation\StaySelection::class)->fromEncoded($event, (string) $request->input('stay'));
+            } catch (ValidationException $e) {
+                return redirect()->route('front.events.show', $event)->with('error', $this->firstError($e, 'Your stay selection is not valid.'));
+            }
+            $this->startSelection($selection);
+
+            return redirect()->route('front.checkout');
+        }
+
         if ($request->filled('event') || $request->filled('cart')) {
             if (! $request->filled('event') || ! $request->filled('cart')) {
                 return $this->backToEvents('Please choose an event and tickets first.');
@@ -112,10 +125,15 @@ class CheckoutController extends Controller
         $savedMethod = (string) ($draft['payment_method'] ?? '');
         $savedMethod = $methods->contains('code', $savedMethod) ? $savedMethod : '';
 
+        $stay = ($selection['kind'] ?? null) === \App\Services\Accommodation\StaySelection::KIND
+            ? \App\Models\StayPeriod::query()->where('event_id', $event->id)->find((int) $selection['period_id'])
+            : null;
+
         return view('front.checkout.express', [
             'event' => $event,
-            'groups' => $this->groups($units),
-            'wizard' => $this->experience($request) === 'wizard',
+            'stayPeriod' => $stay,
+            'groups' => $stay ? [] : $this->groups($units),
+            'wizard' => ! $stay && $this->experience($request) === 'wizard', // stays need no per-person steps: one page
             'preflightEmail' => (string) session('checkout.preflight_email', ''),
             'canCompare' => ! app()->isProduction(),
             'quote' => $quote,
@@ -221,8 +239,10 @@ class CheckoutController extends Controller
             } catch (ValidationException $e) {
                 $errors = $e->errors();
             }
+            $isStay = \App\Services\Accommodation\StaySelection::isStaySelection($units);
             try {
-                $attendees = $this->validateAttendees((array) $request->input('attendees', []), $units->count(), $units->pluck('gender')->all());
+                // Stays collect the booking contact only (no admission attendee data per bed).
+                $attendees = $isStay ? [] : $this->validateAttendees((array) $request->input('attendees', []), $units->count(), $units->pluck('gender')->all());
             } catch (ValidationException $e) {
                 $errors = array_merge($errors, $e->errors());
             }
@@ -422,7 +442,13 @@ class CheckoutController extends Controller
             }
         }
 
+        $stays = \App\Models\StayReservation::query()->where('order_id', $order->id)->where('source', \App\Models\StayReservation::SOURCE_CHECKOUT)->orderBy('id')->get();
+        $stayVoucher = $state === 'paid' && $stays->whereIn('status', \App\Models\StayReservation::COMMITTED)->isNotEmpty()
+            ? ($isOwnerSignedIn ? route('front.account.orders.stay-voucher', $order->order_number) : URL::temporarySignedRoute('front.stays.voucher-download', now()->addHour(), ['orderNumber' => $order->order_number]))
+            : null;
+
         return view('front.checkout.confirmation', [
+            'stays' => $stays, 'stayVoucher' => $stayVoucher,
             'order' => $order, 'state' => $state, 'event' => $event, 'tickets' => $tickets, 'attempt' => $latest, 'step' => 3,
             'isOwnerSignedIn' => $isOwnerSignedIn,
             'downloads' => $downloads,

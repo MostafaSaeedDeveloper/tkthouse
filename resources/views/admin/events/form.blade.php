@@ -51,11 +51,33 @@
     if (empty($feeRows)) {
         $feeRows = [['fee_type' => 'percentage']];
     }
+
+    $eventType = old('event_type', $event->event_type ?? request('type', \App\Models\Event::TYPE_STANDARD));
+    // The type is fixed once anything was sold or any stay data exists (the server re-checks on save).
+    $typeLocked = isset($event) && ($event->setup_key || \Illuminate\Support\Facades\DB::table('order_items')->where('event_id', $event->id)->exists()
+        || \Illuminate\Support\Facades\DB::table('tickets')->where('event_id', $event->id)->exists() || $event->stayUnitTypes()->exists());
 @endphp
 
 <nav class="a-ev-jump" aria-label="Jump to section">
-    <a href="#ev-basic">Basics</a><a href="#ev-sale">Availability</a><a href="#ev-media">Media</a><a href="#ev-content">Content</a><a href="#ev-tickets">Tickets</a><a href="#ev-fees">Fees</a><a href="#ev-lineup">Lineup</a>
+    <a href="#ev-basic">Basics</a><a href="#ev-sale">Availability</a><a href="#ev-media">Media</a><a href="#ev-content">Content</a><a href="#ev-tickets" data-ev-only="standard">Tickets</a><a href="#ev-fees">Fees</a><a href="#ev-lineup" data-ev-only="standard">Lineup</a>
 </nav>
+
+<x-admin.form-section id="ev-type" title="Event type" description="Standard events sell admission tickets. Accommodation listings sell stays (huts, tents…) for fixed periods." :cols="1">
+    <div class="a-ev-types" role="radiogroup" aria-label="Event type" data-ev-type-picker>
+        @foreach([\App\Models\Event::TYPE_STANDARD => ['Standard event', 'Admission tickets, guest list and scanner, exactly as today.', 'fa-ticket'], \App\Models\Event::TYPE_ACCOMMODATION => ['Accommodation', 'Fixed stay periods, unit types, physical units and a rate per unit per period.', 'fa-campground']] as $value => [$label, $text, $icon])
+            <label class="a-ev-type {{ $typeLocked && $eventType !== $value ? 'is-locked' : '' }}">
+                <input type="radio" name="event_type" value="{{ $value }}" @checked($eventType === $value) @disabled($typeLocked && $eventType !== $value)>
+                <span class="a-ev-type__icon"><i class="fa {{ $icon }}"></i></span>
+                <span><b>{{ $label }}</b><small>{{ $text }}</small></span>
+            </label>
+        @endforeach
+    </div>
+    @if($typeLocked)<p class="a-hint" style="margin:6px 0 0">The type cannot change: this event already has orders, tickets or accommodation data.</p>@endif
+    @error('event_type')<div class="a-error" role="alert">{{ $message }}</div>@enderror
+    @if(isset($event) && $event->isAccommodation())
+        <x-admin.alert type="info" style="margin-top:10px">Periods, unit types, units and rates live in <a href="{{ route('admin.accommodation.setup', $event) }}">Accommodation setup</a>.</x-admin.alert>
+    @endif
+</x-admin.form-section>
 
 <x-admin.form-section id="ev-basic" title="Basic information" description="Name, schedule and where the event takes place." :cols="2">
     <x-admin.field label="Event Name" for="event_name" name="name" required class="is-full">
@@ -67,8 +89,15 @@
     <x-admin.field label="End Date" for="end_date" name="end_date" hint="Optional, for multi-day events.">
         <input type="text" name="end_date" id="end_date" class="form-control js-flatpickr" value="{{ old('end_date', isset($event) ? $event->end_date?->format('Y-m-d') : '') }}" data-date-format="Y-m-d">
     </x-admin.field>
-    <x-admin.field label="Time" for="event_time" name="event_time" required>
+    <x-admin.field label="Time" for="event_time" name="event_time" required data-ev-only="standard">
         <input type="time" name="event_time" id="event_time" class="form-control" value="{{ old('event_time', $event->event_time ?? '') }}" required>
+    </x-admin.field>
+    <x-admin.field label="Time zone" for="event_timezone" name="timezone" hint="Check-in and check-out times are entered and shown in this zone." data-ev-only="accommodation">
+        <select name="timezone" id="event_timezone" class="form-select">
+            @foreach(array_unique([old('timezone', $event->timezone ?? config('accommodation.default_timezone')), 'Africa/Cairo', 'UTC']) as $tz)
+                <option value="{{ $tz }}" @selected(old('timezone', $event->timezone ?? config('accommodation.default_timezone')) === $tz)>{{ $tz }}</option>
+            @endforeach
+        </select>
     </x-admin.field>
     <x-admin.field label="Location" for="event_location" name="location" required>
         <input name="location" id="event_location" class="form-control" value="{{ old('location', $event->location ?? '') }}" required>
@@ -82,6 +111,12 @@
     </x-admin.field>
     <x-admin.field label="Map Embed Code (Optional)" for="event_map_embed" name="map_embed" class="is-full">
         <textarea name="map_embed" id="event_map_embed" class="form-control" rows="4" placeholder='<iframe src="https://www.google.com/maps/embed?pb=..." ...></iframe>'>{{ old('map_embed', $event->map_embed ?? '') }}</textarea>
+    </x-admin.field>
+</x-admin.form-section>
+
+ <x-admin.form-section id="ev-terms" class="a-ev-block" title="Booking terms" description="Shown on the booking page and voucher, and saved with every reservation as it was when booked." :cols="1" data-ev-only="accommodation">
+    <x-admin.field label="Booking terms (optional)" for="booking_terms" name="booking_terms">
+        <textarea name="booking_terms" id="booking_terms" class="form-control" rows="4" placeholder="e.g. Check-in requires the booking contact's ID. Quiet hours after 2 AM.">{{ old('booking_terms', $event->booking_terms ?? '') }}</textarea>
     </x-admin.field>
 </x-admin.form-section>
 
@@ -168,7 +203,7 @@
 </x-admin.form-section>
 
 {{-- Ticket types: fully dynamic, add as many as needed --}}
-<div class="a-ev-block" id="ev-tickets">
+<div class="a-ev-block" id="ev-tickets" data-ev-only="standard">
     <div class="a-ev-section-head">
         <div>
             <h3>Ticket Types</h3>
@@ -241,7 +276,7 @@
     </div>
 </div>
 
-<div class="a-ev-block" id="ev-lineup">
+<div class="a-ev-block" id="ev-lineup" data-ev-only="standard">
     <div class="a-ev-section-head">
         <div>
             <h3>Lineup Artists</h3>
@@ -375,6 +410,21 @@
 </template>
 
 <script>
+    // Event type: show only the sections that apply. Hidden standard-only fields are ignored by the server for accommodation listings.
+    (function () {
+        const picker = document.querySelector('[data-ev-type-picker]');
+        if (!picker) return;
+        const apply = () => {
+            const type = (picker.querySelector('input[name="event_type"]:checked') || {}).value || 'standard';
+            document.querySelectorAll('[data-ev-only]').forEach((el) => { el.hidden = el.dataset.evOnly !== type; });
+            const time = document.getElementById('event_time');
+            if (time) time.required = type === 'standard';
+            picker.querySelectorAll('.a-ev-type').forEach((l) => l.classList.toggle('is-on', l.querySelector('input').checked));
+        };
+        picker.addEventListener('change', apply);
+        apply();
+    })();
+
     (() => {
         const addRow = (containerId, templateId, prefix) => {
             const container = document.getElementById(containerId);

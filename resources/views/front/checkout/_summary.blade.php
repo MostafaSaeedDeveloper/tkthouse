@@ -1,8 +1,9 @@
 {{-- Order summary. $quote is computed on the server (CheckoutPricing). --}}
 @php
     $thumb = $event->cover_image_url ?: $event->event_banner_url;
-    $time = $event->event_time ? \Carbon\Carbon::parse($event->event_time)->format('g:i A') : null;
+    $time = $event->event_time && ! $event->isAccommodation() ? \Carbon\Carbon::parse($event->event_time)->format('g:i A') : null;
     $money = fn ($n) => number_format((float) $n, 2).' EGP';
+    $stayPeriod = $stayPeriod ?? null;
 @endphp
 <div class="tkt-card tkt-ordersum" id="orderSummaryCard">
     <div class="tkt-ordersum__event">
@@ -12,7 +13,7 @@
         <div style="min-width:0">
             <div class="tkt-ordersum__event-name">{{ $event->name }}</div>
             <div class="tkt-ordersum__event-meta">
-                {{ $event->formatted_date_range }}@if($time) · {{ $time }}@endif
+                @if($stayPeriod){{ $stayPeriod->name }} · {{ $stayPeriod->dateRangeLabel() }}<br>Check-in {{ $stayPeriod->localStart()?->format('j M Y, g:i A') }} · Check-out {{ $stayPeriod->localEnd()?->format('j M Y, g:i A') }}@else{{ $event->formatted_date_range }}@if($time) · {{ $time }}@endif @endif
                 @if($event->location)<br>{{ $event->location }}@endif
             </div>
         </div>
@@ -25,7 +26,7 @@
                 <span>{{ $money($line['total']) }}</span>
             </div>
         @endforeach
-        <div class="tkt-ordersum__row tkt-ordersum__row--muted"><span>Attendees</span><span>{{ $quote->people }}</span></div>
+        <div class="tkt-ordersum__row tkt-ordersum__row--muted"><span>{{ $stayPeriod ? 'Units' : 'Attendees' }}</span><span>{{ $quote->people }}</span></div>
     </div>
 
     <hr class="tkt-ordersum__rule">

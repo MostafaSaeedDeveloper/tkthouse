@@ -1,0 +1,48 @@
+/* Accommodation admin (event type picker, setup, bookings, cutover review). Uses the Admin V2 tokens only. */
+[data-ev-only][hidden] { display: none !important; }
+.a-ev-types { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.a-ev-type { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--a-line-strong); border-radius: var(--a-radius-sm); background: var(--a-surface); cursor: pointer; margin: 0; }
+.a-ev-type input { position: absolute; opacity: 0; pointer-events: none; }
+.a-ev-type:focus-within { box-shadow: var(--a-focus); }
+.a-ev-type.is-on { border-color: var(--a-ink); background: var(--a-yellow-soft); box-shadow: inset 0 0 0 1px var(--a-ink); }
+.a-ev-type.is-locked { opacity: .45; cursor: not-allowed; }
+.a-ev-type__icon { flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--a-surface-2); border: 1px solid var(--a-line); display: grid; place-items: center; }
+.a-ev-type.is-on .a-ev-type__icon { background: var(--a-yellow); border-color: var(--a-yellow); }
+.a-ev-type b { display: block; }
+.a-ev-type small { display: block; color: var(--a-muted); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+
+.a-stay-grid { display: grid; gap: 16px; }
+@media (min-width: 1100px) { .a-stay-grid--2 { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); align-items: start; } }
+.a-stay-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 16px; }
+.a-stay-check { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.a-stay-check li { display: flex; gap: 8px; align-items: flex-start; }
+.a-stay-check .fa-circle-xmark { color: var(--a-danger); margin-top: 3px; }
+.a-stay-check .fa-triangle-exclamation { color: var(--a-warning); margin-top: 3px; }
+.a-stay-check .fa-circle-check { color: var(--a-success); margin-top: 3px; }
+.a-stay-table input.form-control, .a-stay-table select.form-select { min-width: 110px; }
+.a-stay-table td { vertical-align: top; }
+.a-stay-table .a-stay-narrow { width: 90px; min-width: 80px; }
+.a-stay-matrix th, .a-stay-matrix td { white-space: nowrap; }
+.a-stay-matrix .a-stay-cell { display: grid; gap: 4px; min-width: 150px; }
+.a-stay-cell small { color: var(--a-muted); font-size: 12px; }
+.a-stay-cell .is-suggested { border-style: dashed; border-color: var(--a-warning); background: var(--a-warning-soft); }
+.a-stay-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.a-stay-inline .a-field { margin: 0; }
+.a-stay-units { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.a-stay-unit { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--a-line-strong); background: var(--a-surface-2); }
+.a-stay-unit.is-off { opacity: .5; text-decoration: line-through; }
+.a-stay-unit.is-busy { background: var(--a-yellow-soft); border-color: var(--a-yellow); }
+.a-stay-preview { display: grid; gap: 8px; }
+.a-stay-preview__card { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--a-line); border-radius: var(--a-radius-xs); background: var(--a-surface-2); font-size: 14px; }
+.a-stay-preview__card.is-off { opacity: .55; }
+.a-stay-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 14px; }
+.a-stay-timeline li { padding-left: 14px; border-left: 3px solid var(--a-line-strong); }
+.a-stay-timeline small { color: var(--a-muted); display: block; }
+.a-stay-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.a-stay-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 14px; }
+.a-stay-dl dt { color: var(--a-muted); font-weight: 600; }
+.a-stay-dl dd { margin: 0; overflow-wrap: anywhere; }
+.a-stay-voucher-qr { width: 180px; height: 180px; border: 1px solid var(--a-line); border-radius: var(--a-radius-xs); background: #fff; }
+.a-stay-table input[type=date], .a-stay-table input.js-flatpickr { min-width: 150px; }
+.a-stay-table input[type=time] { min-width: 120px; }
+.a-stay-table input[name$="[name]"] { min-width: 160px; }

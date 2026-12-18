@@ -467,6 +467,9 @@ class PaymentService
 
         if ($strict) {
             foreach ($order->items as $item) {
+                if ($item->isStay()) {
+                    continue; // stays are checked against physical units at confirmation (re-acquired under lock, or flagged for review)
+                }
                 $event = $events->get($item->event_id);
                 $prefix = $event ? $event->name.' - ' : '';
                 $ticketName = trim(str_starts_with((string) $item->ticket_name, $prefix) ? substr((string) $item->ticket_name, strlen($prefix)) : (string) $item->ticket_name);

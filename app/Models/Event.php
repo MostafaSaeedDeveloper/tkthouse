@@ -28,7 +28,13 @@ class Event extends Model
         'venue_map',
         'status',
         'requires_booking_approval',
+        'timezone',
+        'booking_terms',
     ];
+
+    /** event_type, source_event_id, setup_key and stay_sales_paused_at are set only by guarded services (never mass-assigned). */
+    public const TYPE_STANDARD = 'standard';
+    public const TYPE_ACCOMMODATION = 'accommodation';
 
     /** archived_at / archived_by / status_before_archive are set only by EventLifecycle (never mass-assigned from a form). */
 
@@ -39,6 +45,7 @@ class Event extends Model
             'end_date' => 'date',
             'requires_booking_approval' => 'boolean',
             'archived_at' => 'datetime',
+            'stay_sales_paused_at' => 'datetime',
         ];
     }
 
@@ -55,6 +62,69 @@ class Event extends Model
             'inactive' => ' (Inactive)',
             default => '',
         };
+    }
+
+    /** Rows created before the column existed read as standard too (default + null-safe). */
+    public function isAccommodation(): bool
+    {
+        return ($this->event_type ?? self::TYPE_STANDARD) === self::TYPE_ACCOMMODATION;
+    }
+
+    public function scopeStandard($query)
+    {
+        return $query->where(fn ($q) => $q->where('event_type', self::TYPE_STANDARD)->orWhereNull('event_type'));
+    }
+
+    public function scopeAccommodation($query)
+    {
+        return $query->where('event_type', self::TYPE_ACCOMMODATION);
+    }
+
+    public function sourceEvent()
+    {
+        return $this->belongsTo(self::class, 'source_event_id');
+    }
+
+    /** Accommodation listings linked to this (standard) event. */
+    public function linkedStays()
+    {
+        return $this->hasMany(self::class, 'source_event_id')->where('event_type', self::TYPE_ACCOMMODATION);
+    }
+
+    public function stayUnitTypes()
+    {
+        return $this->hasMany(StayUnitType::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function stayUnits()
+    {
+        return $this->hasMany(StayUnit::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function stayPeriods()
+    {
+        return $this->hasMany(StayPeriod::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function stayRates()
+    {
+        return $this->hasMany(StayRate::class);
+    }
+
+    public function stayReservations()
+    {
+        return $this->hasMany(StayReservation::class);
+    }
+
+    public function stayTimezone(): string
+    {
+        return $this->timezone ?: 'Africa/Cairo';
+    }
+
+    /** Public, on sale and not paused: new stay checkouts are accepted. */
+    public function staySalesOpen(): bool
+    {
+        return $this->isAccommodation() && $this->status === 'active' && $this->stay_sales_paused_at === null;
     }
 
     public function hasEnded(): bool

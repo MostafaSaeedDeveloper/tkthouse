@@ -70,6 +70,21 @@
             </div>
         </section>
 
+        @php
+            $stays = \App\Models\StayReservation::query()->where('order_id', $order->id)->where('source', \App\Models\StayReservation::SOURCE_CHECKOUT)->orderBy('id')->get();
+            $stayOnly = $stays->isNotEmpty() && $order->items->every(fn ($i) => $i->isStay());
+        @endphp
+        @if($stays->isNotEmpty())
+            <section class="tkt-card tkt-pcard" id="order-stays">
+                <h2 class="tkt-pcard__h">Accommodation <span class="tkt-text-muted" style="font-weight:600">({{ $stays->count() }} {{ \Illuminate\Support\Str::plural('unit', $stays->count()) }})</span></h2>
+                @include('front.stays._list', [
+                    'stays' => $stays,
+                    'voucherUrl' => $order->status === 'paid' && $stays->whereIn('status', \App\Models\StayReservation::COMMITTED)->isNotEmpty() ? route('front.account.orders.stay-voucher', $order->order_number) : null,
+                ])
+            </section>
+        @endif
+
+        @unless($stayOnly)
         {{-- Tickets --}}
         <section class="tkt-card tkt-pcard" id="order-tickets">
             <h2 class="tkt-pcard__h">Tickets &amp; attendees <span class="tkt-text-muted" style="font-weight:600">({{ $count }})</span></h2>
@@ -106,6 +121,7 @@
                 @if($order->status !== 'paid')<p class="tkt-text-muted tkt-text-sm" style="margin-top:10px">Tickets are issued once the payment is confirmed.</p>@endif
             @endif
         </section>
+        @endunless
     </div>
 
     <aside class="tkt-portal__side">

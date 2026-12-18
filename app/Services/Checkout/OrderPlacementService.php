@@ -43,7 +43,9 @@ class OrderPlacementService
             $fresh = $this->selection->revalidate($event, $units, lockTickets: true);
             $freshUnits = collect($fresh['units']);
 
-            if ($freshUnits->count() !== count($attendees)) {
+            $isStay = ($fresh['kind'] ?? null) === \App\Services\Accommodation\StaySelection::KIND;
+
+            if (! $isStay && $freshUnits->count() !== count($attendees)) {
                 throw ValidationException::withMessages(['attendees' => 'Please fill attendee data for all selected tickets.']);
             }
 
@@ -68,6 +70,13 @@ class OrderPlacementService
                 $routing->finalize($decision, $order); // binds the reservation, assigns the agent, advances the FINAL pointer
             } else {
                 app(\App\Orders\OrderAssignmentService::class)->assignOnCreate($order); // never throws; unassigned on any problem
+            }
+
+            if ($isStay) {
+                // Booking contact only: no admission attendee data per bed. One order item per physical unit (the existing
+                // "one item per expanded unit" convention), each explicitly on the stay path, then all units held or none.
+                $this->placeStay($order, $event, $fresh, $freshUnits, $buyer);
+                $freshUnits = collect();
             }
 
             foreach ($freshUnits->values() as $index => $unit) {
@@ -103,6 +112,36 @@ class OrderPlacementService
 
             return $order;
         });
+    }
+
+    private function placeStay(Order $order, Event $event, array $fresh, Collection $units, array $buyer): void
+    {
+        $period = \App\Models\StayPeriod::query()->where('event_id', $event->id)->findOrFail((int) $fresh['period_id']);
+        $types = \App\Models\StayUnitType::query()->where('event_id', $event->id)->whereIn('id', $units->pluck('stay_unit_type_id'))->get()->keyBy('id');
+        $rates = \App\Models\StayRate::query()->where('event_id', $event->id)->where('stay_period_id', $period->id)->get()->keyBy('stay_unit_type_id');
+        $name = trim($buyer['first_name'].' '.($buyer['last_name'] === '-' ? '' : $buyer['last_name']));
+
+        $lines = [];
+        foreach ($units->values() as $unit) {
+            $type = $types->get((int) $unit['stay_unit_type_id']);
+            $item = $order->items()->create([
+                'item_type' => \App\Models\OrderItem::TYPE_STAY,
+                'event_id' => $event->id,
+                'event_ticket_id' => null,
+                'ticket_id' => null,
+                'ticket_name' => self::snapshotName($event->name, (string) $unit['ticket_name']),
+                'ticket_price' => $unit['ticket_price'],
+                'quantity' => 1,
+                'line_total' => (float) $unit['ticket_price'],
+                'holder_name' => $name,
+                'holder_email' => $buyer['email'],
+                'holder_phone' => $buyer['phone'] ?? null,
+            ]);
+            $lines[] = ['item' => $item, 'unit_index' => 1, 'type' => $type, 'rate' => $rates->get($type->id), 'price' => (float) $unit['ticket_price']];
+        }
+
+        $inventory = app(\App\Services\Accommodation\StayInventory::class);
+        $inventory->holdForOrder($order, $event, $period, $lines, $inventory->holdExpiryFor($order));
     }
 
     private function createOrder(User $user, Customer $customer, Quote $quote, bool $requiresApproval, ?string $methodCode, ?string $promoCode, ?int $affiliateUserId, ?int $accountId = null, ?string $origin = null): Order

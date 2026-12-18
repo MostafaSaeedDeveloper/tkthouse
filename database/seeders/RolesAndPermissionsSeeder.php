@@ -122,6 +122,12 @@ class RolesAndPermissionsSeeder extends Seeder
             'payments.accounts.manage',
             'payments.webhooks.view',
             'payments.transactions.import',
+
+            // Accommodation (stay listings, reservations, handover). Never related to the admission scanner.
+            'accommodation.view',
+            'accommodation.manage',
+            'accommodation.operate',
+            'accommodation.cutover',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -163,6 +169,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'update_status',
             'attendees.view',
             'attendees.export',
+            'accommodation.view',
+            'accommodation.manage',
+            'accommodation.operate',
         ]);
 
         $ticketManagerRole->syncPermissions([
@@ -198,6 +207,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'reports.view',
             'attendees.view',
             'activity-logs.view',
+            'accommodation.view',
         ]);
 
         $scannerRole->syncPermissions([

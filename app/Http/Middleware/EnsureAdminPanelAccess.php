@@ -34,6 +34,10 @@ class EnsureAdminPanelAccess
         'permissions.update',
         'permissions.delete',
         'events.view',
+        'accommodation.view', // stay staff (front desk) reach the dashboard with these alone
+        'accommodation.manage',
+        'accommodation.operate',
+        'accommodation.cutover',
         'events.create',
         'events.update',
         'events.delete',

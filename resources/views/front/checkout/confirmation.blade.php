@@ -5,13 +5,13 @@
 @php
     $money = fn ($n) => number_format((float) $n, 2).' EGP';
     $payUrl = $order->payment_link_token ? route('front.orders.payment', ['order' => $order, 'token' => $order->payment_link_token]) : null;
-    $time = $event?->event_time ? \Carbon\Carbon::parse($event->event_time)->format('g:i A') : null;
+    $time = $event?->event_time && ! $event?->isAccommodation() ? \Carbon\Carbon::parse($event->event_time)->format('g:i A') : null;
     $iconCheck = '<path d="M20 6 9 17l-5-5"/>';
 @endphp
 
 @section('content')
 <div class="tkt-container tkt-checkout">
-    <x-tkt.stepper :current="3" />
+    <x-tkt.stepper :current="3" :first="$event?->isAccommodation() ? 'Stay' : 'Tickets'" />
 
     <div class="tkt-result">
         <section class="tkt-card tkt-result__card" aria-live="polite" @if($state === 'pending') data-autorefresh="12000" data-poll-url="{{ route('front.checkout.confirmation.status', $order->order_number) }}" @endif>
@@ -19,7 +19,11 @@
                 @case('paid')
                     <div class="tkt-result__icon tkt-result__icon--success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $iconCheck !!}</svg></div>
                     <h1 class="tkt-result__title">You're in!</h1>
-                    <p class="tkt-result__text">Your payment was confirmed. Your tickets have been sent to {{ $order->customer?->email ?: 'your email' }}.</p>
+                    @if(($stays ?? collect())->isNotEmpty())
+                        <p class="tkt-result__text">Your payment was confirmed. Your stay voucher is on its way to {{ $order->customer?->email ?: 'your email' }}.</p>
+                    @else
+                        <p class="tkt-result__text">Your payment was confirmed. Your tickets have been sent to {{ $order->customer?->email ?: 'your email' }}.</p>
+                    @endif
                     @break
                 @case('pending')
                     <div class="tkt-result__icon tkt-result__icon--pending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
@@ -60,7 +64,9 @@
                 </div>
             @endif
 
-            @if($state === 'paid')
+            @if(($stays ?? collect())->isNotEmpty())
+                @include('front.stays._list', ['stays' => $stays, 'voucherUrl' => $stayVoucher ?? null])
+            @elseif($state === 'paid')
                 <div class="tkt-ticketlist">
                     @forelse($tickets as $ticket)
                         <div class="tkt-tkt">
@@ -111,7 +117,7 @@
             <div class="tkt-result__actions">
                 @if($state === 'paid')
                     @if($isOwnerSignedIn)
-                        <a class="tkt-btn tkt-btn--primary tkt-btn--lg" href="{{ route('front.account.tickets') }}">View my tickets</a>
+                        <a class="tkt-btn tkt-btn--primary tkt-btn--lg" href="{{ isset($stays) && $stays->isNotEmpty() && ! ($order->items->contains(fn ($i) => $i->isAdmission())) ? route('front.account.orders.show', $order->order_number) : route('front.account.tickets') }}">{{ isset($stays) && $stays->isNotEmpty() && ! $order->items->contains(fn ($i) => $i->isAdmission()) ? 'View my booking' : 'View my tickets' }}</a>
                     @endif
                     <a class="tkt-btn {{ $isOwnerSignedIn ? 'tkt-btn--outline' : 'tkt-btn--primary' }} tkt-btn--lg" href="{{ route('front.events') }}">Back to events</a>
                     @if($canSetPassword)

@@ -52,7 +52,12 @@ class TicketIssuanceService
         }
 
         $order->loadMissing('items', 'customer');
-        $expected = (int) $order->items->sum('quantity');
+        // Only genuine admission lines expect admission tickets; stay lines are fulfilled by reservations + a voucher.
+        $admission = $order->items->filter(fn ($item) => $item->isAdmission());
+        if ($admission->isEmpty() && $order->items->isNotEmpty()) {
+            return $this->stayComplete($order);
+        }
+        $expected = (int) $admission->sum('quantity');
         $issued = $order->issuedTickets()->count();
 
         if ($issued < $expected) {
@@ -87,8 +92,9 @@ class TicketIssuanceService
         }
 
         // All-or-nothing: a failure half way leaves no partial set of tickets (and a retry builds the full set).
+        // Stay lines never mint admission tickets: they are routed to the stay fulfilment below.
         DB::transaction(function () use ($order) {
-        foreach ($order->items as $item) {
+        foreach ($order->items->filter(fn ($item) => $item->isAdmission()) as $item) {
             for ($seatIndex = 1; $seatIndex <= (int) $item->quantity; $seatIndex++) {
                 $issuedTicket = IssuedTicket::firstOrCreate(
                     [
@@ -130,11 +136,93 @@ class TicketIssuanceService
         }
         });
 
+        // Stay reservations of this order (new stay lines, or reviewed legacy holds) are confirmed exactly once, under the unit lock.
+        if (\App\Models\StayReservation::query()->where('order_id', $order->id)->exists()) {
+            app(\App\Services\Accommodation\StayInventory::class)->confirmForPaidOrder($order);
+        }
+
         if (! $order->tickets_generated_at) {
             $order->forceFill(['tickets_generated_at' => now()])->saveQuietly();
         }
 
         $this->deliver($order);
+    }
+
+    /** A stay-only order is complete when no reservation is still waiting and the voucher went out (or is held back for review). */
+    private function stayComplete(Order $order): bool
+    {
+        $rows = \App\Models\StayReservation::query()->where('order_id', $order->id)->get(['status', 'source']);
+        if ($rows->contains(fn ($r) => in_array($r->status, [\App\Models\StayReservation::HELD, \App\Models\StayReservation::EXPIRED, \App\Models\StayReservation::RELEASED], true))) {
+            return false;
+        }
+        // A paid conflict is a staff decision, not something a retry can fix: it never loops (the staff action re-delivers).
+        if ($rows->contains('status', \App\Models\StayReservation::CONFLICT) || ! filled($order->customer?->email)) {
+            return true;
+        }
+        if ($rows->where('source', \App\Models\StayReservation::SOURCE_CHECKOUT)->isEmpty()) {
+            return true;
+        }
+
+        return Activity::query()->where('subject_type', Order::class)->where('subject_id', $order->id)
+            ->where('log_name', 'order_delivery')->where('description', 'Delivery sent: stay_voucher')->exists();
+    }
+
+    /** Public so a staff resolution (unit assigned to a paid conflict) can deliver under the same per-order lock / dedupe. */
+    public function deliverStayVouchersLocked(Order $order): void
+    {
+        $lock = Cache::lock('issue-tickets:'.$order->id, 120);
+        try {
+            $lock->block(20);
+        } catch (LockTimeoutException) {
+            return; // the retry command finishes it
+        }
+        try {
+            $order->load(['items', 'customer']);
+            if ($order->status === 'paid') {
+                $this->deliverStayVouchers($order);
+            }
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * New stay bookings get ONE stay voucher message (never the concert ticket e-mail). It goes out only when every new stay
+     * of the order is confirmed: a held-back conflict waits for staff. Imported legacy stays never trigger a new message.
+     */
+    private function deliverStayVouchers(Order $order): void
+    {
+        $rows = \App\Models\StayReservation::query()->where('order_id', $order->id)->where('source', \App\Models\StayReservation::SOURCE_CHECKOUT)->get();
+        if ($rows->isEmpty() || $rows->contains(fn ($r) => ! in_array($r->status, \App\Models\StayReservation::COMMITTED, true) && $r->status !== \App\Models\StayReservation::CANCELLED)) {
+            return;
+        }
+        if ($rows->whereIn('status', \App\Models\StayReservation::COMMITTED)->isEmpty()) {
+            return;
+        }
+
+        if (filled($order->customer?->email)) {
+            $this->deliverOnce($order, 'stay_voucher', function () use ($order, $rows) {
+                $ok = $this->sendMailWithRetry(
+                    fn () => Mail::to($order->customer->email)->send(new \App\Mail\StayVoucherMail($order)),
+                    ['order_id' => $order->id, 'recipient' => $order->customer->email, 'mail_type' => 'stay_voucher']
+                );
+                if ($ok) {
+                    \App\Models\StayReservation::query()->whereIn('id', $rows->pluck('id'))->whereNull('voucher_sent_at')->update(['voucher_sent_at' => now()]);
+                }
+
+                return $ok;
+            });
+        }
+
+        $this->deliverOnce($order, 'stay_whatsapp', function () use ($order) {
+            try {
+                return (bool) app(UltramsgWhatsappService::class)->sendStayVoucher($order);
+            } catch (Throwable $e) {
+                Log::error('Stay voucher WhatsApp failed.', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+
+                return false;
+            }
+        });
     }
 
     /**
@@ -145,6 +233,15 @@ class TicketIssuanceService
      */
     private function deliver(Order $order): void
     {
+        $hasStay = $order->items->contains(fn ($item) => $item->isStay());
+        if ($hasStay) {
+            $this->deliverStayVouchers($order);
+        }
+        // A stay-only order never receives the concert ticket e-mail / ticket WhatsApp. Everything else is unchanged.
+        if ($hasStay && ! $order->items->contains(fn ($item) => $item->isAdmission())) {
+            return;
+        }
+
         $order->load('issuedTickets');
 
         $pending = $order->issuedTickets->whereNull('sent_at');

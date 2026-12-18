@@ -35,7 +35,7 @@ class PagesController extends Controller
                 });
         };
 
-        $upcomingEvents = Event::query()
+        $upcomingEvents = Event::query()->standard()
             ->where('status', 'active')
             ->tap($applyHomeSearch)
             ->orderBy('event_date')
@@ -43,14 +43,14 @@ class PagesController extends Controller
             ->take(6)
             ->get();
 
-        $featuredEvents = Event::query()
+        $featuredEvents = Event::query()->standard()
             ->where('status', 'active')
             ->orderBy('event_date')
             ->orderBy('event_time')
             ->take(3)
             ->get();
 
-        $previousEvents = Event::query()
+        $previousEvents = Event::query()->standard()
             ->where('status', Event::ENDED)
             ->tap($applyHomeSearch)
             ->orderByDesc('event_date')
@@ -58,7 +58,7 @@ class PagesController extends Controller
             ->take(6)
             ->get();
 
-        $locations = Event::query()
+        $locations = Event::query()->standard()
             ->whereIn('status', ['active', 'sold_out'])
             ->whereNotNull('location')
             ->where('location', '!=', '')
@@ -117,7 +117,7 @@ class PagesController extends Controller
             );
         };
 
-        $events = Event::query()
+        $events = Event::query()->standard()
             ->where('status', 'active')
             ->when($when !== 'previous', $applySearch)
             ->when($when === 'previous', fn ($query) => $query->whereRaw('1 = 0'))
@@ -126,7 +126,7 @@ class PagesController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $previousEvents = Event::query()
+        $previousEvents = Event::query()->standard()
             ->where('status', Event::ENDED)
             ->when($when !== 'upcoming', $applySearch)
             ->when($when === 'upcoming', fn ($query) => $query->whereRaw('1 = 0'))
@@ -141,6 +141,9 @@ class PagesController extends Controller
     public function eventShow(Event $event)
     {
         abort_if($event->isArchived(), 404); // archived events are not public
+        if ($event->isAccommodation()) {
+            return $this->stayShow($event);
+        }
         $event->load([
             'tickets' => fn ($query) => $query->whereIn('status', ['active', 'sold_out'])->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")->orderBy('price'),
             'images',
@@ -148,7 +151,39 @@ class PagesController extends Controller
             'fees',
         ]);
 
-        return view('front.events.show', compact('event'));
+        // "Book accommodation" appears only while a linked accommodation listing is actually bookable.
+        $stayLink = $event->linkedStays()->get()->first(fn (Event $l) => $l->staySalesOpen() && $l->stayPeriods()->get()->contains(fn ($p) => $p->isOpenForSale()));
+
+        return view('front.events.show', compact('event', 'stayLink'));
+    }
+
+    /** Accommodation listing: choose one published stay period, then units. Prices and stock shown here are re-checked at checkout. */
+    private function stayShow(Event $event)
+    {
+        $event->load(['sourceEvent', 'fees']);
+        $open = $event->staySalesOpen();
+        $periods = $event->stayPeriods()->get()->filter(fn ($p) => $p->isOpenForSale())->values();
+        $types = $event->stayUnitTypes()->where('status', 'on_sale')->get();
+        $rates = $event->stayRates()->get();
+        $inventory = app(\App\Services\Accommodation\StayInventory::class);
+
+        $cells = [];
+        foreach ($periods as $p) {
+            $free = $inventory->availability($event, $p);
+            foreach ($types as $t) {
+                $rate = $rates->first(fn ($r) => (int) $r->stay_period_id === $p->id && (int) $r->stay_unit_type_id === $t->id);
+                if ($rate && $rate->isSellable()) {
+                    $cells[$p->id][$t->id] = ['price' => (float) $rate->amount, 'free' => (int) ($free[$t->id] ?? 0)];
+                }
+            }
+        }
+        // Only periods with at least one bookable type are offered; a type is shown if any offered period sells it.
+        $periods = $periods->filter(fn ($p) => ! empty($cells[$p->id]))->values();
+        $types = $types->filter(fn ($t) => $periods->contains(fn ($p) => isset($cells[$p->id][$t->id])))->values();
+        $selected = $periods->firstWhere('id', (int) request('period'))
+            ?? $periods->first(fn ($p) => collect($cells[$p->id])->contains(fn ($c) => $c['free'] > 0)) ?? $periods->first();
+
+        return view('front.stays.show', compact('event', 'open', 'periods', 'types', 'cells', 'selected'));
     }
 
     public function contact()
