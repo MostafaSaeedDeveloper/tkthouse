@@ -33,6 +33,9 @@
         @yield('meta')
     @endif
 
+    {{-- Pages that carry ticket links or ticket numbers in their URL set @section('no_tracking'): their address must not
+         reach analytics or advertising tags. --}}
+    @unless(View::hasSection('no_tracking'))
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-2321WHVMSX"></script>
     <script>
@@ -54,6 +57,7 @@
         fbq('init', '1320872626597581');
         fbq('track', 'PageView');
     </script>
+    @endunless
 
     @include('partials.favicon')
     <link rel="preconnect" href="https://fonts.googleapis.com">

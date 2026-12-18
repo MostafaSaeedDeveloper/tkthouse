@@ -445,10 +445,9 @@ class RefundEndToEndJourneyTest extends TestCase
         $this->actingAs($customer)->get(route('front.tickets.download', $issued($t[1])))->assertOk();
         $this->actingAs($customer)->get(route('front.tickets.download', $issued($t[0])))->assertStatus(410);
         $this->assertTrue(\App\Models\IssuedTicket::ownedByCustomer($customer)->whereKey($issued($t[2])->id)->exists());
-        $signed = \Illuminate\Support\Facades\URL::temporarySignedRoute('front.tickets.public-download', now()->addDay(), ['ticketNumber' => $t[0]->ticket_number]);
-        $this->get($signed)->assertStatus(410);
-        $ok = \Illuminate\Support\Facades\URL::temporarySignedRoute('front.tickets.public-download', now()->addDay(), ['ticketNumber' => $t[1]->ticket_number]);
-        $this->get($ok)->assertOk();
+        $access = app(\App\Services\Tickets\TicketAccess::class); // guest download grants (S2)
+        $this->get($access->url($t[0]->fresh(), 'checkout'))->assertStatus(410);
+        $this->get($access->url($t[1]->fresh(), 'checkout'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_the_refund_button_sits_in_the_order_header_and_the_merchant_account_card_is_gone(): void

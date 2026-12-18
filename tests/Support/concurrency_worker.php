@@ -94,6 +94,9 @@ try {
     } elseif ($mode === 'issue') {             // what every payment callback / reconcile / admin save runs: order id
         app(\App\Services\TicketIssuanceService::class)->issueIfPaid(Order::withTrashed()->findOrFail((int) $a));
         echo 'OK:issued';
+    } elseif ($mode === 'checkin') {           // many scanners race to admit ONE ticket: ticket id, staff user id
+        $r = app(\App\Services\Tickets\TicketCheckIn::class)->admit(\App\Models\Ticket::findOrFail((int) $a), \App\Models\User::findOrFail((int) $b), ['ip' => '127.0.0.1', 'user_agent' => 'worker']);
+        echo 'OK:'.$r['result'];
     } elseif ($mode === 'tx') {                // many workers race to bind the same gateway transaction id
         PaymentAttempt::create(['order_id' => (int) $a, 'provider' => 'paymob', 'method_code' => 'paymob_card', 'amount' => 100, 'currency' => 'EGP', 'status' => 'paid', 'transaction_id' => $b]);
         echo 'OK';
