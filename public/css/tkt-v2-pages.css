@@ -526,3 +526,5 @@ body.tkt-has-bottombar { padding-bottom: 84px; }
     .tkt-seg__btn, .tkt-staycard, .tkt-staycard__check, .tkt-accunit { transition: none; }
     .tkt-staycard:hover { transform: none; }
 }
+.tkt-ordersum__stay { margin-top: 3px; line-height: 1.45; }
+.tkt-ordersum__stay .tkt-acc-tag { font-size: 10px !important; font-weight: 800; padding: 1px 6px; margin-right: 4px; line-height: 1.5; }
