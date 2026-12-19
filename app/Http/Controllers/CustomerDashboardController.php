@@ -189,6 +189,33 @@ class CustomerDashboardController extends Controller
         ]);
     }
 
+    /** Stay voucher PDF of the customer's own paid order (same ownership rule as the order page). */
+    public function stayVoucher(Request $request, string $orderNumber, \App\Services\Accommodation\StayVoucher $voucher)
+    {
+        $order = Order::query()->ownedByCustomer($request->user())->where('order_number', $orderNumber)->with('customer')->firstOrFail();
+
+        return self::voucherResponse($order, $voucher);
+    }
+
+    /** Short-lived signed link for the browser that placed a guest order (no account session yet). */
+    public function publicStayVoucher(Request $request, string $orderNumber, \App\Services\Accommodation\StayVoucher $voucher)
+    {
+        $order = Order::query()->where('order_number', $orderNumber)->with('customer')->firstOrFail();
+
+        return self::voucherResponse($order, $voucher);
+    }
+
+    private static function voucherResponse(Order $order, \App\Services\Accommodation\StayVoucher $voucher)
+    {
+        abort_unless($order->status === 'paid' && $voucher->reservations($order)->where('source', \App\Models\StayReservation::SOURCE_CHECKOUT)->isNotEmpty(), 404);
+
+        return response($voucher->pdf($order), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="stay-voucher-'.$order->order_number.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     /* ------------------------------------------------------------ tickets */
 
     public function tickets(Request $request)

@@ -44,25 +44,39 @@ class EventController extends Controller
     public function store(Request $request)
     {
         $validated = $this->normalizeEventPayload($this->validateEvent($request));
+        $type = $validated['event_type'] ?? Event::TYPE_STANDARD;
+        unset($validated['event_type']);
+        if ($type === Event::TYPE_ACCOMMODATION && in_array($validated['status'], ['active', 'sold_out'], true)) {
+            throw ValidationException::withMessages(['status' => 'Save a new accommodation listing as Draft first: set up periods, unit types, units and rates, then open sales from Accommodation setup.']);
+        }
 
-        DB::transaction(function () use ($request, $validated) {
+        $created = null;
+        DB::transaction(function () use ($request, $validated, $type, &$created) {
             $coverImage = $request->file('cover_image') ? $this->storePublicImage($request->file('cover_image'), 'uploads/events') : null;
             $eventBanner = $request->file('event_banner') ? $this->storePublicImage($request->file('event_banner'), 'uploads/events/banners') : null;
             $venueMap = $request->file('venue_map') ? $this->storePublicImage($request->file('venue_map'), 'uploads/events/maps') : null;
-            $event = Event::create(array_merge($validated, [
+            $event = new Event(array_merge($validated, [
                 'cover_image' => $coverImage,
                 'event_banner' => $eventBanner,
                 'venue_map' => $venueMap,
             ]));
+            $event->forceFill(['event_type' => $type])->save();
+            $created = $event;
 
-            $newTickets = array_map(fn ($t) => array_diff_key($t, ['id' => 1]), array_values($validated['tickets'] ?? []));
-            app(EventTicketSync::class)->sync($event, $newTickets);
+            if ($type === Event::TYPE_STANDARD) { // accommodation listings sell units, never admission tickets
+                $newTickets = array_map(fn ($t) => array_diff_key($t, ['id' => 1]), array_values($validated['tickets'] ?? []));
+                app(EventTicketSync::class)->sync($event, $newTickets);
+            }
             $this->syncFees($event, $validated['fees'] ?? []);
             $this->syncImages($event, $request);
             $this->syncLineups($event, $validated['lineups'] ?? [], $request);
 
             activity('events')->performedOn($event)->causedBy(auth()->user())->log('Event created');
         });
+
+        if ($type === Event::TYPE_ACCOMMODATION && $created && auth()->user()?->can('accommodation.manage')) {
+            return redirect()->route('admin.accommodation.setup', $created)->with('success', 'Accommodation listing created as a draft. Next: stay periods, unit types, units and rates.');
+        }
 
         return redirect()->route('admin.events.index')->with('success', 'Event created successfully.');
     }
@@ -88,9 +102,12 @@ class EventController extends Controller
             $request->merge(['status' => Event::ARCHIVED]); // the status of an archived event only changes through Restore
         }
         $validated = $this->normalizeEventPayload($this->validateEvent($request, $event));
+        $type = $validated['event_type'] ?? $event->event_type ?? Event::TYPE_STANDARD;
+        unset($validated['event_type']);
+        $this->guardTypeAndStatus($event, $type, $validated['status']);
 
         $ticketResult = null;
-        DB::transaction(function () use ($request, $validated, $event, &$ticketResult) {
+        DB::transaction(function () use ($request, $validated, $event, $type, &$ticketResult) {
             if ($request->hasFile('cover_image')) {
                 $validated['cover_image'] = $this->storePublicImage($request->file('cover_image'), 'uploads/events');
             }
@@ -103,9 +120,11 @@ class EventController extends Controller
                 $validated['venue_map'] = $this->storePublicImage($request->file('venue_map'), 'uploads/events/maps');
             }
 
-            $event->update($validated);
+            $event->fill($validated)->forceFill(['event_type' => $type])->save();
             // Ticket types are synced by id, never deleted and recreated; only explicitly removed ones go (or are hidden when they have sales).
-            $ticketResult = app(EventTicketSync::class)->sync($event, array_values($validated['tickets'] ?? []), $validated['removed_ticket_ids'] ?? []);
+            if ($type === Event::TYPE_STANDARD) {
+                $ticketResult = app(EventTicketSync::class)->sync($event, array_values($validated['tickets'] ?? []), $validated['removed_ticket_ids'] ?? []);
+            }
             $this->syncFees($event, $validated['fees'] ?? [], true);
             $this->syncLineups($event, $validated['lineups'] ?? [], $request, true);
 
@@ -161,10 +180,43 @@ class EventController extends Controller
         return $redirect;
     }
 
+    /**
+     * The type of an event that already sold anything (or holds stay data) cannot change: tickets, orders, units and reservations keep
+     * their original meaning. An accommodation listing goes on sale only when its setup is complete, and a listing prepared from an
+     * existing event (After Hours) only through the reviewed cutover.
+     */
+    private function guardTypeAndStatus(Event $event, string $type, string $status): void
+    {
+        $current = $event->event_type ?: Event::TYPE_STANDARD;
+        if ($type !== $current) {
+            $sold = DB::table('order_items')->where('event_id', $event->id)->exists() || DB::table('tickets')->where('event_id', $event->id)->exists();
+            $stay = $event->stayUnitTypes()->exists() || $event->stayReservations()->exists();
+            if ($sold || $stay || $event->setup_key || $event->linkedStays()->exists()) {
+                throw ValidationException::withMessages(['event_type' => 'The event type cannot change: this event already has orders, tickets or accommodation data. Create a new event instead.']);
+            }
+        }
+        if ($type !== Event::TYPE_ACCOMMODATION || ! in_array($status, ['active', 'sold_out'], true) || in_array($event->status, ['active', 'sold_out'], true)) {
+            return;
+        }
+        if ($event->setup_key) {
+            throw ValidationException::withMessages(['status' => 'This listing was prepared from '.($event->sourceEvent?->name ?? 'another event').'. It goes live only through Accommodation → Setup & review → Activate.']);
+        }
+        $ready = app(\App\Services\Accommodation\StaySetup::class)->readiness($event);
+        if ($ready['blocking'] !== []) {
+            throw ValidationException::withMessages(['status' => 'Not ready to open sales: '.implode(' ', $ready['blocking'])]);
+        }
+    }
+
     private function normalizeEventPayload(array $validated): array
     {
         $validated['description'] = $validated['description'] ?? '';
         $validated['slug'] = Str::slug((string) ($validated['slug'] ?? ''));
+        if (($validated['event_type'] ?? null) === Event::TYPE_ACCOMMODATION) {
+            $validated['event_time'] = ($validated['event_time'] ?? null) ?: '00:00:00'; // stays use per-period check-in/out times
+            $validated['timezone'] = $validated['timezone'] ?? config('accommodation.default_timezone');
+        } else {
+            unset($validated['timezone'], $validated['booking_terms']);
+        }
 
         if ($validated['slug'] === '') {
             $validated['slug'] = null;
@@ -212,7 +264,10 @@ class EventController extends Controller
             'slug' => ['nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('events', 'slug')->ignore($event?->id)],
             'event_date' => ['required', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:event_date'],
-            'event_time' => ['required'],
+            'event_type' => ['nullable', 'in:standard,accommodation'],
+            'event_time' => ['required_unless:event_type,accommodation', 'nullable'],
+            'timezone' => ['nullable', 'timezone:all'],
+            'booking_terms' => ['nullable', 'string', 'max:10000'],
             'location' => ['required', 'string', 'max:255'],
             'map_url' => ['nullable', 'url'],
             'map_embed' => ['nullable', 'string'],

@@ -89,6 +89,10 @@ final class EventTicketSync
                 $removed[$id] = true;
             }
 
+            // Accommodation products retired at a cutover are sold on the accommodation page; the editor cannot put them back on
+            // sale (that would sell the same units twice). Only those mapped offers are guarded; every other ticket type is unaffected.
+            $retired = array_flip(\App\Models\StaySourceMapping::retiredTicketIds());
+
             // 1) update existing / create new, in the submitted order
             foreach ($rows as $position => $row) {
                 $attributes = $this->attributes($row) + ['sort_order' => $position];
@@ -102,6 +106,9 @@ final class EventTicketSync
                 }
 
                 $ticket = $existing->get($id);
+                if (isset($retired[$id]) && ($attributes['status'] ?? $ticket->status) === 'active' && $ticket->status !== 'active') {
+                    $this->fail("tickets.$position.status", "“{$ticket->name}” is now booked on the accommodation page. It can only be reopened from Accommodation → Review & cutover → Pause / roll back.");
+                }
                 if ($ticket->name !== $attributes['name']) {
                     // before the text that ties old sales to this ticket changes, stamp the id on the ones that match it exactly today
                     $this->legacyItems($event, $ticket)->update(['event_ticket_id' => $ticket->id]);

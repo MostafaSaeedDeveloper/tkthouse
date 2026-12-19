@@ -109,6 +109,19 @@ class AdminNotifier
         });
     }
 
+    /** A verified payment found no free accommodation unit: the booking is paid but needs a staff decision (voucher held back). */
+    public function stayConflict(Order $order, int $count): void
+    {
+        $this->safely(function () use ($order, $count) {
+            $this->send($this->orderAudience($order, false)->filter(fn (User $u) => $u->can('accommodation.manage'))->values(), [
+                'type' => 'stay.conflict', 'icon' => 'fa-triangle-exclamation',
+                'title' => 'Paid stay needs review · #'.$this->number($order),
+                'body' => $count.' '.($count === 1 ? 'unit' : 'units').' could not be assigned after payment. No voucher was sent.',
+                'url' => $this->orderUrl($order),
+            ]);
+        });
+    }
+
     /** Assigning an order never creates a bell notification (kept as a no-op so existing callers stay valid). */
     public function orderAssigned(Order $order): void
     {

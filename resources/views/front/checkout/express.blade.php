@@ -12,16 +12,17 @@
     $payLabel = $requiresApproval ? 'Submit booking request' : 'Pay now — '.$money($quote->total);
     $nameError = $errors->first('first_name') ?: $errors->first('last_name');
     $canPay = $requiresApproval || $methods->isNotEmpty();
+    $stayPeriod = $stayPeriod ?? null;
 @endphp
 
 @section('content')
 <div class="tkt-container tkt-checkout {{ $wizard ? 'tkt-wz' : '' }}" data-express @if($wizard) data-wz data-signed-in="{{ $signedIn ? 1 : 0 }}" data-preflight-email="{{ $preflightEmail }}" data-preflight-url="{{ route('front.checkout.preflight') }}" data-draft-url="{{ route('front.checkout.draft') }}" @endif>
-    @unless($wizard)<x-tkt.stepper :current="2" />@endunless
+    @unless($wizard)<x-tkt.stepper :current="2" :first="$event?->isAccommodation() ? 'Stay' : 'Tickets'" />@endunless
 
     <div class="tkt-checkout__head">
         <a class="tkt-back" style="color:var(--tkt-muted);margin:0 0 8px;display:inline-flex" href="{{ route('front.events.show', $event) }}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-            Change tickets
+            {{ $stayPeriod ? 'Change stay' : 'Change tickets' }}
         </a>
         <h1 class="tkt-checkout__title">Checkout</h1>
         @if($canCompare)
@@ -45,7 +46,7 @@
                         <span>Order summary</span><b data-sum-total-bar>{{ $money($quote->total) }}</b>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
-                    <div class="tkt-wz__msum-body" data-wz-msum-body hidden>@include('front.checkout._summary', ['event' => $event, 'quote' => $quote])</div>
+                    <div class="tkt-wz__msum-body" data-wz-msum-body hidden>@include('front.checkout._summary', ['event' => $event, 'quote' => $quote, 'stayPeriod' => $stayPeriod])</div>
                 </div>
             @endif
 
@@ -109,6 +110,23 @@
                 @endif
             </section>
 
+            @if($stayPeriod)
+            {{-- Stay: the booking contact above is all we need; no attendee data per bed --}}
+            <section class="tkt-card tkt-section-card" aria-labelledby="stayTitle" id="staySection">
+                <h2 class="tkt-section-card__title" id="stayTitle">Your stay</h2>
+                <p class="tkt-section-card__sub">Fixed by the organiser — times are local ({{ $stayPeriod->timezone }}).</p>
+                <dl class="tkt-staysum">
+                    <div><dt>Stay</dt><dd>{{ $stayPeriod->name }} · {{ $stayPeriod->dateRangeLabel() }}</dd></div>
+                    <div><dt>Check-in</dt><dd>{{ $stayPeriod->localStart()?->format('D j M Y, g:i A') }}</dd></div>
+                    <div><dt>Check-out</dt><dd>{{ $stayPeriod->localEnd()?->format('D j M Y, g:i A') }}</dd></div>
+                    @foreach($quote->lines as $line)
+                        <div><dt>{{ $line['count'] }} × {{ \Illuminate\Support\Str::before($line['name'], ' · ') }}</dt><dd>{{ $money($line['unit_price']) }} each</dd></div>
+                    @endforeach
+                </dl>
+                <p class="tkt-text-muted tkt-text-sm" style="margin:10px 0 0">Prices are per unit for the whole stay, not per guest. Your units are held for you when you continue to payment.</p>
+                @if($event->booking_terms)<p class="tkt-text-sm" style="margin:8px 0 0"><strong>Booking terms:</strong> {{ $event->booking_terms }}</p>@endif
+            </section>
+            @else
             {{-- Attendees --}}
             <section class="tkt-card tkt-section-card" aria-labelledby="attendeesTitle" id="attendeesSection" @if($wizard) data-wz-step="attendees" @endif>
                 <h2 class="tkt-section-card__title" id="attendeesTitle">Who is attending?</h2>
@@ -182,6 +200,7 @@
                     </div>
                 @endforeach
             </section>
+            @endif
 
             <div @if($wizard) data-wz-step="review" @endif>
             @if($wizard)
@@ -206,7 +225,7 @@
             </section>
 
             {{-- Price breakdown (mobile; desktop shows it in the sticky sidebar) --}}
-            @unless($wizard)<div class="tkt-mobile-summary">@include('front.checkout._summary', ['event' => $event, 'quote' => $quote])</div>@endunless
+            @unless($wizard)<div class="tkt-mobile-summary">@include('front.checkout._summary', ['event' => $event, 'quote' => $quote, 'stayPeriod' => $stayPeriod])</div>@endunless
 
             {{-- Payment --}}
             <section class="tkt-card tkt-section-card">
@@ -244,7 +263,7 @@
         </form>
 
         <aside class="tkt-checkout__aside" aria-label="Order summary">
-            @include('front.checkout._summary', ['event' => $event, 'quote' => $quote])
+            @include('front.checkout._summary', ['event' => $event, 'quote' => $quote, 'stayPeriod' => $stayPeriod])
             <button type="submit" form="expressForm" class="tkt-btn tkt-btn--primary tkt-btn--lg tkt-btn--block" style="margin-top:12px" data-loading-target data-pay-label @if($wizard) data-wz-pay @endif @disabled(! $canPay)>{{ $payLabel }}</button>
                         <p class="tkt-ordersum__note"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline;vertical-align:-1px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Secure payment · fees included in the total</p>
         </aside>

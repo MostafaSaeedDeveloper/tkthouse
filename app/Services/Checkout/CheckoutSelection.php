@@ -57,8 +57,20 @@ class CheckoutSelection
             throw ValidationException::withMessages(['cart' => 'Booking is closed for this event.']);
         }
 
+        if ($event->isAccommodation()) {
+            // Ticket ids are never accepted for an accommodation listing (and no dummy ticket types exist for it).
+            throw ValidationException::withMessages(['cart' => 'Please book this listing from its accommodation page.']);
+        }
+
         if ($requested->isEmpty()) {
             throw ValidationException::withMessages(['cart' => 'No tickets selected.']);
+        }
+
+        // Ticket types withdrawn from NEW sales at an accommodation cutover stay refused here, whatever their status says:
+        // a stale page, an old cart or a re-enabled row can never sell the same units through both channels.
+        $retired = \App\Models\StaySourceMapping::retiredTicketIds();
+        if ($retired !== [] && $requested->pluck('ticket_id')->intersect($retired)->isNotEmpty()) {
+            throw ValidationException::withMessages(['cart' => 'Accommodation for this event is now booked on its own page. Please choose your stay there.']);
         }
 
         $tickets = EventTicket::query()
@@ -112,6 +124,10 @@ class CheckoutSelection
      */
     public function revalidate(Event $event, Collection $units, bool $lockTickets = false): array
     {
+        if (\App\Services\Accommodation\StaySelection::isStaySelection($units)) {
+            return app(\App\Services\Accommodation\StaySelection::class)->revalidate($event, $units);
+        }
+
         $requested = $units
             ->groupBy(fn ($unit) => (int) ($unit['ticket_id'] ?? 0))
             ->map(fn ($rows, $ticketId) => ['ticket_id' => (int) $ticketId, 'qty' => $rows->count()])

@@ -47,6 +47,7 @@ Route::match(['GET','POST'], '/payments/paymob/callback', [PaymentController::cl
 Route::get('/t/{ticketNumber}', [FrontTicketController::class, 'shortDownload'])
     ->name('front.tickets.short-download');
 Route::get('/tickets/public/{ticketNumber}/download', [FrontTicketController::class, 'publicDownloadByNumber'])->name('front.tickets.public-download');
+Route::get('/stays/voucher/{orderNumber}', [CustomerDashboardController::class, 'publicStayVoucher'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware(['signed', 'throttle:30,1,stay-voucher'])->name('front.stays.voucher-download');
 Route::post('/payments/fawaterak/webhook_json', \App\Http\Controllers\FawaterakWebhookController::class)->middleware('throttle:240,1')->name('front.fawaterak.webhook');
 Route::get('/payments/fawaterak/callback/{order}/{token}', [PaymentController::class, 'fawaterakCallback'])->name('front.fawaterak.callback');
 
@@ -96,6 +97,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/orders/{orderNumber}', [CustomerDashboardController::class, 'showOrder'])->where('orderNumber', '[A-Za-z0-9\-]+')->name('front.account.orders.show');
     Route::get('/account/orders/{orderNumber}/invoice', [CustomerDashboardController::class, 'invoice'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:30,1,account-invoice')->name('front.account.orders.invoice');
     Route::get('/account/tickets', [CustomerDashboardController::class, 'tickets'])->name('front.account.tickets');
+    Route::get('/account/orders/{orderNumber}/stay-voucher', [CustomerDashboardController::class, 'stayVoucher'])->where('orderNumber', '[A-Za-z0-9\-]+')->middleware('throttle:30,1,account-stay-voucher')->name('front.account.orders.stay-voucher');
     Route::get('/account/set-password', [AccountPasswordController::class, 'show'])->name('front.account.set-password');
     Route::post('/account/set-password', [AccountPasswordController::class, 'store'])->name('front.account.set-password.store');
     Route::get('/tickets/{ticket:uuid}', [FrontTicketController::class, 'show'])->name('front.tickets.show');
@@ -164,6 +166,30 @@ Route::middleware(['auth', 'admin.panel', \App\Http\Middleware\AppMaintenance::c
     Route::post('tickets/{ticket}/send-email', [TicketController::class, 'sendEmail'])->middleware('permission:tickets.update')->name('tickets.send-email');
     Route::post('tickets/{ticket}/send-whatsapp', [TicketController::class, 'sendWhatsapp'])->middleware('permission:tickets.update')->name('tickets.send-whatsapp');
     Route::get('tickets/{ticket}/download', [TicketController::class, 'download'])->middleware('permission:tickets.view')->name('tickets.download');
+    // Accommodation (stays). Separate from the ticket scanner, which is unchanged. GET pages never change state.
+    Route::prefix('accommodation')->name('accommodation.')->middleware('orders.global')->group(function () {
+        $c = \App\Http\Controllers\Admin\AccommodationController::class;
+        Route::get('/', [$c, 'index'])->middleware('permission:accommodation.view')->name('index');
+        Route::get('bookings', [$c, 'bookings'])->middleware('permission:accommodation.view')->name('bookings');
+        Route::get('bookings/export', [$c, 'export'])->middleware('permission:accommodation.view')->name('export');
+        Route::get('listings/{event}/bookings', [$c, 'bookings'])->middleware('permission:accommodation.view')->name('listing.bookings');
+        Route::get('listings/{event}/bookings/export', [$c, 'export'])->middleware('permission:accommodation.view')->name('listing.export');
+        Route::get('listings/{event}/setup', [$c, 'setup'])->middleware('permission:accommodation.view')->name('setup');
+        Route::post('listings/{event}/periods', [$c, 'savePeriods'])->middleware('permission:accommodation.manage')->name('periods');
+        Route::post('listings/{event}/times', [$c, 'applyTimes'])->middleware('permission:accommodation.manage')->name('times');
+        Route::post('listings/{event}/types', [$c, 'saveTypes'])->middleware('permission:accommodation.manage')->name('types');
+        Route::post('listings/{event}/types/{type}/generate', [$c, 'generateUnits'])->middleware('permission:accommodation.manage')->name('units.generate');
+        Route::post('listings/{event}/types/{type}/import', [$c, 'importUnits'])->middleware('permission:accommodation.manage')->name('units.import');
+        Route::post('listings/{event}/rates', [$c, 'saveRates'])->middleware('permission:accommodation.manage')->name('rates');
+        Route::post('listings/{event}/sales', [$c, 'sales'])->middleware('permission:accommodation.manage')->name('sales');
+        Route::get('listings/{event}/review', [$c, 'review'])->middleware('permission:accommodation.manage')->name('review');
+        Route::post('listings/{event}/review', [$c, 'reviewAction'])->middleware('permission:accommodation.manage')->name('review.action');
+        Route::get('reservations/{reservation}', [$c, 'reservation'])->middleware('permission:accommodation.view')->name('reservations.show');
+        Route::post('reservations/{reservation}/transition', [$c, 'transition'])->middleware('permission:accommodation.view')->name('reservations.transition');
+        Route::post('reservations/{reservation}/assign', [$c, 'assign'])->middleware('permission:accommodation.manage')->name('reservations.assign');
+        Route::get('voucher/{token}', [$c, 'voucher'])->where('token', 'stay_[A-Za-z0-9]+')->middleware('permission:accommodation.view')->name('voucher');
+    });
+
     Route::get('scanner', [TicketController::class, 'scanner'])->middleware('permission:scanner.access')->name('tickets.scanner');
     Route::post('scanner', [TicketController::class, 'scannerLookup'])->middleware('permission:scanner.access')->name('tickets.scanner.ajax');
     Route::post('scanner/lookup', [TicketController::class, 'scannerLookup'])->middleware('permission:scanner.access')->name('tickets.scanner.lookup');

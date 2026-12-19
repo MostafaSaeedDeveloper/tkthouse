@@ -145,6 +145,22 @@ class Order extends Model
         return $this->hasOne(PaymentAttempt::class)->latestOfMany();
     }
 
+    public function stayReservations()
+    {
+        return $this->hasMany(StayReservation::class);
+    }
+
+    /** Lines of this order that issue admission tickets (stays never do). */
+    public function admissionItems()
+    {
+        return $this->items->filter(fn (OrderItem $i) => $i->isAdmission())->values();
+    }
+
+    public function hasStayItems(): bool
+    {
+        return $this->items->contains(fn (OrderItem $i) => $i->isStay());
+    }
+
     public function issuedTickets()
     {
         return $this->hasMany(IssuedTicket::class);

@@ -106,6 +106,7 @@
     <script src="{{ asset('js/tkt-page.js') }}?v={{ filemtime(public_path('js/tkt-page.js')) }}"></script>
     <script src="{{ asset('js/tkt-v2.js') }}?v={{ filemtime(public_path('js/tkt-v2.js')) }}"></script>
     <script src="{{ asset('js/tkt-booking.js') }}?v={{ filemtime(public_path('js/tkt-booking.js')) }}"></script>
+    <script src="{{ asset('js/tkt-stay.js') }}?v={{ filemtime(public_path('js/tkt-stay.js')) }}"></script>
     {{-- Soft navigation between the public pages (see docs/spa-navigation-audit.md). Vendored, version-pinned. --}}
     <script src="{{ asset('js/vendor/swup-4.8.2.umd.js') }}"></script>
     <script src="{{ asset('js/vendor/swup-head-plugin-2.3.1.umd.js') }}"></script>

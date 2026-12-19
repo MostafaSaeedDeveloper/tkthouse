@@ -1,6 +1,6 @@
-@props(['current' => 2])
+@props(['current' => 2, 'first' => 'Tickets'])
 @php
-    $steps = [1 => 'Tickets', 2 => 'Checkout', 3 => 'Confirmation'];
+    $steps = [1 => $first, 2 => 'Checkout', 3 => 'Confirmation'];
 @endphp
 <ol class="tkt-stepper-nav" aria-label="Checkout progress">
     @foreach($steps as $n => $label)

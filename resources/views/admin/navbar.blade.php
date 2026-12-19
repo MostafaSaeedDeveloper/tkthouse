@@ -17,6 +17,7 @@
     ]));
 
     $ops = array_values(array_filter([
+        $can('accommodation.view') ? ['Accommodation', 'admin.accommodation.index', 'fa-campground', ['admin.accommodation.*']] : null,
         $can('guest-list.view') ? ['Guest list', 'admin.guest-list.index', 'fa-clipboard-list', ['admin.guest-list.*']] : null,
         $can('scanner.access') ? ['Ticket scanner', 'admin.tickets.scanner', 'fa-qrcode', ['admin.tickets.scanner*']] : null,
         $can('scanners.view') ? ['Scanner staff', 'admin.scanners.index', 'fa-id-badge', ['admin.scanners.*']] : null,

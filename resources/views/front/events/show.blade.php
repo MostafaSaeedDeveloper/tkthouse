@@ -335,6 +335,12 @@
                         </div>
                     @endif
                 @endif
+                @if(! empty($stayLink) && $stayLink->slug)
+                    <div class="tkt-stay-cta">
+                        <div><b>Staying over?</b><span>Book a hut or tent at {{ $stayLink->location ?: $stayLink->name }} for a fixed stay.</span></div>
+                        <a class="tkt-btn tkt-btn--dark tkt-btn--sm" href="{{ route('front.events.show', $stayLink->slug) }}">Book accommodation</a>
+                    </div>
+                @endif
             </section>
         </div>
 

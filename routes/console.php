@@ -15,6 +15,7 @@ Schedule::command('payments:reconcile-refunds')->everyTenMinutes()->withoutOverl
 Schedule::command('fawaterak:health --hours=2')->everyFifteenMinutes()->withoutOverlapping(); // logs a warning when v3 checkout / callbacks / ticket issuance degrade
 Schedule::command('payments:sync')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('orders:retry-ticket-issuance')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('accommodation:expire-holds')->everyMinute()->withoutOverlapping(); // audit housekeeping; holds stop blocking at expiry anyway
 
 // Bell notifications are a convenience, not a record: read ones go after 30 days, anything after 90.
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('notifications')

@@ -4,14 +4,14 @@
 
 @php
     $money = fn ($n) => number_format((float) $n, 2).' EGP';
-    $time = $event?->event_time ? \Carbon\Carbon::parse($event->event_time)->format('g:i A') : null;
+    $time = $event?->event_time && ! $event?->isAccommodation() ? \Carbon\Carbon::parse($event->event_time)->format('g:i A') : null;
     $thumb = $event ? ($event->cover_image_url ?: $event->event_banner_url) : null;
     $deadline = $order->paymentDeadlineAt();
 @endphp
 
 @section('content')
 <div class="tkt-container tkt-checkout">
-    <x-tkt.stepper :current="2" />
+    <x-tkt.stepper :current="2" :first="$event?->isAccommodation() ? 'Stay' : 'Tickets'" />
 
     <div class="tkt-checkout__head">
         <h1 class="tkt-checkout__title">Complete your payment</h1>
