@@ -233,16 +233,152 @@ class LegacyAuditTest extends TestCase
         $this->assertSame('active', $this->ah['stay']['hut']->fresh()->status);
     }
 
-    public function test_a_line_sold_on_the_source_from_another_events_product_is_flagged(): void
+    /** Event B with an ACTIVE Hut product, its own ordinary sales, and one old After Hours line that wrongly references B's product. */
+    private function foreignSetup(): array
     {
-        $other = \App\Models\Event::create(['name' => 'Other', 'slug' => 'other-ev', 'event_date' => '2026-11-01', 'event_time' => '20:00:00', 'location' => 'X', 'description' => '', 'status' => 'active', 'requires_booking_approval' => false]);
-        $foreign = EventTicket::create(['event_id' => $other->id, 'name' => 'Accommodation — Hut (2–3 pax)', 'price' => 2000, 'status' => 'active', 'max_per_order' => 10]);
-        $order = StayFixtures::order($this->ah['source'], 'paid', [[$foreign, 1]]);
-        $listing = $this->prepareListing();
-        $row = $this->cutover()->legacyItems($listing)->first(fn ($r) => $r['item']->order_id === $order->id);
+        $b = \App\Models\Event::create(['name' => 'Event B', 'slug' => 'event-b', 'event_date' => '2026-11-01', 'event_time' => '20:00:00', 'location' => 'X', 'description' => '', 'status' => 'active', 'requires_booking_approval' => false]);
+        $hutB = EventTicket::create(['event_id' => $b->id, 'name' => 'Accommodation — Hut (2–3 pax)', 'price' => 2000, 'status' => 'active', 'max_per_order' => 10]);
+        $bSales = [StayFixtures::order($b, 'paid', [[$hutB, 2]]), StayFixtures::order($b, 'pending_payment', [[$hutB, 1]])];
+        $wrong = StayFixtures::order($this->ah['source'], 'paid', [[$hutB, 1]]);
 
+        return [$b, $hutB, $bSales, $wrong];
+    }
+
+    private function assertBPurchasable(\App\Models\Event $b, EventTicket $hutB, string $when): void
+    {
+        $cart = rtrim(strtr(base64_encode(json_encode([['ticket_id' => $hutB->id, 'qty' => 1]])), '+/', '-_'), '=');
+        $units = app(\App\Services\Checkout\CheckoutSelection::class)->fromEncodedCart($b->fresh(), $cart)['units'];
+        $this->assertCount(1, $units, "B's Hut must stay purchasable ($when)");
+        $this->assertNotContains($hutB->id, StaySourceMapping::retiredTicketIds(), "B's Hut must never be retired ($when)");
+        $this->assertSame('active', $hutB->fresh()->status, "B's Hut keeps its exact status ($when)");
+    }
+
+    public function test_another_events_product_never_becomes_an_after_hours_offer_through_the_whole_cutover(): void
+    {
+        [$b, $hutB, $bSales, $wrong] = $this->foreignSetup();
+        $ahStay = collect($this->ah['stay'])->map(fn ($t) => $t->id)->sort()->values()->all();
+
+        // Preparation: no mapping is ever created for B's product; the inconsistent line is reported.
+        $report = $this->cutover()->prepare('after-hours', null, false);
+        $listing = $this->listing();
+        $this->assertFalse(StaySourceMapping::where('event_id', $listing->id)->where('source_event_ticket_id', $hutB->id)->exists(), 'prepare mapped a foreign product');
+        $this->assertNotContains($hutB->id, collect($report['products'])->pluck('id')->all());
+        $this->assertTrue(collect($report['warnings'])->contains(fn ($w) => str_contains($w, '#'.$hutB->id) && str_contains($w, 'Event B')));
+        $this->assertBPurchasable($b, $hutB, 'after preparation');
+
+        // The inconsistent After Hours line stays visible for an explicit decision, with the evidence; B's own sales are not counted.
+        $rows = $this->cutover()->legacyItems($listing);
+        $row = $rows->first(fn ($r) => $r['item']->order_id === $wrong->id);
         $this->assertSame('mismatch', $row['state']);
         $this->assertSame('review', $row['proposed']);
+        $this->assertStringContainsString('Event B', $row['basis_text']);
+        foreach ($bSales as $o) {
+            $this->assertFalse($rows->contains(fn ($r) => $r['item']->order_id === $o->id), 'B\'s own sales were counted in the After Hours review');
+        }
+        $this->assertSame(['lines' => 9, 'units' => 13], array_intersect_key($this->cutover()->auditTotals($listing), ['lines' => 0, 'units' => 0]));
+
+        // Bulk confirmation and bulk admission classification never touch it, and it is NOT silently excluded as admission.
+        $this->makeReady($listing, $this->admin);
+        $this->reviewAll($listing, $this->admin); // includes an explicit, reasoned decision for the mismatched line
+        $this->assertFalse(StaySourceMapping::where('source_event_ticket_id', $hutB->id)->exists());
+        $after = $this->cutover()->legacyItems($listing)->first(fn ($r) => $r['item']->order_id === $wrong->id);
+        $this->assertNotNull($after, 'the mismatched line disappeared from the review');
+        $this->assertSame(['lines' => 2, 'units' => 5], $this->cutover()->auditTotals($listing)['admission']);
+        $this->assertSame('import', $after['decision']->decision);
+        $this->assertNotEmpty($after['decision']->reason);
+
+        // Manual classification through the dashboard cannot map it either (no row is offered; a forged row id is refused).
+        $this->actingAs($this->admin)->post(route('admin.accommodation.review.action', $listing), ['action' => 'mappings', 'mappings' => [999999 => ['status' => 'confirmed']]])
+            ->assertSessionHasErrors('mappings');
+        $this->assertBPurchasable($b, $hutB, 'after review');
+
+        // Apply and activation: only the three After Hours products are retired.
+        $this->cutover()->applyLegacy($listing, $this->admin);
+        $this->assertSame([], $this->blocking($listing));
+        $retired = $this->cutover()->activate($listing, $this->admin)['retired'];
+        sort($retired);
+        $this->assertSame($ahStay, $retired);
+        $this->assertBPurchasable($b, $hutB, 'after activation');
+
+        // Rollback with restore (nothing protected): exactly the After Hours products come back; B untouched.
+        StayReservation::query()->update(['status' => StayReservation::CANCELLED]);
+        $this->ah['orders']['pending_tent']->forceFill(['status' => 'expired'])->saveQuietly(); // nothing is still being paid for
+        $out = $this->cutover()->rollback($listing->fresh(), $this->admin, true);
+        $restored = $out['restored'];
+        sort($restored);
+        $this->assertSame($ahStay, $restored);
+        $this->assertBPurchasable($b, $hutB, 'after rollback');
+        $this->assertSame([], StaySourceMapping::retiredTicketIds());
+    }
+
+    public function test_an_existing_foreign_mapping_or_an_ownership_change_blocks_every_sale_status_change_until_resolved(): void
+    {
+        [$b, $hutB] = $this->foreignSetup();
+        $listing = $this->prepareListing();
+        $this->makeReady($listing, $this->admin);
+        $this->reviewAll($listing, $this->admin);
+        $this->cutover()->applyLegacy($listing, $this->admin);
+        // A mapping an earlier version created for B's product (confirmed, with a unit type).
+        $foreign = StaySourceMapping::create(['event_id' => $listing->id, 'source_event_id' => $this->ah['source']->id, 'source_event_ticket_id' => $hutB->id,
+            'stay_unit_type_id' => $this->typeId($listing, 'hut'), 'stay_period_id' => $this->full($listing), 'status' => 'confirmed', 'snapshot' => ['name' => $hutB->name], 'source_fingerprint' => 'x']);
+
+        $this->assertTrue(collect($this->blocking($listing))->contains(fn ($m) => str_contains($m, '#'.$hutB->id) && str_contains($m, 'Event B')));
+        try {
+            $this->cutover()->saveMappings($listing, [$foreign->id => ['status' => 'confirmed', 'stay_unit_type_id' => $this->typeId($listing, 'hut'), 'stay_period_id' => $this->full($listing), 'acknowledge' => '1']], $this->admin);
+            $this->fail('Saving a foreign mapping must be refused.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('belongs to Event B', collect($e->errors())->flatten()->first());
+        }
+        try {
+            $this->cutover()->activate($listing, $this->admin);
+            $this->fail('Activation must refuse while a foreign mapping exists.');
+        } catch (ValidationException) {
+        }
+        $this->assertSame('draft', $listing->fresh()->status);
+        $this->assertBPurchasable($b, $hutB, 'after refused activation');
+        foreach ($this->ah['stay'] as $t) {
+            $this->assertSame('active', $t->fresh()->status, 'no After Hours product status changed on a refused activation');
+        }
+
+        // Resolution: the foreign mapping is released (audited); then the cutover proceeds and retires only After Hours products.
+        $this->assertSame(1, $this->cutover()->releaseForeignMappings($listing, $this->admin));
+        $this->assertFalse(StaySourceMapping::whereKey($foreign->id)->exists());
+        $this->assertSame(1, \App\Models\StayActivity::where('action', 'foreign_mapping_released')->count());
+        $this->assertSame([], $this->blocking($listing));
+
+        // An After Hours product moved to Event B after review: ownership is re-checked under lock at activation.
+        $this->ah['stay']['large']->forceFill(['event_id' => $b->id])->saveQuietly();
+        try {
+            $this->cutover()->activate($listing, $this->admin);
+            $this->fail('Activation must refuse a mapped product that now belongs to another event.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('belongs to Event B', collect($e->errors())->flatten()->implode(' '));
+        }
+        $this->assertSame('active', $this->ah['stay']['large']->fresh()->status);
+        $this->assertSame('active', $this->ah['stay']['hut']->fresh()->status);
+        $this->assertSame([], StaySourceMapping::retiredTicketIds());
+    }
+
+    public function test_a_retired_foreign_mapping_from_an_earlier_version_never_blocks_b_at_checkout_and_is_not_restored_blindly(): void
+    {
+        [$b, $hutB] = $this->foreignSetup();
+        $listing = $this->prepareListing();
+        // As an earlier version would have left it: retired, B's product switched inactive.
+        $m = StaySourceMapping::create(['event_id' => $listing->id, 'source_event_id' => $this->ah['source']->id, 'source_event_ticket_id' => $hutB->id,
+            'status' => 'confirmed', 'snapshot' => [], 'source_fingerprint' => 'x', 'retired_at' => now(), 'status_before_retire' => 'active']);
+
+        $this->assertNotContains($hutB->id, StaySourceMapping::retiredTicketIds(), 'a foreign retirement marker must not refuse B at checkout');
+        $hutB->forceFill(['status' => 'inactive'])->saveQuietly();
+        $listing->forceFill(['status' => 'active'])->save();
+        $out = $this->cutover()->rollback($listing->fresh(), $this->admin, true);
+        $this->assertSame([], $out['restored']);
+        $this->assertStringContainsString('Event B', (string) $out['restore_refused']);
+        $this->assertSame('inactive', $hutB->fresh()->status, 'rollback must not change B without a resolution');
+
+        // The resolution gives B back the status it had before the old retirement, with an audit entry.
+        $this->cutover()->releaseForeignMappings($listing, $this->admin);
+        $this->assertBPurchasable($b, $hutB, 'after resolution');
+        $this->assertFalse(StaySourceMapping::whereKey($m->id)->exists());
     }
 
     public function test_the_dry_run_stays_read_only_after_a_review(): void

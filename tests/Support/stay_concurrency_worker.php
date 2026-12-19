@@ -29,9 +29,11 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $args = array_slice($argv, 4);
 const HOLD_MS = 1500;
 
-if (config('database.default') !== 'mysql' || ! preg_match('/(_test|_race)$/', (string) config('database.connections.mysql.database'))
-    || ! in_array(config('database.connections.mysql.host'), ['127.0.0.1', 'localhost'], true) || app()->environment('production')) {
-    fwrite(STDOUT, 'FAIL:refusing to run outside a local *_test / *_race database');
+// Same guard as the test itself, on this process's own booted configuration and live connection (nothing is reset here).
+try {
+    \Tests\Support\DisposableRaceDatabase::resetIfSafe(\Tests\Support\DisposableRaceDatabase::facts($app), [\Tests\Support\DisposableRaceDatabase::class, 'probe'], fn () => null);
+} catch (RuntimeException $e) {
+    fwrite(STDOUT, 'FAIL:'.str_replace("\n", ' ', $e->getMessage()));
     exit(2);
 }
 

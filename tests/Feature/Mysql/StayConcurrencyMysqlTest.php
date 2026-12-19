@@ -11,6 +11,8 @@ use App\Models\StayReservation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
+use Tests\Support\DisposableRaceDatabase;
 use Tests\Support\PreparesAfterHours;
 use Tests\Support\StayFixtures;
 use Tests\TestCase;
@@ -20,9 +22,14 @@ use Tests\TestCase;
  * the server's actual isolation level. Synchronised overlap (see tests/Support/stay_concurrency_worker.php): the second process is
  * started while the first holds the locks, so it must wait and then decide on what the first committed (fresh read after the wait).
  *
- * Runs ONLY against a disposable local MySQL/MariaDB database whose name ends in _race or _test (never live data):
- *   DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3317 DB_DATABASE=tkt_stay_race DB_USERNAME=race DB_PASSWORD=race \
+ * DESTRUCTIVE: each test wipes the database (migrate:fresh). It runs only when explicitly opted in, and only after
+ * Tests\Support\DisposableRaceDatabase has verified the booted configuration AND the live connection (disposable *_race / *_test
+ * database on loopback, dedicated account limited to that database, testing environment, no cached config, no DB_URL, array
+ * cache). On any doubt it refuses before the reset. Never point it at live or staging data. See docs/accommodation/README.md.
+ *
+ *   STAY_RACE_TESTS=1 DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3317 DB_DATABASE=tkt_stay_race DB_USERNAME=race DB_PASSWORD=... \
  *     php artisan test tests/Feature/Mysql/StayConcurrencyMysqlTest.php
+ *
  * SQLite / sequential tests do not establish these results.
  */
 class StayConcurrencyMysqlTest extends TestCase
@@ -31,20 +38,21 @@ class StayConcurrencyMysqlTest extends TestCase
 
     protected function setUp(): void
     {
-        if (getenv('DB_CONNECTION') !== 'mysql') {
-            $this->markTestSkipped('Accommodation concurrency tests need a disposable MySQL/MariaDB database (DB_CONNECTION=mysql).');
+        if (getenv(DisposableRaceDatabase::OPT_IN) !== '1') {
+            $this->markTestSkipped('Accommodation race tests are destructive: opt in with '.DisposableRaceDatabase::OPT_IN.'=1 on a disposable MySQL/MariaDB database.');
         }
-        if (! preg_match('/(_test|_race)$/', (string) getenv('DB_DATABASE')) || ! in_array(getenv('DB_HOST') ?: '127.0.0.1', ['127.0.0.1', 'localhost'], true)) {
-            $this->markTestSkipped('Refusing: the database name must end in _race or _test and the host must be local.');
+        parent::setUp(); // the application is booted: the guard checks the configuration that will really be used
+        try {
+            // A clean schema per test, only on a verified disposable database. (Not DatabaseMigrations: its teardown rollback is
+            // refused by the accommodation migration's guard against dropping stay tables that hold data, which is intended.)
+            DisposableRaceDatabase::resetIfSafe(DisposableRaceDatabase::facts($this->app), [DisposableRaceDatabase::class, 'probe'],
+                fn () => $this->artisan('migrate:fresh', ['--force' => true])->run());
+        } catch (RuntimeException $e) {
+            $this->fail($e->getMessage());
         }
-        parent::setUp();
-        // A clean schema per test on the disposable database. (Not DatabaseMigrations: its teardown rollback is refused by the
-        // accommodation migration's guard against dropping stay tables that hold data, which is intended.)
-        $this->artisan('migrate:fresh', ['--force' => true]);
         Mail::fake();
         config(['payments.fake.enabled' => true]);
         PaymentMethod::updateOrCreate(['code' => 'fake_card'], ['name' => 'Fake', 'provider' => 'fake', 'is_active' => true, 'config' => []]);
-        \Illuminate\Support\Facades\Cache::flush();
     }
 
     /** @param list<list<string>> $jobs [op, role, ...args]; returns one output line per job */
@@ -86,13 +94,6 @@ class StayConcurrencyMysqlTest extends TestCase
         return StayReservation::where('stay_unit_type_id', $periodStartUnitTypeId)
             ->where('starts_at', '<', $l[$periodKey]->ends_at)->where('ends_at', '>', $l[$periodKey]->starts_at)
             ->whereIn('status', StayReservation::BLOCKING)->count();
-    }
-
-    public function test_server_isolation_level_is_reported(): void
-    {
-        $level = DB::selectOne("SELECT @@SESSION.tx_isolation AS l")->l ?? DB::selectOne('SELECT @@SESSION.transaction_isolation AS l')->l;
-        fwrite(STDOUT, "\n  isolation level: {$level} · server ".DB::selectOne('SELECT VERSION() AS v')->v."\n");
-        $this->assertNotEmpty($level);
     }
 
     public function test_two_checkouts_for_the_last_unit_overlap_and_only_one_wins(): void

@@ -330,29 +330,44 @@ class AccommodationController extends Controller
         $periods = $event->stayPeriods()->get();
         $types = $event->stayUnitTypes()->get();
         $preview = $event->sourceEvent ? $this->cutover->prepare(null, $event->source_event_id, true) : null;
+        $driftedIds = $this->cutover->driftedMappingIds($event);
+        $foreignMappings = $this->cutover->foreignMappings($event);
+        $textGroups = $this->cutover->textGroups($items);
 
-        return view('admin.accommodation.review', compact('event', 'mappings', 'items', 'totals', 'products', 'checklist', 'readiness', 'drift', 'periods', 'types', 'preview'));
+        return view('admin.accommodation.review', compact('event', 'mappings', 'items', 'totals', 'products', 'checklist', 'readiness', 'drift', 'periods', 'types', 'preview', 'driftedIds', 'foreignMappings', 'textGroups'));
     }
 
     public function reviewAction(Request $request, Event $event)
     {
         $this->authorizeListing($request, $event);
         abort_unless($event->setup_key !== null, 404);
-        $action = $request->validate(['action' => ['required', 'in:mappings,confirm_proposed,decisions,accept_proposals,apply,activate,rollback,refresh']])['action'];
+        // Every action the page posts is listed here AND handled below (the two must agree); each has its own validation.
+        $actions = ['mappings', 'confirm_proposed', 'admission_rest', 'release_foreign', 'text_group', 'decisions', 'accept_proposals', 'apply', 'activate', 'rollback', 'refresh'];
+        $action = $request->validate(['action' => ['required', \Illuminate\Validation\Rule::in($actions)]])['action'];
         $user = $request->user();
-        if (in_array($action, ['activate', 'rollback'], true)) {
+        if (in_array($action, ['activate', 'rollback', 'release_foreign'], true)) { // these can change a product's sale status
             abort_unless($user->can('accommodation.cutover'), 403);
         }
 
         $message = match ($action) {
-            'mappings' => tap('Mappings saved.', fn () => $this->cutover->saveMappings($event, (array) $request->input('mappings', []), $user)),
+            'mappings' => (function () use ($event, $user, $request) {
+                $data = $request->validate(['mappings' => ['required', 'array'], 'mappings.*' => ['array'], 'mappings.*.status' => ['nullable', 'in:proposed,confirmed,rejected'],
+                    'mappings.*.stay_unit_type_id' => ['nullable', 'integer'], 'mappings.*.stay_period_id' => ['nullable', 'integer'], 'mappings.*.reason' => ['nullable', 'string', 'max:500'],
+                    'mappings.*.acknowledge' => ['nullable', 'boolean'], 'mappings_reason' => ['nullable', 'string', 'max:500']]);
+                // A row's own reason, else the form's shared "reason for these changes".
+                $rows = collect($data['mappings'])->map(fn ($r) => array_merge($r, ['reason' => ($r['reason'] ?? null) ?: ($data['mappings_reason'] ?? null)]))->all();
+                $this->cutover->saveMappings($event, $rows, $user);
+
+                return 'Classification saved.';
+            })(),
+            'release_foreign' => $this->cutover->releaseForeignMappings($event, $user).' mapping(s) to another event\'s product released. That event\'s products keep (or get back) their own status.',
             'confirm_proposed' => $this->cutover->confirmProposed($event, $user).' proposed mapping(s) confirmed.',
             'admission_rest' => $this->cutover->markRemainingAsAdmission($event, $user).' product(s) classified as admission (not accommodation).',
             'text_group' => (function () use ($event, $user, $request) {
-                $data = $request->validate(['text' => ['required', 'string', 'max:255'], 'decision' => ['required', 'in:import,skip'], 'stay_unit_type_id' => ['nullable', 'integer'],
-                    'stay_period_id' => ['nullable', 'integer'], 'reason' => ['required', 'string', 'max:500']]);
+                $data = $request->validate(['text' => ['required', 'string', 'max:255'], 'items' => ['required', 'array', 'min:1'], 'items.*' => ['integer'],
+                    'decision' => ['required', 'in:import,skip'], 'stay_unit_type_id' => ['nullable', 'integer'], 'stay_period_id' => ['nullable', 'integer'], 'reason' => ['required', 'string', 'max:500']]);
 
-                return $this->cutover->decideTextGroup($event, $data['text'], \Illuminate\Support\Arr::only($data, ['decision', 'stay_unit_type_id', 'stay_period_id', 'reason']), $user).' unlinked line(s) decided.';
+                return $this->cutover->decideTextGroup($event, $data['text'], $data['items'], \Illuminate\Support\Arr::only($data, ['decision', 'stay_unit_type_id', 'stay_period_id', 'reason']), $user).' unlinked line(s) decided.';
             })(),
             'decisions' => $this->cutover->saveDecisions($event, (array) $request->input('decisions', []), $user).' decision(s) saved.',
             'accept_proposals' => $this->cutover->acceptProposals($event, $user).' proposed decision(s) accepted. Lines marked “review” still need a decision.',

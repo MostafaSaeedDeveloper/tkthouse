@@ -36,6 +36,11 @@ class StaySourceMapping extends Model
     /** Ticket type ids withdrawn from NEW sales by an activated accommodation listing (checked on every checkout). */
     public static function retiredTicketIds(): array
     {
-        return static::query()->whereNotNull('retired_at')->pluck('source_event_ticket_id')->map(fn ($v) => (int) $v)->all();
+        // Only a product owned by the mapping's own source event: a mapping that points at another event's product (left by an
+        // earlier version) never withdraws that event's offer.
+        return static::query()->whereNotNull('retired_at')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('event_tickets')->whereColumn('event_tickets.id', 'stay_source_mappings.source_event_ticket_id')
+                ->whereColumn('event_tickets.event_id', 'stay_source_mappings.source_event_id'))
+            ->pluck('source_event_ticket_id')->map(fn ($v) => (int) $v)->all();
     }
 }
