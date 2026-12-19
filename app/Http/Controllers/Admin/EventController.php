@@ -56,7 +56,7 @@ class EventController extends Controller
             ]));
 
             $newTickets = array_map(fn ($t) => array_diff_key($t, ['id' => 1]), array_values($validated['tickets'] ?? []));
-            app(EventTicketSync::class)->sync($event, $newTickets);
+            $this->syncAccommodation($event, $validated, $newTickets, fn (array $rows) => app(EventTicketSync::class)->sync($event, $rows), $request, [Event::TYPE_STANDARD, false]);
             $this->syncFees($event, $validated['fees'] ?? []);
             $this->syncImages($event, $request);
             $this->syncLineups($event, $validated['lineups'] ?? [], $request);
@@ -90,7 +90,8 @@ class EventController extends Controller
         $validated = $this->normalizeEventPayload($this->validateEvent($request, $event));
 
         $ticketResult = null;
-        DB::transaction(function () use ($request, $validated, $event, &$ticketResult) {
+        $previous = [$event->event_type ?: Event::TYPE_STANDARD, (bool) $event->accommodation_selector_enabled];
+        DB::transaction(function () use ($request, $validated, $event, &$ticketResult, $previous) {
             if ($request->hasFile('cover_image')) {
                 $validated['cover_image'] = $this->storePublicImage($request->file('cover_image'), 'uploads/events');
             }
@@ -105,7 +106,7 @@ class EventController extends Controller
 
             $event->update($validated);
             // Ticket types are synced by id, never deleted and recreated; only explicitly removed ones go (or are hidden when they have sales).
-            $ticketResult = app(EventTicketSync::class)->sync($event, array_values($validated['tickets'] ?? []), $validated['removed_ticket_ids'] ?? []);
+            $ticketResult = $this->syncAccommodation($event, $validated, array_values($validated['tickets'] ?? []), fn (array $rows) => app(EventTicketSync::class)->sync($event, $rows, $validated['removed_ticket_ids'] ?? []), $request, $previous);
             $this->syncFees($event, $validated['fees'] ?? [], true);
             $this->syncLineups($event, $validated['lineups'] ?? [], $request, true);
 
@@ -118,6 +119,13 @@ class EventController extends Controller
         });
 
         $redirect = redirect()->route('admin.events.index')->with('success', 'Event updated successfully.');
+        if ($event->fresh()->isAccommodation()) {
+            // Accommodation work is usually done in several passes: stay on the editor so the readiness notes are visible.
+            $redirect = redirect()->route('admin.events.edit', $event)->with('success', 'Event updated successfully.');
+        }
+        if (! empty($ticketResult['deactivated_periods'])) {
+            $redirect->with('warning', 'These stay periods already have bookings, so they were switched off instead of removed: '.implode(', ', $ticketResult['deactivated_periods']).'.');
+        }
         if (! empty($ticketResult['hidden'])) {
             $redirect->with('warning', 'These ticket types already have sales, so they were hidden instead of deleted: '.implode(', ', $ticketResult['hidden']).'. Their orders, tickets and QR codes are unchanged.');
         }
@@ -159,6 +167,65 @@ class EventController extends Controller
         }
 
         return $redirect;
+    }
+
+    /**
+     * Event type, stay periods, ticket types and per-stay prices, in that order and inside the caller's transaction.
+     * Turning the stay selector on is refused until the readiness checks pass; switching back to a standard event is refused while
+     * stay bookings are live. Nothing accommodation-related is deleted by either change.
+     */
+    private function syncAccommodation(Event $event, array $validated, array $ticketRows, \Closure $syncTickets, Request $request, array $previous): array
+    {
+        $config = app(\App\Services\Accommodation\AccommodationConfigSync::class);
+        [$previousType, $wasEnabled] = $previous;
+        $type = $validated['event_type'] ?? $previousType;
+
+        if ($type === Event::TYPE_STANDARD && $previousType === Event::TYPE_ACCOMMODATION && $config->hasLiveStayBookings($event)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['event_type' => 'This event has accommodation bookings for specific stays, so it stays an Accommodation event. Its stays and bookings are kept as they are.']);
+        }
+
+        $periodKeys = [];
+        $deactivated = [];
+        if (is_string($json = $request->input('accommodation_periods_json')) && $json !== '') {
+            $payload = json_decode($json, true);
+            if (! is_array($payload)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['accommodation_periods_json' => 'The stay periods could not be read. Reload the page and try again.']);
+            }
+            ['keys' => $periodKeys, 'deactivated' => $deactivated] = $config->syncPeriods($event, $payload);
+        }
+
+        foreach ($ticketRows as $i => &$row) {
+            $row['_key'] = (string) $i;
+            if (($row['minimum_guests'] ?? '') !== '' && ($row['maximum_guests'] ?? '') !== '' && (int) $row['maximum_guests'] < (int) $row['minimum_guests']) {
+                throw \Illuminate\Validation\ValidationException::withMessages(["tickets.$i.maximum_guests" => ($row['name'] ?? 'Ticket').': maximum guests must be at least the minimum.']);
+            }
+        }
+        unset($row);
+
+        $result = $syncTickets($ticketRows);
+
+        foreach ($ticketRows as $i => $row) {
+            $ticketId = $result['ids'][(string) $i] ?? null;
+            if (! $ticketId || ! isset($row['accommodation_rates']) || ($row['ticket_category'] ?? null) !== \App\Models\EventTicket::ACCOMMODATION) {
+                continue; // an admission ticket's stored rates are left untouched, never discarded
+            }
+            $rates = json_decode((string) $row['accommodation_rates'], true);
+            if (is_array($rates)) {
+                $config->syncRates(\App\Models\EventTicket::findOrFail($ticketId), $rates, $periodKeys, "tickets.$i.accommodation_rates");
+            }
+        }
+
+        $enable = $type === Event::TYPE_ACCOMMODATION && $request->boolean('accommodation_selector_enabled', $wasEnabled);
+        $event->forceFill(['event_type' => $type, 'accommodation_selector_enabled' => $enable])->save();
+
+        if ($enable && ! $wasEnabled) {
+            $readiness = app(\App\Services\Accommodation\AccommodationReadiness::class)->check($event->fresh());
+            if (! $readiness['ready']) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['accommodation_selector_enabled' => 'The accommodation selector can be switched on once the setup is complete: '.implode(' ', $readiness['blocking'] ?: ['Complete the accommodation tickets.'])]);
+            }
+        }
+
+        return $result + ['deactivated_periods' => $deactivated];
     }
 
     private function normalizeEventPayload(array $validated): array
@@ -242,6 +309,15 @@ class EventController extends Controller
             'tickets.*.max_per_order' => ['nullable', 'integer', 'min:1', 'max:100'],
             'tickets.*.is_couple' => ['nullable', 'boolean'],
             'tickets.*.gender' => ['nullable', 'in:male,female'],
+            'tickets.*.ticket_category' => ['nullable', 'in:admission,accommodation'],
+            'tickets.*.minimum_guests' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'tickets.*.maximum_guests' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'tickets.*.accommodation_inventory' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'tickets.*.legacy_commitments' => ['nullable', 'in:all_periods,excluded'],
+            'tickets.*.accommodation_rates' => ['nullable', 'string', 'max:20000'],
+            'event_type' => ['nullable', 'in:standard,accommodation'],
+            'accommodation_selector_enabled' => ['nullable', 'boolean'],
+            'accommodation_periods_json' => ['nullable', 'string', 'max:50000'],
             'fees' => ['nullable', 'array'],
             'fees.*.name' => ['required_with:fees', 'string', 'max:255'],
             'fees.*.fee_type' => ['required_with:fees', 'in:percentage,fixed'],

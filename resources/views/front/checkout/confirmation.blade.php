@@ -67,6 +67,7 @@
                             <div class="tkt-tkt__info">
                                 <div class="tkt-tkt__name">{{ $ticket->holder_name }}</div>
                                 <div class="tkt-tkt__meta">{{ $ticket->ticket_name }} · #{{ $ticket->ticket_number }}</div>
+                                @include('partials.accommodation-line', ['item' => $ticket->orderItem])
                             </div>
                             <x-tkt.badge variant="success" :dot="true">Issued</x-tkt.badge>
                             <div class="tkt-tkt__actions">

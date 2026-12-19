@@ -222,7 +222,7 @@ class CheckoutController extends Controller
                 $errors = $e->errors();
             }
             try {
-                $attendees = $this->validateAttendees((array) $request->input('attendees', []), $units->count(), $units->pluck('gender')->all());
+                $attendees = $this->validateAttendees((array) $request->input('attendees', []), $units->count(), $units->pluck('gender')->all(), $units->map(fn ($u) => $u['category'] ?? 'admission')->all());
             } catch (ValidationException $e) {
                 $errors = array_merge($errors, $e->errors());
             }
@@ -796,8 +796,11 @@ class CheckoutController extends Controller
         $groups = [];
         $index = 0;
         foreach ($units as $unit) {
-            $key = (int) $unit['ticket_id'];
-            $groups[$key] ??= ['name' => (string) $unit['ticket_name'], 'price' => (float) $unit['ticket_price'], 'is_couple' => (bool) ($unit['is_couple'] ?? false), 'gender' => $unit['gender'] ?? null, 'indexes' => []];
+            $key = (int) $unit['ticket_id'].'|'.(int) ($unit['period_id'] ?? 0);
+            $groups[$key] ??= ['name' => (string) $unit['ticket_name'], 'price' => (float) $unit['ticket_price'], 'is_couple' => (bool) ($unit['is_couple'] ?? false), 'gender' => $unit['gender'] ?? null, 'indexes' => [],
+                'accommodation' => ($unit['category'] ?? 'admission') === 'accommodation',
+                'stay' => isset($unit['period_id']) ? ['period_name' => $unit['period_name'], 'check_in_at' => $unit['check_in_at'], 'check_out_at' => $unit['check_out_at'], 'nights' => $unit['nights'],
+                    'guests' => \App\Models\EventTicket::formatGuests($unit['minimum_guests'] ?? null, $unit['maximum_guests'] ?? null)] : null];
             $groups[$key]['indexes'][] = $index++;
         }
 
@@ -888,7 +891,7 @@ class CheckoutController extends Controller
      *
      * @return array<int, array<string, string>>
      */
-    private function validateAttendees(array $attendees, int $count, array $fixedGenders = []): array
+    private function validateAttendees(array $attendees, int $count, array $fixedGenders = [], array $categories = []): array
     {
         $attendees = array_values($attendees);
 
@@ -922,10 +925,16 @@ class CheckoutController extends Controller
             if (! filter_var($row['email'], FILTER_VALIDATE_EMAIL) || self::isBlockedEmailDomain($row['email'])) {
                 $errors["attendees.$index.email"] = 'Valid email is required.';
             }
-            if (! in_array($row['gender'], ['male', 'female'], true)) {
+            // An accommodation unit needs one booking holder (name, phone, email) and nothing more: it is not an admission ticket.
+            $booking = ($categories[$index] ?? 'admission') === 'accommodation';
+            if ($booking) {
+                $row['gender'] = in_array($row['gender'], ['male', 'female'], true) ? $row['gender'] : '';
+            } elseif (! in_array($row['gender'], ['male', 'female'], true)) {
                 $errors["attendees.$index.gender"] = 'Gender is required.';
             }
-            if ($row['social_profile'] === '') {
+            if ($booking && $row['social_profile'] === '') {
+                // optional for a booking holder
+            } elseif ($row['social_profile'] === '') {
                 $errors["attendees.$index.social_profile"] = 'Social media link is required.';
             } else {
                 if (! preg_match('#^https?://#i', $row['social_profile'])) {

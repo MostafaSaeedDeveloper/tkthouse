@@ -84,6 +84,7 @@
                             <div class="tkt-pticket-list__text">
                                 <b>{{ $ticket->holder_name ?: 'Attendee' }}</b>
                                 <span>{{ $ticket->ticket_name }} · #{{ $ticket->ticket_number }}</span>
+                                @include('partials.accommodation-line', ['item' => $ticket->orderItem])
                                 @if($ticket->holder_email)<small>{{ $ticket->holder_email }}</small>@endif
                             </div>
                             <x-tkt.badge :variant="$tVariant">{{ $tLabel }}</x-tkt.badge>
@@ -98,6 +99,7 @@
                             <div class="tkt-pticket-list__text">
                                 <b>{{ $item->holder_name ?: 'Attendee' }}</b>
                                 <span>{{ $item->ticket_name }} × {{ $item->quantity }}</span>
+                                @include('partials.accommodation-line', ['item' => $item])
                                 @if($item->holder_email)<small>{{ $item->holder_email }}</small>@endif
                             </div>
                         </li>

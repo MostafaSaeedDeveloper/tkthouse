@@ -27,7 +27,8 @@
 <p class="a-ev-context">Showing <strong>{{ $event->name }}</strong> within <strong>{{ $rangeLabel }}</strong>.</p>
 
 <div class="a-grid a-grid--4">
-    <x-admin.kpi label="Tickets Sold" :value="number_format($ticketsSold)" icon="fa-ticket" />
+    <x-admin.kpi :label="$accommodationUnits !== null ? 'Admission Tickets Sold' : 'Tickets Sold'" :value="number_format($ticketsSold)" icon="fa-ticket" />
+    @if($accommodationUnits !== null)<x-admin.kpi label="Accommodation Units Sold" :value="number_format($accommodationUnits)" icon="fa-campground" />@endif
     <x-admin.kpi label="Invitations Sent" :value="number_format($guestInvitations)" icon="fa-envelope" />
     <x-admin.kpi label="Guest List Check-ins" :value="number_format($guestCheckedIn)" icon="fa-user-check" />
     <x-admin.kpi label="Paid Check-ins" :value="number_format($paidCheckedIn)" icon="fa-circle-check" />

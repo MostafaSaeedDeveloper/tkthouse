@@ -84,4 +84,71 @@ final class OrderPresenter
     {
         return $order->items->pluck('ticket_name')->map(fn ($name) => trim((string) $name))->filter()->unique()->count();
     }
+
+    public const TYPE_LABELS = ['admission' => 'Admission', 'accommodation' => 'Accommodation', 'mixed' => 'Mixed'];
+
+    /**
+     * Admission, accommodation or mixed, from the order's actual items. Older items carry no category stamp: they follow the
+     * category of their ticket (a ticket that is not accommodation, or no ticket at all, counts as admission).
+     */
+    public static function type(Order $order): ?string
+    {
+        if ($order->items->isEmpty()) {
+            return null;
+        }
+        $acc = $order->items->filter(fn ($item) => $item->isAccommodation())->count();
+
+        return $acc === 0 ? 'admission' : ($acc === $order->items->count() ? 'accommodation' : 'mixed');
+    }
+
+    public static function typeLabel(?string $type): string
+    {
+        return self::TYPE_LABELS[$type] ?? '';
+    }
+
+    /**
+     * Accommodation lines of the order, one per accommodation ticket and stay, for the order screens and exports.
+     *
+     * @return Collection<int, array{name: string, units: int, stay: ?array, price: float, total: float, guests: ?string}>
+     */
+    public static function stays(Order $order): Collection
+    {
+        return $order->items->filter(fn ($item) => $item->isAccommodation())
+            ->groupBy(fn ($item) => (int) $item->event_ticket_id.'|'.(int) $item->accommodation_period_id)
+            ->map(function ($group) {
+                $first = $group->first();
+                $stay = $first->stay();
+                $name = (string) ($stay['accommodation_name'] ?? '');
+                if ($name === '') {
+                    $name = trim((string) $first->ticket_name);
+                    $prefix = trim((string) $first->event?->name).' - ';
+                    if ($prefix !== ' - ' && str_starts_with($name, $prefix)) {
+                        $name = trim(substr($name, strlen($prefix)));
+                    }
+                }
+
+                return [
+                    'name' => $name,
+                    'units' => (int) $group->sum(fn ($item) => max(1, (int) $item->quantity)),
+                    'stay' => $stay,
+                    'price' => (float) $first->ticket_price,
+                    'total' => (float) $group->sum(fn ($item) => (float) $item->line_total),
+                    'guests' => $stay ? \App\Models\EventTicket::formatGuests($stay['minimum_guests'] ?? null, $stay['maximum_guests'] ?? null) : null,
+                ];
+            })->values();
+    }
+
+    /** One line of text per stay (exports). */
+    public static function staysText(Order $order): string
+    {
+        return self::stays($order)->map(function ($s) {
+            if (! $s['stay']) {
+                return $s['units'].' × '.$s['name'].' (no stay recorded)';
+            }
+            $in = \Illuminate\Support\Carbon::parse($s['stay']['check_in_at'])->timezone(config('app.timezone'));
+            $out = \Illuminate\Support\Carbon::parse($s['stay']['check_out_at'])->timezone(config('app.timezone'));
+
+            return $s['units'].' × '.$s['name'].' — '.$s['stay']['period_name'].' ('.$in->format('Y-m-d H:i').' → '.$out->format('Y-m-d H:i').')';
+        })->implode('; ');
+    }
 }

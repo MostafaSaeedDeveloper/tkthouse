@@ -78,7 +78,9 @@
             }
 
             var payload = Object.keys(cart).map(function (id) {
-                return { ticket_id: parseInt(id.replace('ticket-', ''), 10), qty: cart[id].qty };
+                var item = cart[id];
+                if (item.periodId) return { ticket_id: item.ticketId, qty: item.qty, period_id: item.periodId };
+                return { ticket_id: parseInt(id.replace('ticket-', ''), 10), qty: item.qty };
             }).filter(function (item) { return !isNaN(item.ticket_id); });
 
             var encoded = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -89,14 +91,25 @@
             var ids = Object.keys(cart);
             var subtotal = 0;
             var count = 0;
+            var tickets = 0;
+            var units = 0;
             linesEl.innerHTML = '';
 
             ids.forEach(function (id) {
                 var item = cart[id];
                 subtotal += item.price * item.qty;
                 count += item.qty;
-                linesEl.appendChild(line(item.name, money(item.price * item.qty), 'tkt-summary__line--item', item.qty + ' × ' + money(item.price)));
+                if (item.periodId) units += item.qty; else tickets += item.qty;
+                var row = line(item.name, money(item.price * item.qty), 'tkt-summary__line--item' + (item.periodId ? ' tkt-summary__line--stay' : ''), item.qty + ' × ' + money(item.price) + (item.periodId ? ' per stay' : ''));
+                if (item.stay) {
+                    var st = document.createElement('small');
+                    st.className = 'tkt-summary__stay';
+                    st.textContent = item.stay;
+                    row.firstChild.appendChild(st);
+                }
+                linesEl.appendChild(row);
             });
+            segCounts(tickets, units);
 
             var feeTotal = 0;
             if (ids.length) {
@@ -111,7 +124,12 @@
             }
 
             totalEl.textContent = money(subtotal + feeTotal);
-            if (countEl) countEl.textContent = count > 0 ? count + (count === 1 ? ' ticket' : ' tickets') : 'No tickets selected';
+            if (countEl) {
+                var parts = [];
+                if (tickets) parts.push(tickets + (tickets === 1 ? ' ticket' : ' tickets'));
+                if (units) parts.push(units + (units === 1 ? ' stay unit' : ' stay units'));
+                countEl.textContent = parts.length ? parts.join(' · ') : (accRoot && !root.querySelector('.tkt-ticket') ? 'Nothing selected' : 'No tickets selected');
+            }
             summary.classList.toggle('has-items', ids.length > 0);
             document.body.classList.toggle('tkt-has-bar', ids.length > 0 && mobile.matches);
             if (!ids.length) { closeSheet(); if (typeof showClear === 'function') showClear(false); }
@@ -161,6 +179,182 @@
                 set(current + step);
             });
         });
+
+        /* ---- segmented control: Event Tickets | Accommodation (panels are only hidden, selections stay) ---- */
+        var segBtns = Array.prototype.slice.call(root.querySelectorAll('[data-seg]'));
+        function showSeg(name, focus) {
+            segBtns.forEach(function (b) {
+                var on = b.dataset.seg === name;
+                b.classList.toggle('is-active', on);
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+                b.tabIndex = on ? 0 : -1;
+                if (on && focus) b.focus();
+            });
+            Array.prototype.forEach.call(root.querySelectorAll('[data-seg-panel]'), function (p) { p.hidden = p.dataset.segPanel !== name; });
+        }
+        segBtns.forEach(function (b, i) {
+            b.addEventListener('click', function () { showSeg(b.dataset.seg); });
+            b.addEventListener('keydown', function (e) {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+                e.preventDefault();
+                showSeg(segBtns[(i + (e.key === 'ArrowRight' ? 1 : segBtns.length - 1)) % segBtns.length].dataset.seg, true);
+            });
+        });
+        function segCounts(tickets, units) {
+            segBtns.forEach(function (b) {
+                var el = b.querySelector('[data-seg-count]');
+                if (!el) return;
+                var n = b.dataset.seg === 'stay' ? units : tickets;
+                el.hidden = n === 0;
+                el.textContent = String(n);
+            });
+        }
+        // Every regular ticket sold out: open on the accommodation panel instead of a sold-out message.
+        var ticketsPanel = root.querySelector('[data-seg-panel="tickets"]');
+        if (segBtns.length && ticketsPanel && !ticketsPanel.querySelector('.tkt-ticket')) showSeg('stay');
+
+        /* ---- accommodation: one stay at a time, units per accommodation type, price per whole stay ---- */
+        var accRoot = root.querySelector('[data-acc]');
+        if (accRoot) (function () {
+            var data = { periods: [], tickets: [], limitedAt: 3 };
+            try { data = JSON.parse(accRoot.querySelector('[data-acc-data]').textContent); } catch (e) {}
+            var periods = {}; data.periods.forEach(function (p) { periods[p.id] = p; });
+            var tickets = {}; data.tickets.forEach(function (t) { tickets[t.id] = t; });
+            var stayBtns = Array.prototype.slice.call(accRoot.querySelectorAll('[data-acc-period]'));
+            var unitCards = Array.prototype.slice.call(accRoot.querySelectorAll('[data-acc-ticket]'));
+            var hint = accRoot.querySelector('[data-acc-hint]');
+            var notice = accRoot.querySelector('[data-acc-notice]');
+            var current = null; // selected period id
+            var qty = {}; // ticket id -> units for the selected stay
+
+            function fmt(iso, withTime) {
+                var d = new Date(iso);
+                var opts = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Cairo' };
+                if (withTime) { opts.hour = 'numeric'; opts.minute = '2-digit'; opts.hour12 = true; }
+                return d.toLocaleString('en-GB', opts);
+            }
+            function whole(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+            function offer(tid) { return current && tickets[tid] ? tickets[tid].offers[current] : null; }
+            function limit(tid) { var o = offer(tid); return o ? Math.min(o.left, tickets[tid].max) : 0; }
+            function stayText(p) { return p.name + ' · ' + fmt(p.check_in_at, true) + ' → ' + fmt(p.check_out_at, true) + ' · ' + p.nights + (p.nights === 1 ? ' night' : ' nights'); }
+
+            function key(tid) { return 'acc-' + tid; }
+            function sync(tid) {
+                var n = qty[tid] || 0;
+                if (n > 0 && current) {
+                    var t = tickets[tid];
+                    cart[key(tid)] = { name: t.name, price: offer(tid).price, qty: n, ticketId: t.id, periodId: current, stay: stayText(periods[current]) };
+                } else {
+                    delete cart[key(tid)];
+                }
+                setters[key(tid)] = function (v) { qty[tid] = v; sync(tid); paint(); };
+            }
+
+            function paint() {
+                stayBtns.forEach(function (b) {
+                    var on = String(current) === b.dataset.accPeriod;
+                    b.classList.toggle('is-selected', on);
+                    b.setAttribute('aria-checked', on ? 'true' : 'false');
+                });
+                if (current) stayBtns.forEach(function (b) { b.tabIndex = String(current) === b.dataset.accPeriod ? 0 : -1; });
+                if (hint) hint.hidden = !!current;
+                unitCards.forEach(function (card) {
+                    var tid = card.dataset.accTicket;
+                    var t = tickets[tid];
+                    var o = offer(tid);
+                    var n = qty[tid] || 0;
+                    var priceEl = card.querySelector('[data-acc-price]');
+                    var stateEl = card.querySelector('[data-acc-state]');
+                    var minus = card.querySelector('[data-step="-1"]');
+                    var plus = card.querySelector('[data-step="1"]');
+                    var out = card.querySelector('output');
+                    var state = 'waiting';
+                    if (current && !o) state = 'off';
+                    else if (o && o.left === 0) state = 'full';
+                    else if (o && o.left <= data.limitedAt) state = 'limited';
+                    else if (o) state = 'open';
+                    ['is-waiting', 'is-off', 'is-full', 'is-limited'].forEach(function (c) { card.classList.remove(c); });
+                    if (state !== 'open') card.classList.add('is-' + state);
+                    card.classList.toggle('is-selected', n > 0);
+                    priceEl.innerHTML = '';
+                    if (o) {
+                        priceEl.appendChild(document.createTextNode(whole(o.price) + ' '));
+                    } else {
+                        var from = document.createElement('span'); from.className = 'tkt-accunit__from'; from.textContent = 'From ';
+                        priceEl.appendChild(from);
+                        priceEl.appendChild(document.createTextNode(whole(t.from) + ' '));
+                    }
+                    var cur = document.createElement('small'); cur.textContent = 'EGP'; priceEl.appendChild(cur);
+                    stateEl.className = 'tkt-accunit__state' + (state === 'full' || state === 'off' ? ' is-bad' : state === 'limited' ? ' is-warn' : state === 'open' ? ' is-ok' : '');
+                    stateEl.textContent = state === 'off' ? 'Not offered for this stay' : state === 'full' ? 'Fully booked' : state === 'limited' ? 'Only ' + o.left + ' left' : state === 'open' ? 'Available' : 'Choose a stay first';
+                    out.textContent = String(n);
+                    minus.disabled = n === 0;
+                    plus.disabled = !o || n >= limit(tid);
+                    card.setAttribute('aria-disabled', state === 'off' || state === 'full' ? 'true' : 'false');
+                });
+            }
+
+            function say(msg) {
+                if (!notice) return;
+                notice.hidden = !msg;
+                notice.textContent = msg || '';
+            }
+
+            function choose(pid) {
+                pid = parseInt(pid, 10);
+                if (!periods[pid] || pid === current) return;
+                var previous = current;
+                current = pid;
+                var dropped = [];
+                var reduced = [];
+                Object.keys(qty).forEach(function (tid) {
+                    var n = qty[tid] || 0;
+                    if (!n) return;
+                    var cap = limit(tid);
+                    if (cap === 0) { dropped.push(tickets[tid].name); qty[tid] = 0; }
+                    else if (n > cap) { reduced.push(tickets[tid].name + ' (now ' + cap + ')'); qty[tid] = cap; }
+                    sync(tid);
+                });
+                var msgs = [];
+                if (previous && Object.keys(qty).some(function (t) { return qty[t] > 0; })) msgs.push('Your selection moved to ' + periods[pid].name + ' and prices were updated.');
+                if (dropped.length) msgs.push(dropped.join(', ') + (dropped.length === 1 ? ' is' : ' are') + ' not available for ' + periods[pid].name + ' and ' + (dropped.length === 1 ? 'was' : 'were') + ' removed.');
+                if (reduced.length) msgs.push('Fewer units are left for ' + periods[pid].name + ': ' + reduced.join(', ') + '.');
+                say(msgs.join(' '));
+                paint();
+                render();
+            }
+
+            stayBtns.forEach(function (b, i) {
+                b.addEventListener('click', function () { choose(b.dataset.accPeriod); });
+                b.addEventListener('keydown', function (e) {
+                    var dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 0;
+                    if (!dir) return;
+                    e.preventDefault();
+                    var next = stayBtns[(i + dir + stayBtns.length) % stayBtns.length];
+                    next.focus();
+                    choose(next.dataset.accPeriod);
+                });
+            });
+
+            unitCards.forEach(function (card) {
+                var tid = card.dataset.accTicket;
+                card.querySelector('[data-step="-1"]').addEventListener('click', function () {
+                    qty[tid] = Math.max(0, (qty[tid] || 0) - 1); sync(tid); paint(); render();
+                });
+                card.querySelector('[data-step="1"]').addEventListener('click', function () {
+                    var cap = limit(tid);
+                    if ((qty[tid] || 0) >= cap) {
+                        var o = offer(tid);
+                        toast(o && o.left <= tickets[tid].max ? 'Only ' + o.left + ' left for this stay.' : 'Maximum for this accommodation is ' + tickets[tid].max + ' per order.');
+                        return;
+                    }
+                    qty[tid] = (qty[tid] || 0) + 1; sync(tid); paint(); render();
+                });
+            });
+
+            // With a single stay there is nothing to choose.
+            if (stayBtns.length === 1) choose(stayBtns[0].dataset.accPeriod); else paint();
+        })();
 
         /* ---- order details sheet (mobile bottom bar) ---- */
         function openSheet() {

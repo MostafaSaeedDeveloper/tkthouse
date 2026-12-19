@@ -52,6 +52,7 @@
                             <div class="tkt-tcard__body">
                                 <b class="tkt-tcard__name">{{ $ticket->holder_name ?: 'Attendee' }}</b>
                                 <span class="tkt-tcard__type">{{ $ticket->ticket_name }}</span>
+                                @include('partials.accommodation-line', ['item' => $ticket->orderItem])
                                 <small>#{{ $ticket->ticket_number }}</small>
                                 <x-tkt.badge :variant="$variant">{{ $label }}</x-tkt.badge>
                             </div>

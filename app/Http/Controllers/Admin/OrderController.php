@@ -185,7 +185,7 @@ class OrderController extends Controller
     {
         $this->abortIfOrderNotAccessible($request, $order, false);
 
-        $order->load(['customer', 'items.ticket', 'items.event:id,name,event_date,end_date,event_time,location', 'items.issuedTickets.dashboardTicket', 'user', 'promoCode']);
+        $order->load(['customer', 'items.ticket', 'items.eventTicket:id,ticket_category', 'items.event:id,name,event_date,end_date,event_time,location', 'items.issuedTickets.dashboardTicket', 'user', 'promoCode']);
         $paymentAttempts = $order->paymentAttempts()->with(['integrationAccount', 'failedWebhookEvent'])->latest()->get();
 
         $paymentMethodLabel = PaymentMethod::query()
@@ -791,7 +791,7 @@ class OrderController extends Controller
         }
 
         // visibleTo() is the same scope the list uses: an agent only ever exports the orders they can see (their own).
-        $ordersQuery = Order::query()->visibleTo($request->user())->with(['customer', 'items.event', 'assignedUser:id,name', 'assignees:users.id,users.name']);
+        $ordersQuery = Order::query()->visibleTo($request->user())->with(['customer', 'items.event', 'items.eventTicket:id,ticket_category', 'assignedUser:id,name', 'assignees:users.id,users.name']);
         $this->applyManagedEventsScope($ordersQuery, $managedEvents);
 
         $this->applyOrderFilters($ordersQuery, $request, $canFilterByEvent);
@@ -810,6 +810,8 @@ class OrderController extends Controller
             'status'         => 'Status',
             'payment_method' => 'Payment Method',
             'origin' => 'Origin',
+            'order_type'     => 'Order Type',
+            'accommodation'  => 'Accommodation',
             'created_at'     => 'Created At',
             'paid_at'        => 'Paid At',
         ] + ($canSeeAssignment ? ['assigned_to' => 'Assigned To'] : []);
@@ -851,6 +853,8 @@ class OrderController extends Controller
                     'status'         => $order->status,
                     'payment_method' => $order->payment_method,
                     'origin'         => \App\Support\OrderOrigin::label($order->origin),
+                    'order_type'     => \App\Support\OrderPresenter::typeLabel(\App\Support\OrderPresenter::type($order)),
+                    'accommodation'  => \App\Support\OrderPresenter::staysText($order),
                     'created_at'     => optional($order->created_at)->format('Y-m-d H:i'),
                     'paid_at'        => optional($order->paid_at)->format('Y-m-d H:i') ?? '',
                     'assigned_to'    => collect([$order->assignedUser?->name])->merge($order->assignees->pluck('name'))->filter()->unique()->implode(', '),
@@ -890,9 +894,9 @@ class OrderController extends Controller
     {
         return [
             'customer:id,first_name,last_name,email,phone',
-            'items:id,order_id,event_id,event_ticket_id,ticket_name,ticket_price,quantity,line_total',
-            'items.event:id,name',
-            'items.eventTicket:id,color',
+            'items:id,order_id,event_id,event_ticket_id,ticket_name,ticket_price,quantity,line_total,ticket_category,accommodation_period_id,accommodation_snapshot',
+            'items.event:id,name,event_type',
+            'items.eventTicket:id,color,ticket_category',
             'assignedUser:id,name',
             'assignees:users.id,users.name',
             'latestPaymentAttempt',
@@ -992,6 +996,23 @@ class OrderController extends Controller
             $request->input('origin') === 'none'
                 ? $query->whereNull('origin')
                 : $query->where('origin', \App\Support\OrderOrigin::normalize((string) $request->input('origin')));
+        }
+
+        // Order type from the actual items: an item is accommodation when stamped so, or (older items) when its ticket is.
+        $type = (string) $request->input('order_type', '');
+        if (in_array($type, ['admission', 'accommodation', 'mixed'], true)) {
+            $accItem = fn ($i) => $i->where(fn ($w) => $w->where('order_items.ticket_category', \App\Models\EventTicket::ACCOMMODATION)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('order_items.ticket_category')
+                    ->whereIn('order_items.event_ticket_id', \App\Models\EventTicket::query()->select('id')->where('ticket_category', \App\Models\EventTicket::ACCOMMODATION))));
+            $admItem = fn ($i) => $i->where(fn ($w) => $w->where('order_items.ticket_category', \App\Models\EventTicket::ADMISSION)
+                ->orWhere(fn ($legacy) => $legacy->whereNull('order_items.ticket_category')
+                    ->where(fn ($t) => $t->whereNull('order_items.event_ticket_id')
+                        ->orWhereNotIn('order_items.event_ticket_id', \App\Models\EventTicket::query()->select('id')->where('ticket_category', \App\Models\EventTicket::ACCOMMODATION)))));
+            match ($type) {
+                'accommodation' => $query->whereHas('items', $accItem)->whereDoesntHave('items', $admItem),
+                'admission' => $query->whereHas('items', $admItem)->whereDoesntHave('items', $accItem),
+                'mixed' => $query->whereHas('items', $accItem)->whereHas('items', $admItem),
+            };
         }
 
         if (ctype_digit((string) $request->input('event_id', ''))) {

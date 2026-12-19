@@ -18,6 +18,7 @@
         <p><strong>Holder:</strong> {{ $ticket->holder_name }}</p>
         <p><strong>Email:</strong> {{ $ticket->holder_email }}</p>
         <p><strong>Ticket:</strong> {{ $ticket->ticket_name }}</p>
+        @include('partials.accommodation-line', ['item' => $ticket->orderItem, 'style' => 'font-size:12px;margin:0 0 8px'])
         <div><img src="{{ $ticket->qrUrl() }}" width="130"></div>
     </div>
 @endforeach

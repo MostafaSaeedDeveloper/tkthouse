@@ -465,6 +465,12 @@ class PaymentService
             }
         }
 
+        // Accommodation: an order whose hold may have lapsed (late payment) is honoured only if its whole stay can still be fulfilled.
+        // Otherwise the payment stays recorded and the order is flagged for staff in Orders; nothing is refunded automatically.
+        if ($shortage = app(\App\Services\Accommodation\AccommodationInventory::class)->orderShortage($order)) {
+            return $shortage;
+        }
+
         if ($strict) {
             foreach ($order->items as $item) {
                 $event = $events->get($item->event_id);

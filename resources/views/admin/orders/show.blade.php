@@ -15,8 +15,12 @@
   $ticketCount = \App\Support\OrderPresenter::ticketCount($order);
   $events = $order->items->pluck('event')->filter()->unique('id')->values();
   // One row per distinct ticket name + unit price; ticket names are free text, so nothing is inferred from them.
-  $ticketLines = $order->items->groupBy(fn ($i) => trim((string) $i->ticket_name).'|'.(float) $i->ticket_price)->map(fn ($rows) => [
+  $orderType = \App\Support\OrderPresenter::type($order);
+  $stayDate = fn ($iso) => \Illuminate\Support\Carbon::parse($iso)->timezone(config('app.timezone'));
+  $ticketLines = $order->items->groupBy(fn ($i) => trim((string) $i->ticket_name).'|'.(float) $i->ticket_price.'|'.(int) $i->accommodation_period_id)->map(fn ($rows) => [
       'name' => trim((string) $rows->first()->ticket_name) ?: 'Ticket',
+      'acc' => $rows->first()->isAccommodation(),
+      'stay' => $rows->first()->stay(),
       'unit' => (float) $rows->first()->ticket_price,
       'qty' => (int) $rows->sum(fn ($i) => max(1, (int) $i->quantity)),
       'total' => (float) $rows->sum('line_total'),
@@ -110,7 +114,7 @@
     </x-admin.card>
     @endif
 
-    <x-admin.card flush title="Purchased Tickets" :subtitle="$ticketCount.' ticket'.($ticketCount === 1 ? '' : 's').' · '.$ticketLines->count().' ticket '.($ticketLines->count() === 1 ? 'type' : 'types')">
+    <x-admin.card flush title="Purchased Tickets" :subtitle="$ticketCount.' ticket'.($ticketCount === 1 ? '' : 's').' · '.$ticketLines->count().' ticket '.($ticketLines->count() === 1 ? 'type' : 'types').($orderType && $orderType !== 'admission' ? ' · '.\App\Support\OrderPresenter::typeLabel($orderType).' order' : '')">
       @if($ticketLines->isEmpty())
         <x-admin.empty icon="fa-ticket" title="No tickets found" />
       @else
@@ -119,7 +123,10 @@
           <tbody>
           @foreach($ticketLines as $line)
             <tr>
-              <td data-label="Ticket" class="a-wrap"><span class="a-table__main">{{ $line['name'] }}</span></td>
+              <td data-label="Ticket" class="a-wrap"><span class="a-table__main">{{ $line['name'] }}</span>
+                @if($line['acc'])<span class="a-ord-kind a-ord-kind--accommodation">Accommodation</span>
+                  @if($line['stay'])<span class="a-table__sub">{{ $line['stay']['period_name'] }} · {{ $stayDate($line['stay']['check_in_at'])->format('d M, H:i') }} → {{ $stayDate($line['stay']['check_out_at'])->format('d M, H:i') }} · price per stay</span>@else<span class="a-table__sub">No stay recorded (sold before stays were set up)</span>@endif
+                @endif</td>
               <td data-label="Qty" class="a-num">{{ $line['qty'] }}</td>
               <td data-label="Unit price" class="a-num">{{ $money($line['unit']) }}</td>
               <td data-label="Total" class="a-num"><strong>{{ $money($line['total']) }}</strong></td>
@@ -145,6 +152,22 @@
           <div style="min-width:0">
             <div class="a-ord-item__name">{{ $item->holder_name ?: '—' }}@if($item->holder_gender) <span class="a-ord-chip">{{ ucwords(str_replace('_', ' ', (string) $item->holder_gender)) }}</span>@endif</div>
             <div class="a-ord-item__ticket">{{ $item->ticket_name }}@if((int) $item->quantity > 1) <span class="a-ord-chip">× {{ $item->quantity }}</span>@endif</div>
+            @if($item->isAccommodation())
+              @php $itemStay = $item->stay(); @endphp
+              <div class="a-ord-stay">
+                <span class="a-ord-kind a-ord-kind--accommodation" style="margin:0">Accommodation</span> <b>Booking holder</b> for 1 unit
+                @if($itemStay)
+                  · {{ $itemStay['period_name'] }} · {{ (int) $itemStay['nights'] }} {{ \Illuminate\Support\Str::plural('night', (int) $itemStay['nights']) }}@if($g = \App\Models\EventTicket::formatGuests($itemStay['minimum_guests'] ?? null, $itemStay['maximum_guests'] ?? null)) · capacity {{ $g }}@endif
+                  <div class="a-ord-stay__grid">
+                    <div><small>Check-in</small>{{ $stayDate($itemStay['check_in_at'])->format('D d M Y, H:i') }}</div>
+                    <div><small>Check-out</small>{{ $stayDate($itemStay['check_out_at'])->format('D d M Y, H:i') }}</div>
+                  </div>
+                  <div class="a-muted" style="font-size:12px;margin-top:4px">{{ $money($item->ticket_price) }} per stay (whole unit). Capacity is not attendance.</div>
+                @else
+                  <div class="a-muted" style="font-size:12px;margin-top:4px">Sold before stays were set up: no stay recorded on this item.</div>
+                @endif
+              </div>
+            @endif
             <ul class="a-ord-contact">
               @if($item->holder_email)<li><i class="fa fa-envelope" aria-hidden="true"></i><a href="mailto:{{ $item->holder_email }}">{{ $item->holder_email }}</a></li>@endif
               @if($item->holder_phone)<li><i class="fa fa-phone" aria-hidden="true"></i><a href="tel:{{ preg_replace('/[^\d+]/', '', (string) $item->holder_phone) }}">{{ $item->holder_phone }}</a></li>@endif

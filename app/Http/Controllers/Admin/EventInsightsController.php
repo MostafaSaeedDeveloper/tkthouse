@@ -30,7 +30,7 @@ class EventInsightsController extends Controller
         [$startAt, $endAt, $rangeLabel] = $this->resolveRange($request, $selectedRange);
 
         $paidItemsQuery = $this->eventOrderItemsQuery($event, $startAt, $endAt);
-        $paidItems = $paidItemsQuery->get(['order_id', 'ticket_name', 'quantity', 'line_total', 'created_at']);
+        $paidItems = $paidItemsQuery->get(['order_id', 'event_ticket_id', 'ticket_name', 'quantity', 'line_total', 'created_at', 'ticket_category']);
 
         $orderTotals = $paidItems
             ->groupBy('order_id')
@@ -56,6 +56,16 @@ class EventInsightsController extends Controller
 
         $ordersCount = (int) $paidItems->pluck('order_id')->unique()->count();
         $ticketsSold = (int) $paidItems->sum('quantity');
+        // Accommodation units are counted apart from admission: a unit is one stay, whatever its guest capacity, never attendance.
+        // Revenue above is unchanged (each order's total is counted once).
+        $accommodationUnits = null;
+        if ($event->isAccommodation()) {
+            $accTicketIds = \App\Models\EventTicket::query()->where('event_id', $event->id)->where('ticket_category', \App\Models\EventTicket::ACCOMMODATION)->pluck('id')->all();
+            $accommodationUnits = (int) $paidItems->filter(fn (OrderItem $item) => $item->ticket_category !== null
+                ? $item->ticket_category === \App\Models\EventTicket::ACCOMMODATION
+                : in_array((int) $item->event_ticket_id, $accTicketIds, true))->sum('quantity');
+            $ticketsSold -= $accommodationUnits;
+        }
 
         $guestTicketsQuery = Ticket::query()
             ->where('source', 'guest_list')
@@ -109,6 +119,7 @@ class EventInsightsController extends Controller
         return view('admin.events.dashboard', compact(
             'event',
             'ticketsSold',
+            'accommodationUnits',
             'guestInvitations',
             'guestCheckedIn',
             'grossRevenue',

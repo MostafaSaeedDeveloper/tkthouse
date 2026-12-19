@@ -19,6 +19,17 @@
     }, $lineupRows);
 
     $ticketSync = app(\App\Services\Events\EventTicketSync::class);
+    $accInventory = app(\App\Services\Accommodation\AccommodationInventory::class);
+    if (isset($event)) { $event->loadMissing('tickets.accommodationRates'); }
+    $eventType = old('event_type', $event->event_type ?? 'standard');
+    $selectorEnabled = (bool) old('accommodation_selector_enabled', $event->accommodation_selector_enabled ?? false);
+    $accPeriodsJson = old('accommodation_periods_json') ?: json_encode(['periods' => isset($event) ? $event->accommodationPeriods()->get()->map(fn ($p) => [
+        'id' => $p->id, 'key' => 'p'.$p->id, 'name' => $p->name,
+        'check_in_date' => $p->check_in_at?->format('Y-m-d'), 'check_in_time' => $p->needs_confirmation ? '' : $p->check_in_at?->format('H:i'),
+        'check_out_date' => $p->check_out_at?->format('Y-m-d'), 'check_out_time' => $p->needs_confirmation ? '' : $p->check_out_at?->format('H:i'),
+        'is_active' => (bool) $p->is_active, 'sold' => $p->soldCount(),
+    ])->values()->all() : [], 'removed' => []]);
+    $accReadiness = isset($event) && $event->isAccommodation() ? app(\App\Services\Accommodation\AccommodationReadiness::class)->check($event) : null;
     $ticketRows = old('tickets', isset($event) ? $event->tickets->map(fn($ticket) => [
         'id' => $ticket->id,
         'sold' => $ticketSync->usage($event, $ticket)['total'],
@@ -35,6 +46,13 @@
         'max_per_order' => $ticket->max_per_order,
         'is_couple' => (bool) $ticket->is_couple,
         'gender' => $ticket->gender,
+        'ticket_category' => $ticket->ticket_category ?: 'admission',
+        'minimum_guests' => $ticket->minimum_guests,
+        'maximum_guests' => $ticket->maximum_guests,
+        'accommodation_inventory' => $ticket->accommodation_inventory,
+        'legacy_commitments' => $ticket->legacy_commitments,
+        'legacy_units' => $ticket->isAccommodation() ? $accInventory->legacyUnits($ticket) : 0,
+        'accommodation_rates' => json_encode($ticket->accommodationRates->map(fn ($r) => ['period_key' => 'p'.$r->accommodation_period_id, 'price' => $r->price, 'enabled' => (bool) $r->is_enabled])->values()),
     ])->toArray() : [['status' => 'active', 'color' => '#0d6efd', 'max_per_order' => 10, 'is_couple' => false]]);
 
     if (empty($ticketRows)) {
@@ -54,8 +72,31 @@
 @endphp
 
 <nav class="a-ev-jump" aria-label="Jump to section">
-    <a href="#ev-basic">Basics</a><a href="#ev-sale">Availability</a><a href="#ev-media">Media</a><a href="#ev-content">Content</a><a href="#ev-tickets">Tickets</a><a href="#ev-fees">Fees</a><a href="#ev-lineup">Lineup</a>
+    <a href="#ev-type">Type</a><a href="#ev-basic">Basics</a><a href="#ev-sale">Availability</a><a href="#ev-media">Media</a><a href="#ev-content">Content</a><a href="#ev-accommodation" data-acc-only @if($eventType !== 'accommodation') hidden @endif>Accommodation</a><a href="#ev-tickets">Tickets</a><a href="#ev-fees">Fees</a><a href="#ev-lineup">Lineup</a>
 </nav>
+
+<div class="a-ev-block a-ev-typeblock" id="ev-type" data-event-type-root data-event-type="{{ $eventType }}">
+    <div class="a-ev-section-head"><div><h3>Event type</h3><p class="a-ev-block__desc">Choose what this event sells. You can change it later without affecting existing orders.</p></div></div>
+    <div class="a-ev-types" role="radiogroup" aria-label="Event type">
+        <label class="a-ev-type">
+            <input type="radio" name="event_type" value="standard" @checked($eventType !== 'accommodation')>
+            <span class="a-ev-type__card">
+                <span class="a-ev-type__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 4v16" stroke-dasharray="2 3"/></svg></span>
+                <span class="a-ev-type__text"><b>Standard Event</b><small>Sell regular event admission tickets.</small></span>
+                <span class="a-ev-type__check" aria-hidden="true"><i class="fa fa-check"></i></span>
+            </span>
+        </label>
+        <label class="a-ev-type">
+            <input type="radio" name="event_type" value="accommodation" @checked($eventType === 'accommodation')>
+            <span class="a-ev-type__card">
+                <span class="a-ev-type__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 20V10l7-6 7 6v10"/><path d="M10 20v-5h4v5"/></svg></span>
+                <span class="a-ev-type__text"><b>Accommodation</b><small>Sell accommodation options and regular admission tickets within the same event.</small></span>
+                <span class="a-ev-type__check" aria-hidden="true"><i class="fa fa-check"></i></span>
+            </span>
+        </label>
+    </div>
+    @error('event_type')<div class="a-error" role="alert" style="margin-top:8px">{{ $message }}</div>@enderror
+</div>
 
 <x-admin.form-section id="ev-basic" title="Basic information" description="Name, schedule and where the event takes place." :cols="2">
     <x-admin.field label="Event Name" for="event_name" name="name" required class="is-full">
@@ -167,6 +208,62 @@
     </x-admin.field>
 </x-admin.form-section>
 
+{{-- Accommodation settings: only for accommodation events. Stays are fixed periods; customers never pick their own dates. --}}
+<div class="a-ev-block a-ev-accblock" id="ev-accommodation" data-acc-only @if($eventType !== 'accommodation') hidden @endif>
+    <div class="a-ev-section-head">
+        <div>
+            <h3>Accommodation settings</h3>
+            <p class="a-ev-block__desc">The stays customers can choose. Prices and quantities are set on each accommodation ticket below.</p>
+        </div>
+        <button type="button" class="a-btn a-btn--outline a-btn--sm" data-acc-add-period><i class="fa fa-plus"></i> Add period</button>
+    </div>
+
+    <div class="a-ev-accstatus {{ $selectorEnabled ? 'is-on' : '' }}">
+        <div class="a-ev-accstatus__main">
+            <div class="a-ev-switch">
+                <input type="hidden" name="accommodation_selector_enabled" value="0">
+                <input type="checkbox" role="switch" id="accSelectorEnabled" name="accommodation_selector_enabled" value="1" @checked($selectorEnabled)>
+                <label for="accSelectorEnabled"><b>Accommodation selector on the event page</b>
+                    <small>{{ $selectorEnabled ? 'On — accommodation is booked by stay.' : 'Off — accommodation tickets sell like regular tickets, as before.' }} Turn it on when the checks below are complete.</small></label>
+            </div>
+            @error('accommodation_selector_enabled')<div class="a-error" role="alert">{{ $message }}</div>@enderror
+        </div>
+        @if($accReadiness)
+            @php $issues = collect($accReadiness['tickets'])->filter(fn ($t) => $t['issues']); @endphp
+            @if($accReadiness['blocking'] || $issues->isNotEmpty())
+                <div class="a-ev-accchecks" role="status">
+                    <b><i class="fa fa-circle-exclamation" aria-hidden="true"></i> Needs your input</b>
+                    <ul>
+                        @foreach($accReadiness['blocking'] as $msg)<li>{{ $msg }}</li>@endforeach
+                        @foreach($issues as $t)<li><b>{{ $t['name'] }}:</b> {{ implode(' ', $t['issues']) }}</li>@endforeach
+                    </ul>
+                    @if(collect($accReadiness['tickets'])->contains('ready', true))<small>Complete tickets are sold; incomplete ones stay unavailable until they are finished.</small>@endif
+                </div>
+            @else
+                <div class="a-ev-accchecks is-ok" role="status"><b><i class="fa fa-circle-check" aria-hidden="true"></i> Ready</b> <span>All accommodation tickets are complete.</span></div>
+            @endif
+        @endif
+    </div>
+
+    <div class="a-ev-periods" data-acc-periods>
+        <div class="a-ev-periods__head" aria-hidden="true"><span>Period</span><span>Check-in</span><span>Check-out</span><span>Nights</span><span>Active</span><span></span></div>
+        <div data-acc-period-list></div>
+        <p class="a-hint a-ev-periods__empty" data-acc-period-empty hidden>No stay periods yet. Add one, e.g. “Night 1” or “Full Stay”.</p>
+    </div>
+    <div class="a-ev-applytimes">
+        <span class="a-hint">Same times for every period:</span>
+        <label class="a-sr-only" for="accAllIn">Check-in time for all periods</label><input type="time" id="accAllIn" class="form-control form-control-sm" value="14:00">
+        <span class="a-hint">→</span>
+        <label class="a-sr-only" for="accAllOut">Check-out time for all periods</label><input type="time" id="accAllOut" class="form-control form-control-sm" value="12:00">
+        <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-acc-apply-times>Apply to all</button>
+    </div>
+    @error('periods')<div class="a-error" role="alert">{{ $message }}</div>@enderror
+    @foreach($errors->getMessages() as $key => $messages)
+        @if(str_starts_with($key, 'periods.') || str_starts_with($key, 'accommodation_periods'))<div class="a-error" role="alert">{{ $messages[0] }}</div>@endif
+    @endforeach
+    <input type="hidden" name="accommodation_periods_json" value="{{ $accPeriodsJson }}" data-acc-periods-json>
+</div>
+
 {{-- Ticket types: fully dynamic, add as many as needed --}}
 <div class="a-ev-block" id="ev-tickets">
     <div class="a-ev-section-head">
@@ -178,7 +275,7 @@
     </div>
     <div class="a-ev-rows" id="ticket-rows" data-next-index="{{ count($ticketRows) }}">
         @foreach($ticketRows as $index => $ticket)
-            <div class="a-ev-row a-ev-row--ticket ticket-row" data-ticket-id="{{ $ticket['id'] ?? '' }}" data-sold="{{ $ticket['sold'] ?? 0 }}">
+            <div class="a-ev-row a-ev-row--ticket ticket-row {{ ($ticket['ticket_category'] ?? 'admission') === 'accommodation' && $eventType === 'accommodation' ? 'is-acc' : '' }}" data-ticket-id="{{ $ticket['id'] ?? '' }}" data-sold="{{ $ticket['sold'] ?? 0 }}">
                 @if(!empty($ticket['id']))<input type="hidden" name="tickets[{{ $index }}][id]" value="{{ $ticket['id'] }}">@endif
                 <div class="a-field a-ev-span-2"><label class="form-label" for="tickets-{{ $index }}-name">Ticket Name</label><input class="form-control" id="tickets-{{ $index }}-name" name="tickets[{{ $index }}][name]" value="{{ $ticket['name'] ?? '' }}"></div>
                 <div class="a-field"><label class="form-label" for="tickets-{{ $index }}-price">Price (EGP)</label><input type="number" step="0.01" min="0" class="form-control" id="tickets-{{ $index }}-price" name="tickets[{{ $index }}][price]" value="{{ $ticket['price'] ?? '' }}"></div>
@@ -196,7 +293,7 @@
                 </div>
                 <div class="a-field a-ev-span-2"><label class="form-label" for="tickets-{{ $index }}-label">Label</label><input class="form-control" id="tickets-{{ $index }}-label" name="tickets[{{ $index }}][label]" value="{{ $ticket['label'] ?? '' }}"></div>
                 <div class="a-field a-ev-span-2"><label class="form-label" for="tickets-{{ $index }}-description">Description</label><input class="form-control" id="tickets-{{ $index }}-description" name="tickets[{{ $index }}][description]" value="{{ $ticket['description'] ?? '' }}"></div>
-                <div class="a-field">
+                <div class="a-field ticket-adm-only">
                     <span class="form-label">Couple ticket</span>
                     <div class="form-check">
                         <input type="hidden" name="tickets[{{ $index }}][is_couple]" value="0">
@@ -204,13 +301,38 @@
                         <label class="form-check-label" for="ticket-couple-{{ $index }}">Couples only <span class="a-hint">(sold as 2, max 2 per order)</span></label>
                     </div>
                 </div>
-                <div class="a-field">
+                <div class="a-field ticket-adm-only">
                     <label class="form-label" for="tickets-{{ $index }}-gender">Gender</label>
                     <select class="form-select ticket-gender" id="tickets-{{ $index }}-gender" name="tickets[{{ $index }}][gender]" @disabled((bool) ($ticket['is_couple'] ?? false))>
                         <option value="">Buyer chooses</option>
                         <option value="male" @selected(($ticket['gender'] ?? '') === 'male')>Male only</option>
                         <option value="female" @selected(($ticket['gender'] ?? '') === 'female')>Female only</option>
                     </select>
+                </div>
+                <div class="a-field a-ev-span-6 a-ev-tcat" data-acc-only @if($eventType !== 'accommodation') hidden @endif>
+                    <span class="form-label" id="tickets-{{ $index }}-cat-l">Ticket category</span>
+                    <div class="a-ev-seg" role="radiogroup" aria-labelledby="tickets-{{ $index }}-cat-l">
+                        <label><input type="radio" name="tickets[{{ $index }}][ticket_category]" value="admission" @checked(($ticket['ticket_category'] ?? 'admission') !== 'accommodation') data-ticket-category><span><i class="fa fa-ticket" aria-hidden="true"></i> Admission</span></label>
+                        <label><input type="radio" name="tickets[{{ $index }}][ticket_category]" value="accommodation" @checked(($ticket['ticket_category'] ?? 'admission') === 'accommodation') data-ticket-category><span><i class="fa fa-house" aria-hidden="true"></i> Accommodation</span></label>
+                    </div>
+                </div>
+                <div class="a-ev-span-6 a-ev-accfields" data-acc-fields @if(($ticket['ticket_category'] ?? 'admission') !== 'accommodation') hidden @endif>
+                    <div class="a-ev-accfields__grid">
+                        <div class="a-field"><label class="form-label" for="tickets-{{ $index }}-gmin">Min guests</label><input type="number" min="1" max="50" class="form-control" id="tickets-{{ $index }}-gmin" name="tickets[{{ $index }}][minimum_guests]" value="{{ $ticket['minimum_guests'] ?? '' }}" data-acc-gmin></div>
+                        <div class="a-field"><label class="form-label" for="tickets-{{ $index }}-gmax">Max guests</label><input type="number" min="1" max="50" class="form-control" id="tickets-{{ $index }}-gmax" name="tickets[{{ $index }}][maximum_guests]" value="{{ $ticket['maximum_guests'] ?? '' }}" data-acc-gmax></div>
+                        <div class="a-field a-ev-span-2"><label class="form-label" for="tickets-{{ $index }}-units">Units available</label><input type="number" min="0" max="100000" class="form-control" id="tickets-{{ $index }}-units" name="tickets[{{ $index }}][accommodation_inventory]" value="{{ $ticket['accommodation_inventory'] ?? '' }}" placeholder="e.g. 20" data-acc-units><span class="a-hint">Shared by all stays. “Max per order” is only a purchase limit.</span></div>
+                    @if(($ticket['legacy_units'] ?? 0) > 0)
+                    <div class="a-field a-ev-span-2 a-ev-legacy"><label class="form-label" for="tickets-{{ $index }}-legacy">{{ $ticket['legacy_units'] }} earlier {{ \Illuminate\Support\Str::plural('sale', $ticket['legacy_units']) }} without a stay</label>
+                        <select class="form-select" id="tickets-{{ $index }}-legacy" name="tickets[{{ $index }}][legacy_commitments]" data-acc-legacy>
+                            <option value="">Choose how they count…</option>
+                            <option value="all_periods" @selected(($ticket['legacy_commitments'] ?? '') === 'all_periods')>They occupy every stay (safest)</option>
+                            <option value="excluded" @selected(($ticket['legacy_commitments'] ?? '') === 'excluded')>Already deducted from the units entered</option>
+                        </select><span class="a-hint">Until you choose, they count against every stay.</span></div>
+                    @endif
+                    </div>
+                    <div class="a-ev-matrix" data-acc-matrix></div>
+                    <input type="hidden" name="tickets[{{ $index }}][accommodation_rates]" value="{{ $ticket['accommodation_rates'] ?? '[]' }}" data-acc-rates>
+                    <ul class="a-ev-accissues" data-acc-issues></ul>
                 </div>
                 <div class="a-ev-row__tools a-ev-span-6"><span class="a-ev-handle" title="Drag to reorder" aria-label="Drag to reorder" role="img"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.6"/><circle cx="10.5" cy="3" r="1.6"/><circle cx="3.5" cy="9" r="1.6"/><circle cx="10.5" cy="9" r="1.6"/><circle cx="3.5" cy="15" r="1.6"/><circle cx="10.5" cy="15" r="1.6"/></svg></span><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="-1" aria-label="Move ticket type up"><i class="fa fa-arrow-up"></i></button><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="1" aria-label="Move ticket type down"><i class="fa fa-arrow-down"></i></button><button type="button" class="a-btn a-btn--danger a-btn--sm remove-row" aria-label="Remove ticket type"><i class="fa fa-trash"></i> Remove</button></div>
             </div>
@@ -344,7 +466,7 @@
                 </div>
         <div class="a-field a-ev-span-2"><label class="form-label" for="__ID__-label">Label</label><input class="form-control" id="__ID__-label" name="__NAME__[label]"></div>
         <div class="a-field a-ev-span-2"><label class="form-label" for="__ID__-description">Description</label><input class="form-control" id="__ID__-description" name="__NAME__[description]"></div>
-        <div class="a-field">
+        <div class="a-field ticket-adm-only">
             <span class="form-label">Couple ticket</span>
             <div class="form-check">
                 <input type="hidden" name="__NAME__[is_couple]" value="0">
@@ -352,7 +474,7 @@
                 <label class="form-check-label" for="__ID__">Couples only <span class="a-hint">(sold as 2, max 2 per order)</span></label>
             </div>
         </div>
-        <div class="a-field">
+        <div class="a-field ticket-adm-only">
             <label class="form-label" for="__ID__-gender">Gender</label>
             <select class="form-select ticket-gender" id="__ID__-gender" name="__NAME__[gender]">
                 <option value="">Buyer chooses</option>
@@ -360,6 +482,24 @@
                 <option value="female">Female only</option>
             </select>
         </div>
+                <div class="a-field a-ev-span-6 a-ev-tcat" data-acc-only @if($eventType !== 'accommodation') hidden @endif>
+                    <span class="form-label" id="__ID__-cat-l">Ticket category</span>
+                    <div class="a-ev-seg" role="radiogroup" aria-labelledby="__ID__-cat-l">
+                        <label><input type="radio" name="__NAME__[ticket_category]" value="admission" checked data-ticket-category><span><i class="fa fa-ticket" aria-hidden="true"></i> Admission</span></label>
+                        <label><input type="radio" name="__NAME__[ticket_category]" value="accommodation"  data-ticket-category><span><i class="fa fa-house" aria-hidden="true"></i> Accommodation</span></label>
+                    </div>
+                </div>
+                <div class="a-ev-span-6 a-ev-accfields" data-acc-fields hidden>
+                    <div class="a-ev-accfields__grid">
+                        <div class="a-field"><label class="form-label" for="__ID__-gmin">Min guests</label><input type="number" min="1" max="50" class="form-control" id="__ID__-gmin" name="__NAME__[minimum_guests]" value="" data-acc-gmin></div>
+                        <div class="a-field"><label class="form-label" for="__ID__-gmax">Max guests</label><input type="number" min="1" max="50" class="form-control" id="__ID__-gmax" name="__NAME__[maximum_guests]" value="" data-acc-gmax></div>
+                        <div class="a-field a-ev-span-2"><label class="form-label" for="__ID__-units">Units available</label><input type="number" min="0" max="100000" class="form-control" id="__ID__-units" name="__NAME__[accommodation_inventory]" value="" placeholder="e.g. 20" data-acc-units><span class="a-hint">Shared by all stays. “Max per order” is only a purchase limit.</span></div>
+                    
+                    </div>
+                    <div class="a-ev-matrix" data-acc-matrix></div>
+                    <input type="hidden" name="__NAME__[accommodation_rates]" value="[]" data-acc-rates>
+                    <ul class="a-ev-accissues" data-acc-issues></ul>
+                </div>
         <div class="a-ev-row__tools a-ev-span-6"><span class="a-ev-handle" title="Drag to reorder" aria-label="Drag to reorder" role="img"><svg width="14" height="18" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.6"/><circle cx="10.5" cy="3" r="1.6"/><circle cx="3.5" cy="9" r="1.6"/><circle cx="10.5" cy="9" r="1.6"/><circle cx="3.5" cy="15" r="1.6"/><circle cx="10.5" cy="15" r="1.6"/></svg></span><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="-1" aria-label="Move ticket type up"><i class="fa fa-arrow-up"></i></button><button type="button" class="a-btn a-btn--ghost a-btn--sm move-row" data-dir="1" aria-label="Move ticket type down"><i class="fa fa-arrow-down"></i></button><button type="button" class="a-btn a-btn--danger a-btn--sm remove-row" aria-label="Remove ticket type"><i class="fa fa-trash"></i> Remove</button></div>
     </div>
 </template>
@@ -612,7 +752,8 @@
                     const price = (val('price')?.value || '').trim(), status = val('status');
                     const chips = [];
                     if (status && status.value !== 'active') chips.push('<span class="a-ev-chip a-ev-chip--' + esc(status.value) + '">' + esc(status.selectedOptions[0].textContent) + '</span>');
-                    if (row.querySelector('input[type=checkbox][name$="[is_couple]"]')?.checked) chips.push('<span class="a-ev-chip">Couple</span>');
+                    if (row.classList.contains('is-acc')) chips.push('<span class="a-ev-chip a-ev-chip--acc">Accommodation</span>');
+                    else if (row.querySelector('input[type=checkbox][name$="[is_couple]"]')?.checked) chips.push('<span class="a-ev-chip">Couple</span>');
                     if (val('discount_type')?.value) chips.push('<span class="a-ev-chip">Discount</span>');
                     return '<span class="a-ev-tdot" style="background:' + esc(val('color')?.value || '#0d6efd') + '"></span>' + '%NAME%'
                         + '<span class="a-ev-tprice">' + (price ? esc(price) + ' EGP' : '') + '</span>' + chips.join('');
@@ -820,3 +961,5 @@
 
     })();
 </script>
+
+<script src="{{ asset('admin-v2/event-accommodation.js') }}?v={{ filemtime(public_path('admin-v2/event-accommodation.js')) }}" defer></script>

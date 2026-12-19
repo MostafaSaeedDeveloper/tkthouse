@@ -122,15 +122,24 @@
                     <div class="tkt-ticket-group">
                         <div class="tkt-ticket-group__head">
                             <span class="tkt-ticket-group__name">{{ $group['name'] }}</span>
+                            @if(! empty($group['accommodation']))
+                                <x-tkt.badge variant="primary">Accommodation</x-tkt.badge>
+                                <x-tkt.badge>{{ count($group['indexes']) }} {{ \Illuminate\Support\Str::plural('unit', count($group['indexes'])) }} · {{ $money($group['price']) }} per stay</x-tkt.badge>
+                            @else
                             <x-tkt.badge>{{ count($group['indexes']) }} {{ \Illuminate\Support\Str::plural('ticket', count($group['indexes'])) }} · {{ $money($group['price']) }} each</x-tkt.badge>
+                            @endif
                             @if($group['is_couple'])<x-tkt.badge variant="warning">Couple pass</x-tkt.badge>@endif
                         </div>
+                        @if(! empty($group['stay']))
+                            @include('front.partials.stay', ['stay' => $group['stay']])
+                            <p class="tkt-section-card__sub" style="margin:8px 0 0">One booking holder per unit. Accommodation does not include festival admission.</p>
+                        @endif
 
                         @foreach($group['indexes'] as $pos => $i)
                             <div class="tkt-attendee" data-attendee="{{ $i }}" data-ticket-name="{{ $group['name'] }}" data-couple="{{ $group['is_couple'] ? 1 : 0 }}" data-person="{{ $pos + 1 }}" data-persons="{{ count($group['indexes']) }}">
                                 <div class="tkt-attendee__head">
                                     <div class="tkt-attendee__title">
-                                        {{ $group['is_couple'] ? 'Person '.($pos + 1).' of 2' : 'Ticket '.($pos + 1).' of '.count($group['indexes']) }}
+                                        {{ ! empty($group['accommodation']) ? 'Booking holder · unit '.($pos + 1).' of '.count($group['indexes']) : ($group['is_couple'] ? 'Person '.($pos + 1).' of 2' : 'Ticket '.($pos + 1).' of '.count($group['indexes'])) }}
                                         <span class="tkt-text-muted" style="font-weight:500">· {{ $group['name'] }}</span>
                                     </div>
                                     @if($i === 0)
@@ -153,7 +162,9 @@
                                         <input class="tkt-input {{ $errors->has("attendees.$i.phone") ? 'is-invalid' : '' }}" id="att_{{ $i }}_phone" name="attendees[{{ $i }}][phone]" type="tel" inputmode="tel" value="{{ $attendeeValue($i, 'phone') }}" autocomplete="off" placeholder="100 000 0000" required data-phone-intl data-att-phone>
                                         @error("attendees.$i.phone")<div class="tkt-field__error">{{ $message }}</div>@enderror
                                     </div>
-                                    @if(in_array($group['gender'] ?? null, ['male', 'female'], true))
+                                    @if(! empty($group['accommodation']))
+                                        {{-- A booking holder needs name, email and phone only. --}}
+                                    @elseif(in_array($group['gender'] ?? null, ['male', 'female'], true))
                                         {{-- Gender is fixed by the ticket type: shown, not asked (the server sets it again from the ticket) --}}
                                         <div class="tkt-field">
                                             <span class="tkt-label">Gender</span>
@@ -171,11 +182,13 @@
                                             @error("attendees.$i.gender")<div class="tkt-field__error">{{ $message }}</div>@enderror
                                         </div>
                                     @endif
+                                    @if(empty($group['accommodation']))
                                     <div class="tkt-field">
                                         <label class="tkt-label" for="att_{{ $i }}_social">Social Media Link</label>
                                         <input class="tkt-input {{ $errors->has("attendees.$i.social_profile") ? 'is-invalid' : '' }}" id="att_{{ $i }}_social" name="attendees[{{ $i }}][social_profile]" type="url" inputmode="url" value="{{ $attendeeValue($i, 'social_profile') }}" placeholder="https://instagram.com/username" autocomplete="off" required>
                                         @error("attendees.$i.social_profile")<div class="tkt-field__error">{{ $message }}</div>@enderror
                                     </div>
+                                    @endif
                                 </div>
                             </div>
                         @endforeach

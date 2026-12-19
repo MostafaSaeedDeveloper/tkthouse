@@ -36,13 +36,20 @@ class CheckoutPricing
         $total = round(max(0, $subtotal - $discount) + $feesTotal, 2);
 
         $lines = $units
-            ->groupBy(fn ($unit) => (int) $unit['ticket_id'])
+            ->groupBy(fn ($unit) => (int) $unit['ticket_id'].'|'.(int) ($unit['period_id'] ?? 0))
             ->map(fn (Collection $rows) => [
                 'name' => (string) $rows->first()['ticket_name'],
                 'count' => $rows->count(),
                 'unit_price' => (float) $rows->first()['ticket_price'],
                 'total' => round((float) $rows->sum('ticket_price'), 2),
                 'is_couple' => (bool) ($rows->first()['is_couple'] ?? false),
+                'category' => (string) ($rows->first()['category'] ?? 'admission'),
+                'stay' => isset($rows->first()['period_id']) ? [
+                    'period_name' => $rows->first()['period_name'],
+                    'check_in_at' => $rows->first()['check_in_at'],
+                    'check_out_at' => $rows->first()['check_out_at'],
+                    'nights' => $rows->first()['nights'],
+                ] : null,
             ])
             ->values()
             ->all();

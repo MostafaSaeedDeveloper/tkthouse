@@ -28,7 +28,12 @@ class Event extends Model
         'venue_map',
         'status',
         'requires_booking_approval',
+        'event_type',
     ];
+
+    public const TYPE_STANDARD = 'standard';
+    public const TYPE_ACCOMMODATION = 'accommodation';
+    public const TYPES = [self::TYPE_STANDARD, self::TYPE_ACCOMMODATION];
 
     /** archived_at / archived_by / status_before_archive are set only by EventLifecycle (never mass-assigned from a form). */
 
@@ -39,6 +44,7 @@ class Event extends Model
             'end_date' => 'date',
             'requires_booking_approval' => 'boolean',
             'archived_at' => 'datetime',
+            'accommodation_selector_enabled' => 'boolean',
         ];
     }
 
@@ -129,6 +135,25 @@ class Event extends Model
             : $this->tickets()->reorder()->pluck('status');
 
         return $statuses->contains('sold_out') && ! $statuses->contains('active');
+    }
+
+    public function isAccommodation(): bool
+    {
+        return $this->event_type === self::TYPE_ACCOMMODATION;
+    }
+
+    /**
+     * True when accommodation tickets are sold through the stay selector (event type accommodation AND the explicit switch is on).
+     * Until then accommodation tickets keep selling exactly as before, so there is only ever one sales path for their inventory.
+     */
+    public function usesAccommodationSelector(): bool
+    {
+        return $this->isAccommodation() && (bool) $this->accommodation_selector_enabled;
+    }
+
+    public function accommodationPeriods()
+    {
+        return $this->hasMany(AccommodationPeriod::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function fees()

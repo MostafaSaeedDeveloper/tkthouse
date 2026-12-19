@@ -56,6 +56,7 @@ class PaymentAttempt extends Model
             'event_ended' => ['Event ended', 'The payment arrived but the event has already ended, so the order was not fulfilled automatically. Decide whether to honour it or refund.'],
             'event_not_on_sale' => ['Event off sale', 'The payment arrived but the event is no longer on sale, so the order was not fulfilled automatically. Decide whether to honour it or refund.'],
             'event_missing' => ['Event missing', 'The payment arrived but the order\'s event no longer exists. Refund review required.'],
+            'accommodation_unavailable' => ['Accommodation unavailable', 'The payment arrived after the booking hold had lapsed and the selected accommodation is no longer available for the whole stay, so the order was not fulfilled automatically. Offer another stay or refund.'],
             'ticket_unavailable' => ['Ticket unavailable', 'The payment arrived but a ticket type on the order is no longer active, so the order was not fulfilled automatically. Refund review required.'],
             default => ['Needs review', 'Flagged for review: '.str_replace('_', ' ', (string) $reason).'.'],
         };

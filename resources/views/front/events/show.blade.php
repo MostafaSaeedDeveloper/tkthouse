@@ -18,6 +18,16 @@
     [$available, $unavailable] = $tickets->partition(fn ($t) => ! ($isBookingClosed || $t->status === 'sold_out'));
     $available = $available->values();
     $unavailable = $unavailable->values();
+    // Accommodation events with the stay selector on: accommodation tickets leave the regular list and sell per stay instead.
+    $acc = app(\App\Services\Accommodation\AccommodationStorefront::class)->forEvent($event, $isBookingClosed);
+    if ($acc !== null) {
+        $accIds = \App\Services\Accommodation\AccommodationStorefront::accommodationTicketIds($tickets);
+        $available = $available->reject(fn ($t) => in_array($t->id, $accIds, true))->values();
+        $unavailable = $unavailable->reject(fn ($t) => in_array($t->id, $accIds, true))->values();
+        $tickets = $tickets->reject(fn ($t) => in_array($t->id, $accIds, true))->values();
+    }
+    $hasAcc = $acc !== null && $acc['tickets'] !== [] && ! $isPreviousEvent;
+    $accDays = fn ($iso) => \Illuminate\Support\Carbon::parse($iso)->timezone(config('app.timezone'));
     $descriptionHtml = \App\Support\SafeHtml::clean($event->description);
     $rules = collect(preg_split('/\r\n|\r|\n/', (string) $event->house_rules))->map(fn ($rule) => trim($rule))->filter()->values();
     if ($rules->isEmpty()) {
@@ -96,7 +106,7 @@
 </section>
 
 <div class="tkt-container">
-    @php $showSummary = ! $isPreviousEvent && $available->isNotEmpty(); @endphp
+    @php $showSummary = ! $isPreviousEvent && ($available->isNotEmpty() || $hasAcc); @endphp
     <div class="tkt-event-layout{{ $showSummary ? '' : ' tkt-event-layout--single' }}" id="tktBooking"
          data-checkout-base="{{ route('front.checkout') }}"
          data-event-id="{{ $event->id }}"
@@ -236,8 +246,8 @@
             {{-- Ticket selection: dynamic ticket types in a grid, sold-out ones folded away --}}
             <section class="tkt-tickets-section" aria-labelledby="ticketsTitle">
                 <header class="tkt-booking__head">
-                    <h2 class="tkt-booking__title" id="ticketsTitle">Select tickets</h2>
-                    @if(! $isPreviousEvent && $available->isNotEmpty())
+                    <h2 class="tkt-booking__title" id="ticketsTitle">{{ $hasAcc && $available->isEmpty() && $tickets->isEmpty() ? 'Book your stay' : 'Select tickets' }}</h2>
+                    @if(! $isPreviousEvent && $available->isNotEmpty() && ! $hasAcc)
                         <p class="tkt-booking__count">{{ $available->count() }} ticket {{ \Illuminate\Support\Str::plural('type', $available->count()) }} available</p>
                     @endif
                 </header>
@@ -256,7 +266,23 @@
                         <div class="tkt-alert tkt-alert--danger" style="margin-bottom:12px">This event is sold out.</div>
                     @endif
 
-                    @if($tickets->isEmpty())
+                    @php $bothPanels = $hasAcc && $tickets->isNotEmpty(); @endphp
+                    @if($bothPanels)
+                        <div class="tkt-seg" role="tablist" aria-label="What would you like to book?" data-acc-seg>
+                            <button type="button" class="tkt-seg__btn is-active" role="tab" id="segTickets" aria-selected="true" aria-controls="panelTickets" data-seg="tickets">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg>
+                                <span>Event Tickets</span><b class="tkt-seg__count" data-seg-count hidden></b>
+                            </button>
+                            <button type="button" class="tkt-seg__btn" role="tab" id="segStay" aria-selected="false" aria-controls="panelStay" data-seg="stay" tabindex="-1">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 12 4l9 16z"/><path d="M12 4v16M9 20l3-5 3 5"/></svg>
+                                <span>Accommodation</span><b class="tkt-seg__count" data-seg-count hidden></b>
+                            </button>
+                        </div>
+                    @endif
+                    @if($bothPanels)<div class="tkt-seg__panel" id="panelTickets" role="tabpanel" aria-labelledby="segTickets" data-seg-panel="tickets">@endif
+                    @if($tickets->isEmpty() && $hasAcc)
+                        {{-- accommodation only: the stay panel below is the whole selection --}}
+                    @elseif($tickets->isEmpty())
                         <x-tkt.empty-state icon="ticket" title="Tickets not available yet" text="Please check again later." style="padding:28px 16px" />
                     @elseif($available->isEmpty())
                         <div class="tkt-alert tkt-alert--danger" role="status" style="margin-bottom:12px">
@@ -333,6 +359,11 @@
                                 @endforeach
                             </ul>
                         </div>
+                    @endif
+                    @if($bothPanels)</div>@endif
+
+                    @if($hasAcc)
+                        @include('front.events.partials.accommodation', ['acc' => $acc, 'bothPanels' => $bothPanels, 'accDays' => $accDays])
                     @endif
                 @endif
             </section>

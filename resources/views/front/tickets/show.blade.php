@@ -35,7 +35,7 @@
 
     <dl class="tkt-gate__meta">
         <div><dt>Attendee</dt><dd>{{ $ticket->holder_name ?: '—' }}</dd></div>
-        <div><dt>Ticket type</dt><dd>{{ $ticket->ticket_name }}</dd></div>
+        <div><dt>Ticket type</dt><dd>{{ $ticket->ticket_name }}@include('partials.accommodation-line', ['item' => $ticket->orderItem])</dd></div>
         <div><dt>Ticket number</dt><dd>#{{ $ticket->ticket_number }}</dd></div>
         <div><dt>Order</dt><dd><a class="tkt-link" href="{{ route('front.account.orders.show', $ticket->order->order_number) }}">{{ $ticket->order->order_number }}</a></dd></div>
     </dl>

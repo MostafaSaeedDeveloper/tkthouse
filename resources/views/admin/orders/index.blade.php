@@ -67,7 +67,7 @@
 <x-admin.card flush class="a-ord-listcard" title="Orders" :subtitle="number_format($orders->total()).' matching'">
     @if($orders->isEmpty())
         <x-admin.empty icon="fa-receipt" title="No orders found" text="No order matches the current search and filters.">
-            @if(request()->hasAny(['search','status','group','payment_method','origin','event_id','reference','customer','date_from','date_to','refunded']))
+            @if(request()->hasAny(['search','status','group','payment_method','origin','order_type','event_id','reference','customer','date_from','date_to','refunded']))
                 <a class="a-btn a-btn--outline" href="{{ route('admin.orders.index') }}">Clear filters</a>
             @endif
         </x-admin.empty>
@@ -119,6 +119,8 @@
                 $ticketCount = \App\Support\OrderPresenter::ticketCount($order);
                 $typeCount = \App\Support\OrderPresenter::ticketTypeCount($order);
                 $ticketTypes = \App\Support\OrderPresenter::ticketTypes($order);
+                // Only orders of accommodation events carry a type badge; regular events' rows are unchanged.
+                $orderType = $order->items->contains(fn ($i) => $i->event?->event_type === \App\Models\Event::TYPE_ACCOMMODATION || $i->isAccommodation()) ? \App\Support\OrderPresenter::type($order) : null;
                 $secondsLeft = $order->paymentSecondsRemaining();
                 $methodLabel = $order->payment_method ? ($paymentMethodLabels[$order->payment_method] ?? ucwords(str_replace('_', ' ', $order->payment_method))) : null;
                 $customerName = $order->customer?->full_name ?: 'Unknown customer';
@@ -142,6 +144,7 @@
                     @if($ticketTypes->isNotEmpty())
                         <button type="button" class="a-btn a-btn--outline a-btn--sm a-ord-tixbtn" data-ord-tix-open data-number="{{ $number }}" data-types="{{ json_encode($ticketTypes->all()) }}" aria-haspopup="dialog" title="View tickets" aria-label="View tickets of order {{ $number }}"><i class="fa fa-ticket" aria-hidden="true"></i></button>
                     @endif</div>
+                    @if($orderType)<span class="a-ord-kind a-ord-kind--{{ $orderType }}">{{ \App\Support\OrderPresenter::typeLabel($orderType) }}</span>@endif
                 </td>
                 @if($assignmentOn)
                 <td data-label="Assigned to" class="c-assignee">
@@ -352,6 +355,8 @@
                                 'status'         => 'Status',
                                 'payment_method' => 'Payment Method',
                                 'origin'         => 'Origin',
+                                'order_type'     => 'Order Type',
+                                'accommodation'  => 'Accommodation',
                                 'created_at'     => 'Created At',
                                 'paid_at'        => 'Paid At',
                             ] + ($assignmentOn ? ['assigned_to' => 'Assigned To'] : []);

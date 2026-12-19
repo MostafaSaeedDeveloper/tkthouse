@@ -34,7 +34,7 @@
       </tr>
       @foreach($order->items as $item)
         <tr>
-          <td style="{{ $lbl }}text-transform:none;letter-spacing:0;font-size:13px;color:#dddde8;">{{ $item->ticket_name }}&nbsp;<span style="color:#8a8aa3;white-space:nowrap;">×&nbsp;{{ $item->quantity }}</span></td>
+          <td style="{{ $lbl }}text-transform:none;letter-spacing:0;font-size:13px;color:#dddde8;">{{ $item->ticket_name }}&nbsp;<span style="color:#8a8aa3;white-space:nowrap;">×&nbsp;{{ $item->quantity }}</span>@include('partials.accommodation-line', ['item' => $item, 'style' => 'font-size:11px;color:#8a8aa3;margin-top:2px'])</td>
           <td style="{{ $val }}white-space:nowrap;">{{ $money($item->line_total) }}</td>
         </tr>
       @endforeach
@@ -63,6 +63,7 @@
     <div class="eticket">
       <p class="eticket-num">{{ $ticket->ticket_number }}</p>
       <p class="eticket-name">{{ $ticket->ticket_name }}</p>
+      @include('partials.accommodation-line', ['item' => $ticket->orderItem, 'style' => 'font-size:12px;color:#8a8aa3;margin:0 0 6px'])
       <p class="eticket-meta">Holder: {{ $ticket->holder_name }} · {{ $ticket->holder_email }}</p>
       <div class="eticket-links">
         <a href="{{ route('front.tickets.show', $ticket) }}">View</a>

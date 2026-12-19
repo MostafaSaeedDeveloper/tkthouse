@@ -59,7 +59,7 @@ final class EventTicketSync
         return DB::transaction(function () use ($event, $rows, $removedIds) {
             /** @var Collection<int, EventTicket> $existing */
             $existing = EventTicket::query()->where('event_id', $event->id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $out = ['created' => [], 'updated' => [], 'deleted' => [], 'hidden' => []];
+            $out = ['created' => [], 'updated' => [], 'deleted' => [], 'hidden' => [], 'ids' => []];
 
             $rows = $this->inDisplayOrder($rows);
             $submittedIds = [];
@@ -95,11 +95,13 @@ final class EventTicketSync
                 $id = $this->id($row['id'] ?? null);
 
                 if ($id === null) {
-                    $event->tickets()->create($attributes);
+                    $created = $event->tickets()->create($attributes);
                     $out['created'][] = $attributes['name'];
+                    $out['ids'][(string) ($row['_key'] ?? $position)] = $created->id;
 
                     continue;
                 }
+                $out['ids'][(string) ($row['_key'] ?? $position)] = $id;
 
                 $ticket = $existing->get($id);
                 if ($ticket->name !== $attributes['name']) {
@@ -166,7 +168,29 @@ final class EventTicketSync
             // A couple pass is for one man and one woman, so a fixed gender only makes sense on a single-person ticket.
             'gender' => $isCouple || ! in_array($row['gender'] ?? null, ['male', 'female'], true) ? null : $row['gender'],
             'max_per_order' => $isCouple ? 2 : max(1, (int) ($row['max_per_order'] ?? 10)),
-        ];
+        ] + $this->accommodationAttributes($row);
+    }
+
+    /**
+     * Category and accommodation settings, only when the form sent them (an older form or API call leaves them untouched).
+     * Switching a ticket back to admission keeps its accommodation values stored: nothing is silently discarded.
+     */
+    private function accommodationAttributes(array $row): array
+    {
+        $out = [];
+        if (array_key_exists('ticket_category', $row)) {
+            $out['ticket_category'] = $row['ticket_category'] === EventTicket::ACCOMMODATION ? EventTicket::ACCOMMODATION : EventTicket::ADMISSION;
+        }
+        foreach (['minimum_guests', 'maximum_guests', 'accommodation_inventory'] as $key) {
+            if (array_key_exists($key, $row)) {
+                $out[$key] = ($row[$key] === null || $row[$key] === '') ? null : max(0, (int) $row[$key]);
+            }
+        }
+        if (array_key_exists('legacy_commitments', $row)) {
+            $out['legacy_commitments'] = in_array($row['legacy_commitments'], ['all_periods', 'excluded'], true) ? $row['legacy_commitments'] : null;
+        }
+
+        return $out;
     }
 
     private function id(mixed $value): ?int

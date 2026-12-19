@@ -14,6 +14,7 @@
     <div class="eticket">
       <p class="eticket-num">{{ $ticket->ticket_number }}</p>
       <p class="eticket-name">{{ $ticket->ticket_name }}</p>
+      @include('partials.accommodation-line', ['item' => $ticket->orderItem, 'style' => 'font-size:12px;color:#8a8aa3;margin:0 0 6px'])
       <p class="eticket-meta">Holder: {{ $ticket->holder_name }} · {{ $ticket->holder_email }}</p>
       <div class="eticket-links">
         <a href="{{ route('front.tickets.show', $ticket) }}">View ticket</a>

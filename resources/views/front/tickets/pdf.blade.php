@@ -215,6 +215,7 @@ body {
         <div class="info-col">
             <div class="info-section-title">Ticket Information</div>
             <div class="info-row">Name: {{ $ticket->name ?? $ticket->ticket_type ?? '-' }}</div>
+            @include('partials.accommodation-line', ['item' => $ticket->orderItem, 'style' => 'font-size:10px;line-height:1.35;margin:0 0 4px'])
             <div class="info-row">Price: {{ number_format($ticket->ticket_price, 0) }} EGP</div>
             <div class="info-row">Status: {{ str($ticket->status)->replace('_',' ')->title() }}</div>
             <div class="info-row">#: {{ $ticket->ticket_number }}</div>

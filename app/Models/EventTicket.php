@@ -25,10 +25,22 @@ class EventTicket extends Model
         'is_couple',
         'gender',
         'sort_order',
+        'ticket_category',
+        'minimum_guests',
+        'maximum_guests',
+        'accommodation_inventory',
+        'legacy_commitments',
     ];
+
+    public const ADMISSION = 'admission';
+    public const ACCOMMODATION = 'accommodation';
+    public const CATEGORIES = [self::ADMISSION, self::ACCOMMODATION];
 
     protected $casts = [
         'is_couple' => 'boolean',
+        'minimum_guests' => 'integer',
+        'maximum_guests' => 'integer',
+        'accommodation_inventory' => 'integer',
         'discount_value' => 'float',
         'discount_starts_at' => 'datetime',
         'discount_ends_at' => 'datetime',
@@ -77,5 +89,32 @@ class EventTicket extends Model
     public function event()
     {
         return $this->belongsTo(Event::class);
+    }
+
+    public function isAccommodation(): bool
+    {
+        return $this->ticket_category === self::ACCOMMODATION;
+    }
+
+    public function accommodationRates()
+    {
+        return $this->hasMany(AccommodationRate::class, 'event_ticket_id');
+    }
+
+    /** "2–3 guests" / "2 guests" / null when not configured. */
+    public function guestLabel(): ?string
+    {
+        return self::formatGuests($this->minimum_guests, $this->maximum_guests);
+    }
+
+    public static function formatGuests(?int $min, ?int $max): ?string
+    {
+        if (! $min && ! $max) {
+            return null;
+        }
+        $min = $min ?: $max;
+        $max = $max ?: $min;
+
+        return ($min === $max ? $min : $min.'–'.$max).' '.($max === 1 ? 'guest' : 'guests');
     }
 }

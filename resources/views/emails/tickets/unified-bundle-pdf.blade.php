@@ -129,7 +129,8 @@ body {
                     <div class="info-col">
                         <div class="info-section-title">Ticket Information</div>
                         <div class="info-row">Name: {{ $ticketName }}</div>
-                        <div class="info-row">Price: {{ number_format($ticket->ticket_price, 0) }} EGP</div>
+                        @include('partials.accommodation-line', ['item' => $ticket->orderItem, 'style' => 'font-size:10px;line-height:1.35;margin:0 0 4px'])
+                        <div class="info-row">Price: {{ number_format($ticket->ticket_price, 0) }} EGP{{ $ticket->orderItem?->stay() ? ' per stay' : '' }}</div>
                         <div class="info-row">Status: {{ $ticketStatus }}</div>
                         <div class="info-row">#: {{ $ticket->ticket_number }}</div>
                         <div class="info-row">Order: {{ $order->order_number }}</div>

@@ -84,9 +84,9 @@ class OrderPlacementService
                     'holder_name' => trim((string) $attendee['name']),
                     'holder_email' => trim((string) $attendee['email']),
                     'holder_phone' => trim((string) $attendee['phone']),
-                    'holder_gender' => in_array($unit['gender'] ?? null, ['male', 'female'], true) ? $unit['gender'] : (string) $attendee['gender'],
+                    'holder_gender' => in_array($unit['gender'] ?? null, ['male', 'female'], true) ? $unit['gender'] : (in_array($attendee['gender'] ?? null, ['male', 'female'], true) ? $attendee['gender'] : null),
                     'holder_social_profile' => trim((string) ($attendee['social_profile'] ?? '')) ?: null,
-                ]);
+                ] + self::categoryAttributes($unit, $event));
             }
 
             activity('orders')
@@ -167,6 +167,41 @@ class OrderPlacementService
         }
 
         return Customer::firstOrCreate(['email' => $buyer['email']], $values);
+    }
+
+    /**
+     * The immutable record of what this unit is: its category and, for a stay, the stay exactly as sold. Renaming the ticket or
+     * editing the stay later never rewrites these values.
+     */
+    public static function categoryAttributes(array $unit, Event $event): array
+    {
+        $category = (string) ($unit['category'] ?? 'admission');
+        if (empty($unit['period_id'])) {
+            return ['ticket_category' => $category];
+        }
+
+        return [
+            'ticket_category' => $category,
+            'accommodation_period_id' => (int) $unit['period_id'],
+            'accommodation_check_in_at' => \Illuminate\Support\Carbon::parse($unit['check_in_at']),
+            'accommodation_check_out_at' => \Illuminate\Support\Carbon::parse($unit['check_out_at']),
+            'accommodation_snapshot' => [
+                'accommodation_name' => (string) $unit['ticket_name'],
+                'period_id' => (int) $unit['period_id'],
+                'period_name' => (string) $unit['period_name'],
+                'check_in_at' => (string) $unit['check_in_at'],
+                'check_out_at' => (string) $unit['check_out_at'],
+                'nights' => (int) $unit['nights'],
+                'minimum_guests' => $unit['minimum_guests'] ?? null,
+                'maximum_guests' => $unit['maximum_guests'] ?? null,
+                'quantity' => 1,
+                'price' => (float) $unit['ticket_price'],
+                'currency' => 'EGP',
+                'timezone' => config('app.timezone'),
+                'event_id' => $event->id,
+                'event_name' => $event->name,
+            ],
+        ];
     }
 
     /**

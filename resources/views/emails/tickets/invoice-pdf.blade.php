@@ -65,7 +65,7 @@
         <tbody>
             @foreach($order->items as $item)
                 <tr>
-                    <td>{{ $item->ticket_name }}</td>
+                    <td>{{ $item->ticket_name }}@include('partials.accommodation-line', ['item' => $item, 'style' => 'font-size:10px;color:#555;margin-top:2px'])</td>
                     <td class="r">{{ $item->quantity }}</td>
                     <td class="r">{{ $money($item->ticket_price) }}</td>
                     <td class="r">{{ $money($item->line_total) }}</td>

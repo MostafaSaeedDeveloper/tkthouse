@@ -106,8 +106,8 @@
 .a-ordt th.a-num .a-ordt__sort { flex-direction: row-reverse; }
 .a-ord-ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Ticket types under the event name: one line each, full text on hover */
-.a-ord-type { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.a-ord-type b { color: var(--a-ink, #111); font-weight: 700; }
+.a-ord-kind { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a-ord-kind b { color: var(--a-ink, #111); font-weight: 700; }
 .a-ord-tix { display: flex; align-items: center; gap: 8px; }
 .a-ord-tix__label { display: none; font-size: 12.5px; color: var(--a-muted); } /* label only on the mobile cards */
 .a-ord-tixbtn { white-space: nowrap; }
@@ -230,3 +230,12 @@
 /* Assigned To: every agent on its own line, never cut off */
 .a-ord-agents { display: flex; flex-wrap: wrap; gap: 4px; }
 .a-ord-agent { display: inline-flex; align-items: center; max-width: 100%; padding: 2px 10px; border: 1px solid var(--a-line-strong); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 700; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+
+/* Order type (from the actual items) */
+.a-ord-kind { display: inline-flex; align-items: center; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 18px; border: 1px solid var(--a-border, #e5e5e5); color: var(--a-muted, #6b6b6b); background: #fafafa; white-space: nowrap; }
+.a-ord-kind--accommodation { background: #FFF6C7; border-color: #F2D46B; color: #5C4600; }
+.a-ord-kind--mixed { background: #EEF2FF; border-color: #C7D2FE; color: #3730A3; }
+.a-ord-stay { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #FFFCEB; border: 1px solid #F5E6A8; font-size: 13px; line-height: 1.45; }
+.a-ord-stay b { font-weight: 700; }
+.a-ord-stay__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 4px; }
+.a-ord-stay__grid small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--a-muted, #6b6b6b); }

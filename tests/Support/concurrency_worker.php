@@ -54,6 +54,12 @@ try {
         $attendee = ['name' => 'Fan', 'email' => 'fan@example.test', 'phone' => '+201000000001', 'gender' => 'male'];
         $o = app(\App\Services\Checkout\OrderPlacementService::class)->place(\App\Models\User::findOrFail((int) $c), $event, collect($units), ['first_name' => 'B', 'last_name' => 'W', 'email' => 'bw@example.test', 'phone' => '+201000000002'], [$attendee], null, 'fake_card');
         echo 'OK:'.$o->id;
+    } elseif ($mode === 'sell-stay') {         // a real checkout placement of accommodation units: event id, ticket id, period id, user id, qty
+        $event = \App\Models\Event::findOrFail((int) $a);
+        $units = app(\App\Services\Checkout\CheckoutSelection::class)->build($event, collect([['ticket_id' => (int) $b, 'qty' => max(1, (int) $e), 'period_id' => (int) $c]]))['units'];
+        $holders = array_fill(0, count($units), ['name' => 'Stay Holder', 'email' => 'stay@example.test', 'phone' => '+201000000001']);
+        $o = app(\App\Services\Checkout\OrderPlacementService::class)->place(\App\Models\User::findOrFail((int) $d), $event, collect($units), ['first_name' => 'B', 'last_name' => 'W', 'email' => 'bw@example.test', 'phone' => '+201000000002'], $holders, null, 'fake_card');
+        echo 'OK:'.$o->id;
     } elseif ($mode === 'remove-ticket') {     // the event form explicitly removing a ticket type: event id, ticket id
         $r = app(\App\Services\Events\EventTicketSync::class)->sync(\App\Models\Event::findOrFail((int) $a), [], [(int) $b]);
         echo 'OK:'.json_encode($r);
